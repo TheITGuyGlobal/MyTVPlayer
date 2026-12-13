@@ -44,6 +44,22 @@ object CategoryLanguageDetector {
      */
     private val continents = setOf("EU", "AM", "AS")
 
+    // Kurdish has no country: its group is its English name, as an M3U entry's tvg-language gives it (see groupFor).
+    private val KURDISH = Locale.forLanguageTag("ku").getDisplayLanguage(Locale.ENGLISH)
+
+    // In brackets after GLOBAL, MULTI or INT, a provider's own language codes (the owner, 2026-12-13): "GLOBAL: [GE] SERIES"
+    // is German, not Georgian. Used only when the rest of the name names no country or language ("[GE] GEORGIA TV").
+    private val bracketCodes = mapOf(
+        "GE" to "DE",
+        "SW" to "SE",
+        "KU" to KURDISH,
+        "SC" to NORDIC,
+        "LT" to "LAT",
+        "CH" to "CN",
+        "KO" to "KR",
+        "IR" to "IR", "MY" to "MY",
+    )
+
     private val nonLetters = Regex("[^\\p{L}]+")
 
     /**
@@ -96,6 +112,9 @@ object CategoryLanguageDetector {
      */
     private fun inRegion(rest: String, region: String): String? {
         val code = leadingCode(rest, if (region in continents) leadingInRegion else leading)
+        if (region !in continents && rest.trimStart().startsWith('[') && code in bracketCodes) {
+            return detectIn(rest, more = true, code = null) ?: bracketCodes[code]
+        }
         return GLOBAL.takeIf { moreAliases[code] == GLOBAL } ?: detectIn(rest, more = true, code) ?: moreAliases[region]
     }
 
