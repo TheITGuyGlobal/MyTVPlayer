@@ -337,4 +337,21 @@
         <item quantity="one">%s channel</item>
         <item quantity="other">%s channels</item>
     </plurals>
+    <!-- Favourites and watch status of a playlist: copy from another playlist, or re-match after a provider changes its lists. -->
+    <string name="settings_playlist_favourites">Favourites…</string>
+    <string name="settings_favourites_title">Favourites and watch status</string>
+    <string name="settings_copy_from">Copy from %1$s</string>
+    <string name="settings_copy_help">Its favourites and watch status, found by name</string>
+    <string name="settings_rematch">Re-match favourites and watch status</string>
+    <string name="settings_rematch_help">Only after the provider changes its lists</string>
+    <string name="settings_rematch_confirm">Re-match favourites and watch status?</string>
+    <string name="settings_rematch_warning">Do this only if the provider has changed its lists. Favourites and watch status that no longer fit their channel or title are matched again by name. Ones that now point at something else, and are not found, are removed.</string>
+    <string name="settings_rematch_go">Re-match</string>
+    <string name="settings_rematch_cancel">Cancel</string>
+    <string name="settings_copying">Copying from %1$s to %2$s…</string>
+    <string name="settings_copied">Copied from %1$s to %2$s</string>
+    <string name="settings_rematching">Re-matching %1$s…</string>
+    <string name="settings_rematched">%1$s re-matched</string>
+    <string name="settings_copy_counts">Channels: %1$d · Movies: %2$d · Series: %3$d · Watch status: %4$d</string>
+    <string name="settings_copy_not_found">Not found: %1$s</string>
 </resources>

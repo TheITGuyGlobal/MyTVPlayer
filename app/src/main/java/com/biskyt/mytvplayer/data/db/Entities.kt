@@ -255,7 +255,11 @@ data class VodFavouriteEntity(
     val kind: String,
     val itemId: Long,
     val addedAt: Long,
-    @ColumnInfo(defaultValue = "0") val position: Long = 0
+    @ColumnInfo(defaultValue = "0") val position: Long = 0,
+    /** Its title, year and category's language group when it was added: to find it again if the ids change (see PlaylistCopy). */
+    val savedName: String? = null,
+    val savedYear: Int? = null,
+    val savedLang: String? = null
 )
 
 /**
@@ -314,7 +318,10 @@ data class FavouriteEntity(
     val playlistId: Long,
     val streamId: Long,
     val addedAt: Long,
-    @ColumnInfo(defaultValue = "0") val position: Long = 0
+    @ColumnInfo(defaultValue = "0") val position: Long = 0,
+    /** Its name and category's language group when it was added: to find it again if the ids change (see PlaylistCopy). */
+    val savedName: String? = null,
+    val savedLang: String? = null
 )
 
 @Entity(tableName = "recent", primaryKeys = ["playlistId", "streamId"], indices = [Index("playlistId", "watchedAt")])

@@ -48,6 +48,7 @@ import com.biskyt.mytvplayer.data.LauncherSync
 import com.biskyt.mytvplayer.data.LauncherTarget
 import com.biskyt.mytvplayer.data.ParentalRepository
 import com.biskyt.mytvplayer.data.PersonRepository
+import com.biskyt.mytvplayer.data.PlaylistCopy
 import com.biskyt.mytvplayer.data.PlaylistRepository
 import com.biskyt.mytvplayer.data.ProgrammeBatch
 import com.biskyt.mytvplayer.data.ProgressSync
@@ -200,6 +201,9 @@ class AppContainer(context: Context, launcherWriter: LauncherWriter = TvLauncher
     val vod = VodRepository(db, playlists, categoryStore, progressSync, choiceLog, { launcherSync.playbackStopped() }, serverSlots)
     private val syncedChoices by lazy { SyncedChoices(db, channels, vod, categoryStore, parental, epg) }
     val favourites = Favourites(appScope, settings, channels, vod)
+
+    /** Copies favourites and watch progress between playlists, or matches them again after a provider's change. */
+    val playlistCopy = PlaylistCopy(db, playlists, channels, vod)
     val search = SearchRepository(db)
     val people = PersonRepository(vod, tmdb)
     val similar = SimilarRepository(vod, tmdb)

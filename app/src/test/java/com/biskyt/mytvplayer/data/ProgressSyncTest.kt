@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.biskyt.mytvplayer.core.sync.ProgressFile
 import com.biskyt.mytvplayer.core.sync.SyncException
 import com.biskyt.mytvplayer.core.sync.SyncFile
 import com.biskyt.mytvplayer.core.sync.SyncStore
@@ -18,6 +19,8 @@ import com.biskyt.mytvplayer.data.db.VOD_EPISODE
 import com.biskyt.mytvplayer.data.db.VOD_MOVIE
 import com.biskyt.mytvplayer.data.db.WatchProgressEntity
 import com.biskyt.mytvplayer.testutil.PlainApp
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -153,6 +156,26 @@ class ProgressSyncTest {
         b.sync.finish(always = true)
         assertEquals(film(b.pid, 600_000, 1_000), b.progress(VOD_MOVIE, 501))
         assertEquals(listOf(501L), b.vod.observeCarryOn(b.pid).first().map { it.itemId })
+    }
+
+    @Test
+    fun `the files of devices that have not synced for 60 days go, never this TV's own or the backup`() = runBlocking {
+        val empty = ProgressFile().encode()
+        val longAgo = Instant.now().minus(61, ChronoUnit.DAYS).toString()
+        folder.files["gone"] = FakeFolder.File(ProgressFile.fileName("unused-tv"), empty, 1)
+        folder.stamps["gone"] = longAgo
+        folder.files["backup"] = FakeFolder.File("backup.json", empty, 1)
+        folder.stamps["backup"] = longAgo
+        folder.files["recent"] = FakeFolder.File(ProgressFile.fileName("other-tv"), empty, 1)
+        folder.stamps["recent"] = Instant.now().minus(59, ChronoUnit.DAYS).toString()
+        a.signIn()
+        a.sync.finish(always = true)
+
+        val names = folder.files.values.map { it.name }
+        assertFalse(ProgressFile.fileName("unused-tv") in names)
+        assertTrue("backup.json" in names)
+        assertTrue(ProgressFile.fileName("other-tv") in names)
+        assertEquals("and this TV's own", 3, names.size)
     }
 
     @Test
@@ -517,6 +540,9 @@ class ProgressSyncTest {
         class File(val name: String, val content: ByteArray, val version: Int)
 
         val files = ConcurrentHashMap<String, File>()
+
+        /** A file's time as Drive gives it (RFC 3339), by id; otherwise its version stands in, which is no time. */
+        val stamps = ConcurrentHashMap<String, String>()
         val uploads = AtomicInteger()
         val calls = AtomicInteger()
         val lists = AtomicInteger()
@@ -536,7 +562,7 @@ class ProgressSyncTest {
             call()
             lists.incrementAndGet()
             gate?.await()
-            return files.map { (id, f) -> SyncFile(id, f.name, f.version.toString()) }
+            return files.map { (id, f) -> SyncFile(id, f.name, stamps[id] ?: f.version.toString()) }
         }
 
         override suspend fun download(id: String) = call().let { files.getValue(id).content }

@@ -378,6 +378,14 @@ interface ChannelDao {
 
     @Query("SELECT streamId, name, providerEpgId FROM channel WHERE playlistId = :pid")
     suspend fun names(pid: Long): List<ChannelName>
+
+    /** Every channel of :pid, with its category's language group: to find it in another playlist (see PlaylistCopy). */
+    @Query(
+        """SELECT c.streamId, c.name, c.providerEpgId, g.lang FROM channel c
+           LEFT JOIN category g ON g.playlistId = c.playlistId AND g.type = '$CAT_LIVE' AND g.categoryId = c.categoryId
+           WHERE c.playlistId = :pid"""
+    )
+    suspend fun copyNames(pid: Long): List<CopyChannel>
 }
 
 @Dao
@@ -422,6 +430,12 @@ data class CategoryCount(val categoryId: String, val name: String, val lang: Str
 
 data class ChannelName(val streamId: Long, val name: String, val providerEpgId: String?)
 
+/** A channel and its category's language group, to find it in another playlist (see PlaylistCopy). */
+data class CopyChannel(val streamId: Long, val name: String, val providerEpgId: String?, val lang: String?)
+
+/** A movie or series and its category's language group, to find it in another playlist (see PlaylistCopy). */
+data class CopyTitle(val id: Long, val title: String, val year: Int?, val lang: String?)
+
 /** A guide channel chosen for a channel with catch-up, and how many days its catch-up goes back. */
 data class CatchupGuideChannel(val xmlId: String, val days: Int)
 
@@ -432,6 +446,25 @@ interface FavouriteDao {
 
     @Query("SELECT streamId FROM favourite WHERE playlistId = :pid")
     suspend fun ids(pid: Long): List<Long>
+
+    /** :pid's favourite channels with their saved names (see PlaylistCopy.rematch). */
+    @Query("SELECT * FROM favourite WHERE playlistId = :pid")
+    suspend fun all(pid: Long): List<FavouriteEntity>
+
+    /**
+     * Saves each favourite's name and language group as its channel has them now: with [all], every one whose channel
+     * is in the list (after a re-match); else only those that have none yet (just added, or come from a backup or another
+     * TV before the list).
+     */
+    @Query(
+        """UPDATE favourite SET
+             savedName = (SELECT c.name FROM channel c WHERE c.playlistId = favourite.playlistId AND c.streamId = favourite.streamId),
+             savedLang = (SELECT g.lang FROM channel c JOIN category g ON g.playlistId = c.playlistId AND g.type = '$CAT_LIVE'
+                          AND g.categoryId = c.categoryId WHERE c.playlistId = favourite.playlistId AND c.streamId = favourite.streamId)
+           WHERE playlistId = :pid AND (:all OR savedName IS NULL)
+             AND EXISTS (SELECT 1 FROM channel c WHERE c.playlistId = favourite.playlistId AND c.streamId = favourite.streamId)"""
+    )
+    suspend fun fillSavedNames(pid: Long, all: Boolean = false)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun add(f: FavouriteEntity)
@@ -924,6 +957,40 @@ interface VodDao {
     @Query("SELECT COALESCE(MAX(position), 0) FROM vod_favourite WHERE playlistId = :pid AND kind = :kind")
     suspend fun lastFavouritePosition(pid: Long, kind: String): Long
 
+    /** :pid's favourite movies or series ([kind]) with their saved names (see PlaylistCopy.rematch). */
+    @Query("SELECT * FROM vod_favourite WHERE playlistId = :pid AND kind = :kind")
+    suspend fun favourites(pid: Long, kind: String): List<VodFavouriteEntity>
+
+    // As FavouriteDao.fillSavedNames, for the favourite movies and series.
+
+    @Query(
+        """UPDATE vod_favourite SET
+             savedName = (SELECT t.title FROM movie t WHERE t.playlistId = vod_favourite.playlistId AND t.streamId = vod_favourite.itemId),
+             savedYear = (SELECT t.year FROM movie t WHERE t.playlistId = vod_favourite.playlistId AND t.streamId = vod_favourite.itemId),
+             savedLang = (SELECT g.lang FROM movie t JOIN category g ON g.playlistId = t.playlistId AND g.type = '$CAT_MOVIE'
+                          AND g.categoryId = t.categoryId WHERE t.playlistId = vod_favourite.playlistId AND t.streamId = vod_favourite.itemId)
+           WHERE playlistId = :pid AND kind = '$CAT_MOVIE' AND (:all OR savedName IS NULL)
+             AND EXISTS (SELECT 1 FROM movie t WHERE t.playlistId = vod_favourite.playlistId AND t.streamId = vod_favourite.itemId)"""
+    )
+    suspend fun fillMovieNames(pid: Long, all: Boolean)
+
+    @Query(
+        """UPDATE vod_favourite SET
+             savedName = (SELECT t.title FROM series t WHERE t.playlistId = vod_favourite.playlistId AND t.seriesId = vod_favourite.itemId),
+             savedYear = (SELECT t.year FROM series t WHERE t.playlistId = vod_favourite.playlistId AND t.seriesId = vod_favourite.itemId),
+             savedLang = (SELECT g.lang FROM series t JOIN category g ON g.playlistId = t.playlistId AND g.type = '$CAT_SERIES'
+                          AND g.categoryId = t.categoryId WHERE t.playlistId = vod_favourite.playlistId AND t.seriesId = vod_favourite.itemId)
+           WHERE playlistId = :pid AND kind = '$CAT_SERIES' AND (:all OR savedName IS NULL)
+             AND EXISTS (SELECT 1 FROM series t WHERE t.playlistId = vod_favourite.playlistId AND t.seriesId = vod_favourite.itemId)"""
+    )
+    suspend fun fillSeriesNames(pid: Long, all: Boolean)
+
+    @Transaction
+    suspend fun fillSavedNames(pid: Long, all: Boolean = false) {
+        fillMovieNames(pid, all)
+        fillSeriesNames(pid, all)
+    }
+
     @Query("SELECT itemId FROM vod_favourite WHERE playlistId = :pid AND kind = :kind")
     suspend fun favouriteIds(pid: Long, kind: String): List<Long>
 
@@ -979,6 +1046,22 @@ interface VodDao {
 
     @Query("SELECT * FROM series WHERE playlistId = :pid ORDER BY position, title")
     suspend fun seriesSnapshot(pid: Long): List<SeriesEntity>
+
+    // Every movie or series of :pid with its category's language group, to find it in another playlist (see PlaylistCopy).
+
+    @Query(
+        """SELECT m.streamId AS id, m.title, m.year, g.lang FROM movie m
+           LEFT JOIN category g ON g.playlistId = m.playlistId AND g.type = '$CAT_MOVIE' AND g.categoryId = m.categoryId
+           WHERE m.playlistId = :pid"""
+    )
+    suspend fun copyMovies(pid: Long): List<CopyTitle>
+
+    @Query(
+        """SELECT s.seriesId AS id, s.title, s.year, g.lang FROM series s
+           LEFT JOIN category g ON g.playlistId = s.playlistId AND g.type = '$CAT_SERIES' AND g.categoryId = s.categoryId
+           WHERE s.playlistId = :pid"""
+    )
+    suspend fun copySeries(pid: Long): List<CopyTitle>
 
     @Query("SELECT * FROM movie WHERE playlistId = :pid AND streamId = :id")
     suspend fun movie(pid: Long, id: Long): MovieEntity?
@@ -1071,6 +1154,10 @@ interface VodDao {
 
     @Query("SELECT * FROM watch_progress WHERE playlistId = :pid AND kind = 'episode' AND seriesId = :seriesId")
     suspend fun seriesProgress(pid: Long, seriesId: Long): List<WatchProgressEntity>
+
+    /** All of :pid's progress, oldest first: copied in that order, so the newest is newest in the copy too. */
+    @Query("SELECT * FROM watch_progress WHERE playlistId = :pid ORDER BY updatedAt")
+    suspend fun progressOf(pid: Long): List<WatchProgressEntity>
 
     @Query("SELECT * FROM watch_progress WHERE playlistId = :pid AND kind = 'episode' AND seriesId = :seriesId")
     fun observeSeriesProgress(pid: Long, seriesId: Long): Flow<List<WatchProgressEntity>>

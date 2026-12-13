@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.biskyt.mytvplayer.core.epg.CategoryLanguageDetector
 
 @Database(
-    version = 19,
+    version = 20,
     exportSchema = true,
     // 2: M3U playlists (playlist.kind; channel.streamUrl/userAgent/referrer).
     // 3: movies and series (category.type; movie, series, watch_progress, vod_favourite).
@@ -32,6 +32,8 @@ import com.biskyt.mytvplayer.core.epg.CategoryLanguageDetector
     // 17: no syncStamp in channel, movie, series and episode (see DropSyncStamp).
     // 18: when a list last wrote its new image keys (list_sum.imagesAt; see XtreamLists.images).
     // 19: channels' short names (channel.shortName; see ShortChannelNames).
+    // 20: each favourite's name and language group, and a film's or series' year, to find it again when a provider's
+    //     ids change (favourite.savedName/savedLang, vod_favourite.savedName/savedYear/savedLang; see MIGRATION_19_20).
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -123,8 +125,42 @@ abstract class AppDatabase : RoomDatabase() {
         fun create(context: Context): AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, "mytvplayer.db")
             // Write-ahead logging lets the list read while a background sync writes.
             .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-            .addMigrations(MIGRATION_7_8)
+            .addMigrations(MIGRATION_7_8, MIGRATION_19_20)
             .build()
+
+        /**
+         * Each favourite's name and language group, and a film's or series' year, from the lists as they are now (the
+         * owner, 2026-12-13): so that "Re-match favourites and watch status" can find it again after the provider's ids
+         * change. Later favourites save theirs when they are added.
+         */
+        val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `favourite` ADD COLUMN `savedName` TEXT")
+                db.execSQL("ALTER TABLE `favourite` ADD COLUMN `savedLang` TEXT")
+                db.execSQL("ALTER TABLE `vod_favourite` ADD COLUMN `savedName` TEXT")
+                db.execSQL("ALTER TABLE `vod_favourite` ADD COLUMN `savedYear` INTEGER")
+                db.execSQL("ALTER TABLE `vod_favourite` ADD COLUMN `savedLang` TEXT")
+                db.execSQL(FILL_CHANNEL_NAMES)
+                db.execSQL(FILL_VOD_NAMES.replace("TABLE", "movie").replace("ID", "streamId").replace("TYPE", "movie"))
+                db.execSQL(FILL_VOD_NAMES.replace("TABLE", "series").replace("ID", "seriesId").replace("TYPE", "series"))
+            }
+        }
+
+        private const val FILL_CHANNEL_NAMES =
+            "UPDATE favourite SET " +
+                "savedName = (SELECT c.name FROM channel c " +
+                "WHERE c.playlistId = favourite.playlistId AND c.streamId = favourite.streamId), " +
+                "savedLang = (SELECT g.lang FROM channel c JOIN category g ON g.playlistId = c.playlistId AND g.type = 'live' " +
+                "AND g.categoryId = c.categoryId WHERE c.playlistId = favourite.playlistId AND c.streamId = favourite.streamId)"
+
+        private const val FILL_VOD_NAMES =
+            "UPDATE vod_favourite SET " +
+                "savedName = (SELECT t.title FROM TABLE t " +
+                "WHERE t.playlistId = vod_favourite.playlistId AND t.ID = vod_favourite.itemId), " +
+                "savedYear = (SELECT t.year FROM TABLE t WHERE t.playlistId = vod_favourite.playlistId AND t.ID = vod_favourite.itemId), " +
+                "savedLang = (SELECT g.lang FROM TABLE t JOIN category g ON g.playlistId = t.playlistId AND g.type = 'TYPE' " +
+                "AND g.categoryId = t.categoryId WHERE t.playlistId = vod_favourite.playlistId AND t.ID = vod_favourite.itemId) " +
+                "WHERE kind = 'TYPE'"
 
         /**
          * Guides switched on per playlist. Each guide that was on stays on where it was used: a provider's own guide for

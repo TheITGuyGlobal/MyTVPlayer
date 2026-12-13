@@ -19,4 +19,10 @@
     <string name="settings_tmdb_on">On. Film and series pages show more from TMDB.</string>
     <string name="settings_tmdb_explain">For enhanced metadata, please add your TMDB key here.\n\nTMDB keys are free. You can obtain one by going to themoviedb.org and signing in / creating an account, then going to Settings › API. Paste your key below and press Save.\n\nPRIVACY NOTE: The names of the series and films that you view will be sent to TMDB.</string>
     <string name="settings_lib_tmdb">Cast, crew, trailers and links for films and series. This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+    <string name="settings_playlist_favourites">Favourites…</string>
+    <string name="settings_favourites_title">Favourites and watch status</string>
+    <string name="settings_copy_help">Its favourites and watch status, found by name</string>
+    <string name="settings_rematch">Re-match favourites and watch status</string>
+    <string name="settings_rematch_confirm">Re-match favourites and watch status?</string>
+    <string name="settings_rematch_warning">Do this only if the provider has changed its lists. Favourites and watch status that no longer fit their channel or title are matched again by name. Ones that now point at something else, and are not found, are removed.</string>
 </resources>

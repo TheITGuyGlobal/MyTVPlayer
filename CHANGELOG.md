@@ -3,6 +3,12 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.62.0
+
+- A playlist's Favourites button copies favourites and watch status from another playlist.
+- The same button can match favourites and watch status again after the provider changes its lists.
+- The sync between TVs deletes the files of devices that have not synced for 60 days.
+
 ## 1.61.1
 
 - Categories with a language code in brackets after "GLOBAL:" show under their language.

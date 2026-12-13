@@ -343,6 +343,44 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun `version 19 to 20 saves each favourite's name, year and language group from the lists`() {
+        helper.createDatabase("migration-test-20", 19).use { db ->
+            db.execSQL(
+                "INSERT INTO playlist (id, name, server, username, password, lastSyncAt, kind) VALUES (1, 'P', 'http://x', 'u', 'p', 0, 'xtream')"
+            )
+            db.execSQL(
+                "INSERT INTO category (playlistId, categoryId, name, lang, included, sortOrder, channelCount, type, restricted) VALUES (1, '1', 'UK | SPORT', 'UK', 1, 0, 0, 'live', 0)"
+            )
+            db.execSQL(
+                "INSERT INTO category (playlistId, categoryId, name, lang, included, sortOrder, channelCount, type, restricted) VALUES (1, '10', 'UK | MOVIES', 'UK', 1, 0, 0, 'movie', 0)"
+            )
+            db.execSQL(
+                "INSERT INTO channel (playlistId, streamId, number, name, categoryId, archiveDays, hidden, sortOrder, position, radio) " +
+                    "VALUES (1, 101, 1, 'UK: ONE', '1', 0, 0, 0, 0, 0)"
+            )
+            db.execSQL(
+                "INSERT INTO movie (playlistId, streamId, title, year, categoryId, added, extension, position) VALUES (1, 501, 'Dune', 2021, '10', 0, 'mkv', 0)"
+            )
+            db.execSQL("INSERT INTO favourite (playlistId, streamId, addedAt, position) VALUES (1, 101, 5, 1), (1, 999, 6, 2)")
+            db.execSQL("INSERT INTO vod_favourite (playlistId, kind, itemId, addedAt, position) VALUES (1, 'movie', 501, 5, 1)")
+        }
+        helper.runMigrationsAndValidate("migration-test-20", 20, true, AppDatabase.MIGRATION_19_20).use { db ->
+            db.query("SELECT streamId, savedName, savedLang FROM favourite ORDER BY streamId").use {
+                it.moveToFirst()
+                assertEquals("UK: ONE", it.getString(1))
+                assertEquals("UK", it.getString(2))
+                // A favourite whose channel is not in the list has nothing to save.
+                it.moveToNext()
+                assertTrue(it.isNull(1))
+            }
+            db.query("SELECT savedName, savedYear, savedLang FROM vod_favourite").use {
+                it.moveToFirst()
+                assertEquals(listOf("Dune", "2021", "UK"), (0..2).map(it::getString))
+            }
+        }
+    }
+
     /** The first row of [table], column by column, as text (no row: empty). */
     private fun SupportSQLiteDatabase.rows(table: String): Map<String, String?> = query("SELECT * FROM `$table`").use { c ->
         if (!c.moveToFirst()) return emptyMap()

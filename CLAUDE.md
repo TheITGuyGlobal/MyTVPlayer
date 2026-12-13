@@ -260,6 +260,20 @@ These are built in already. Keep them when changing the areas they cover.
   - These are the `.TvGuide` and `.Search` entries, aliases of MainActivity.
   - The screen opens over Home, as the Guide button or the bar's search button there. Back goes back to the launcher.
   - A new screen needs an alias in the manifest and an entry in `MainActivity.ENTRIES`.
+- **Favourites and watch status between playlists** (1.62.0, the owner, 2026-12-13; `data/PlaylistCopy.kt`, core's
+  `LibraryMatch`):
+  - A playlist's Favourites button copies them from another playlist, or matches them again in the same playlist after
+    the provider changes its lists. The re-match asks first, with a warning: only after such a change.
+  - Matching is by name. Films and series use their title, year and category's language group, and channels use their
+    country and name, with the guide id only as a help. Episodes are matched by series, then season and number, from
+    the series' episode list.
+  - A favourite saves its name, year and language group when it is added (`savedName`, `savedYear`, `savedLang`;
+    database version 20 filled them for existing favourites). The re-match needs them, as the lists have new ids then.
+  - The re-match keeps an item whose id still names the same thing. A favourite that is not found stays if its id names
+    nothing, and goes if its id now names something else. A moved progress entry's old entry is forgotten.
+- **Old sync files** (1.62.0, the owner, 2026-12-13): after each sync, a TV deletes the other devices' sync files that
+  have not changed for `SyncTombstoneEntity.KEEP_DAYS` (60). Never its own file or the backup. The sync keeps one file
+  for each device, so that two TVs never write the same file at once.
 - **Audio passthrough** (Dolby Atmos and other surround formats go to the soundbar or TV) is on by default, with a
   setting to turn it off.
 - **Subtitles** default to forced subtitles only, in the system language. Settings choose the default language or

@@ -14,6 +14,7 @@ import com.biskyt.mytvplayer.core.sync.GoogleAuth
 import com.biskyt.mytvplayer.core.sync.GoogleTokens
 import com.biskyt.mytvplayer.core.sync.ProgressFile
 import com.biskyt.mytvplayer.core.sync.SyncException
+import com.biskyt.mytvplayer.core.sync.SyncFile
 import com.biskyt.mytvplayer.core.sync.SyncKey
 import com.biskyt.mytvplayer.core.sync.SyncStore
 import com.biskyt.mytvplayer.core.sync.SyncedChoice
@@ -416,7 +417,23 @@ class ProgressSync(
                 throw e
             }
         }
+        removeOld(s, files, own)
         account.synced(clock(), pending = dirty.get())
+    }
+
+    /**
+     * Deletes the files of devices that have not synced for [SyncTombstoneEntity.KEEP_DAYS] (the owner, 2026-12-13: test
+     * devices left unused). Each TV that synced since has their changes; such a device writes a new file if it comes back.
+     * Only other devices' sync files: never this TV's own, nor the backup in the same folder. A failure waits for the next
+     * sync.
+     */
+    private suspend fun removeOld(s: SyncStore, files: List<SyncFile>, own: String) {
+        val before = clock() - TimeUnit.DAYS.toMillis(SyncTombstoneEntity.KEEP_DAYS)
+        files.filter { f ->
+            ProgressFile.isProgressFile(f.name) &&
+                f.name != own &&
+                DriveBackup.millis(f.modifiedTime).let { it in 1 until before }
+        }.forEach { f -> quietly { s.delete(f.id) } }
     }
 
     private suspend fun ownName(): String = ownName ?: ProgressFile.fileName(account.device()).also { ownName = it }
