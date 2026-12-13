@@ -159,6 +159,7 @@ private fun LazyListScope.vodResults(
                     hit.card.title,
                     hit.category?.let { categoryLabel(it, hit.categoryLang) } ?: hit.card.year?.toString().orEmpty(),
                     favourite = hit.id in favourites,
+                    rating = hit.rating,
                     onLongClick = { onOptions(Picked.Vod(type, hit.card)) }
                 ) { nav.push(vodDetails(pid, type, hit.id)) }
             }

@@ -815,8 +815,11 @@ data class MatchCounts(val total: Int, val unmatched: Int, val auto: Int, val ma
 /** How many of a playlist's visible channels have a guide and how many have none. */
 data class GuideCoverage(val withGuide: Int, val noGuide: Int)
 
-/** A poster in a movie or series grid: only what the grid shows, so paging holds as little as possible. */
-data class VodCard(val id: Long, val title: String, val year: Int?, val imageUrl: String?)
+/**
+ * A poster in a movie or series grid: only what the grid shows, so paging holds as little as possible. [rating]: the
+ * provider's, out of 10 (see ratingText).
+ */
+data class VodCard(val id: Long, val title: String, val year: Int?, val imageUrl: String?, val rating: Double? = null)
 
 /**
  * A movie or series found by a search, with the name of its category ([category]; blank for an M3U title with no
@@ -829,13 +832,14 @@ data class VodHit(
     val year: Int?,
     val imageUrl: String?,
     val category: String?,
-    val categoryLang: String?
+    val categoryLang: String?,
+    val rating: Double?
 ) {
-    val card get() = VodCard(id, title, year, imageUrl)
+    val card get() = VodCard(id, title, year, imageUrl, rating)
 }
 
-private const val MOVIE_CARD = "SELECT streamId AS id, title, year, posterUrl AS imageUrl"
-private const val SERIES_CARD = "SELECT seriesId AS id, title, year, coverUrl AS imageUrl"
+private const val MOVIE_CARD = "SELECT streamId AS id, title, year, posterUrl AS imageUrl, rating"
+private const val SERIES_CARD = "SELECT seriesId AS id, title, year, coverUrl AS imageUrl, rating"
 
 // Favourite movies and series of :pid (f is the favourite), and their order: the user's, else newest first.
 private const val MOVIE_FAVOURITE_JOIN =
@@ -944,8 +948,8 @@ interface VodDao {
 
     // The titles first, then the category of each one found: not for every title that matches a short query.
     @Query(
-        """SELECT h.id, h.title, h.year, h.imageUrl, c.name AS category, c.lang AS categoryLang FROM (
-             SELECT streamId AS id, title, year, posterUrl AS imageUrl, categoryId, position FROM movie
+        """SELECT h.id, h.title, h.year, h.imageUrl, c.name AS category, c.lang AS categoryLang, h.rating FROM (
+             SELECT streamId AS id, title, year, posterUrl AS imageUrl, categoryId, position, rating FROM movie
              WHERE playlistId = :pid AND NOT ($P_SEARCH AND $MOVIE_RESTRICTED) AND title $LIKE_Q ORDER BY position, title LIMIT :limit
            ) h LEFT JOIN category c ON c.playlistId = :pid AND c.type = '$CAT_MOVIE' AND c.categoryId = h.categoryId
            ORDER BY h.position, h.title"""
@@ -953,8 +957,8 @@ interface VodDao {
     suspend fun searchMovies(pid: Long, q: String, limit: Int): List<VodHit>
 
     @Query(
-        """SELECT h.id, h.title, h.year, h.imageUrl, c.name AS category, c.lang AS categoryLang FROM (
-             SELECT seriesId AS id, title, year, coverUrl AS imageUrl, categoryId, position FROM series
+        """SELECT h.id, h.title, h.year, h.imageUrl, c.name AS category, c.lang AS categoryLang, h.rating FROM (
+             SELECT seriesId AS id, title, year, coverUrl AS imageUrl, categoryId, position, rating FROM series
              WHERE playlistId = :pid AND NOT ($P_SEARCH AND $SERIES_RESTRICTED) AND title $LIKE_Q ORDER BY position, title LIMIT :limit
            ) h LEFT JOIN category c ON c.playlistId = :pid AND c.type = '$CAT_SERIES' AND c.categoryId = h.categoryId
            ORDER BY h.position, h.title"""

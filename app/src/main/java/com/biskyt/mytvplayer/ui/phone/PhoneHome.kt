@@ -45,6 +45,7 @@ import com.biskyt.mytvplayer.ui.common.LocalAmbience
 import com.biskyt.mytvplayer.ui.common.NowNextLoader
 import com.biskyt.mytvplayer.ui.common.Poster
 import com.biskyt.mytvplayer.ui.common.ProgressLine
+import com.biskyt.mytvplayer.ui.common.RatingBadge
 import com.biskyt.mytvplayer.ui.common.Tab
 import com.biskyt.mytvplayer.ui.common.rememberMinuteClock
 import com.biskyt.mytvplayer.ui.common.vodDetails
@@ -122,9 +123,13 @@ fun PhoneHome(vm: HomeViewModel) {
                     item(key = "favourites-$type") {
                         PhoneSection(stringResource(favouriteRowTitle(type))) {
                             PhonePosterRow(cards, VodCard::id) { card ->
-                                PhonePoster(card.imageUrl, card.title, card.year?.toString().orEmpty(), onLongClick = {
-                                    options = HomeTile.Vod(type, card)
-                                }) { nav.push(vodDetails(pid, type, card.id)) }
+                                PhonePoster(
+                                    card.imageUrl,
+                                    card.title,
+                                    card.year?.toString().orEmpty(),
+                                    rating = card.rating,
+                                    onLongClick = { options = HomeTile.Vod(type, card) }
+                                ) { nav.push(vodDetails(pid, type, card.id)) }
                             }
                         }
                     }
@@ -174,6 +179,8 @@ internal fun PhonePoster(
     width: Dp = PHONE_POSTER_WIDTH,
     progress: Float? = null,
     favourite: Boolean = false,
+    /** The provider's rating, out of 10, in the poster's corner (see RatingBadge). */
+    rating: Double? = null,
     onLongClick: () -> Unit,
     onClick: () -> Unit
 ) {
@@ -186,7 +193,11 @@ internal fun PhonePoster(
         Box {
             // (Its initials, shown until the picture loads, are not read: the text under it is.)
             Poster(imageUrl, title, width, Modifier.clearAndSetSemantics {})
-            if (progress != null) ProgressLine(progress, Modifier.align(Alignment.BottomCenter).padding(8.dp), height = 4.dp)
+            if (progress != null) {
+                ProgressLine(progress, Modifier.align(Alignment.BottomCenter).padding(8.dp), height = 4.dp)
+            } else {
+                RatingBadge(rating)
+            }
             if (favourite) FavouriteMark(Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
         Text(

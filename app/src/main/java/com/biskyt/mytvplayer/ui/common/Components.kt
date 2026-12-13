@@ -77,6 +77,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.allowRgb565
 import coil3.request.transformations
+import com.biskyt.mytvplayer.AppText
 import com.biskyt.mytvplayer.R
 import com.biskyt.mytvplayer.appString
 import com.biskyt.mytvplayer.data.db.ChannelEntity
@@ -302,7 +303,7 @@ fun ChannelLogo(url: String?, name: String, width: Dp = 72.dp, height: Dp = 40.d
  * [inside] (a poster that is its card: the card's shape would cut it off).
  */
 @Composable
-private fun FavouriteBadge(favourite: Boolean, inside: Boolean = false, content: @Composable () -> Unit) = Box {
+private fun FavouriteBadge(favourite: Boolean, inside: Boolean = false, content: @Composable BoxScope.() -> Unit) = Box {
     // Always in the Box: the image stays put (and loaded) when a favourite is added or removed.
     content()
     if (favourite) {
@@ -320,6 +321,28 @@ private fun FavouriteBadge(favourite: Boolean, inside: Boolean = false, content:
         }
     }
 }
+
+/**
+ * The provider's rating on a poster, in its bottom corner (the owner, 2026-12-13: to find what to watch while browsing).
+ * None for no rating, 0, or a value that is not out of 10. It is not read out: the details page says it.
+ */
+@Composable
+fun BoxScope.RatingBadge(rating: Double?) {
+    val text = ratingText(rating) ?: return
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        color = Palette.text,
+        maxLines = 1,
+        modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).clip(RoundedCornerShape(6.dp))
+            .background(Palette.background.copy(alpha = 0.8f)).padding(horizontal = 5.dp, vertical = 1.dp).clearAndSetSemantics {}
+    )
+}
+
+/** "★ 7.3" for a rating out of 10, else null (none, 0, or a value out of range), on posters and details pages. */
+fun ratingText(rating: Double?): String? = rating?.takeIf { it > 0 && it <= MAX_RATING }?.let { "★ %.1f".format(AppText.locale, it) }
+
+private const val MAX_RATING = 10.0
 
 /** A [com.biskyt.mytvplayer.data.Favourites] set while it's shown: empty until read. */
 @Composable
@@ -432,7 +455,10 @@ fun PosterCard(
     ambient = AmbientSource.picture(card.imageUrl),
     // (Its initials, shown until the picture loads, are not read: the card's texts are.)
     poster = {
-        FavouriteBadge(favourite, inside = true) { Poster(card.imageUrl, card.title, POSTER_WIDTH, Modifier.clearAndSetSemantics {}) }
+        FavouriteBadge(favourite, inside = true) {
+            Poster(card.imageUrl, card.title, POSTER_WIDTH, Modifier.clearAndSetSemantics {})
+            RatingBadge(card.rating)
+        }
     }
 ) { focused ->
     OneLine(card.title, MaterialTheme.typography.labelLarge, focused = focused)

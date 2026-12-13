@@ -31,7 +31,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import com.biskyt.mytvplayer.AppContainer
-import com.biskyt.mytvplayer.AppText
 import com.biskyt.mytvplayer.R
 import com.biskyt.mytvplayer.core.tmdb.TmdbTitle
 import com.biskyt.mytvplayer.core.vod.CastMember
@@ -59,6 +58,7 @@ import com.biskyt.mytvplayer.ui.common.favouriteAction
 import com.biskyt.mytvplayer.ui.common.formatDate
 import com.biskyt.mytvplayer.ui.common.formatRuntime
 import com.biskyt.mytvplayer.ui.common.onOptionsKey
+import com.biskyt.mytvplayer.ui.common.ratingText
 import com.biskyt.mytvplayer.ui.common.rememberFirstFocus
 import com.biskyt.mytvplayer.ui.common.rememberTrailerOpener
 import com.biskyt.mytvplayer.ui.common.timeLeft
@@ -391,7 +391,7 @@ private val CastRole = BoardStyle(12, MEDIUM, 1.2f)
  */
 internal fun filmFacts(movie: MovieEntity, info: TitleInfo, category: String?): String {
     val released = info.tmdb?.released?.let(::formatDate) ?: (movie.year ?: info.year)?.toString()
-    return metaLine(released, info.durationSec, info.genre ?: category, movie.rating ?: info.rating)
+    return metaLine(released, info.durationSec, info.genre ?: category, validRating(movie.rating, info.rating))
 }
 
 /** The main button of a film: "Resume · 38 min left" for a film started ([resume]), else "Play". */
@@ -402,6 +402,9 @@ internal fun resumeLabel(resume: WatchProgressEntity?): String =
 /** A film's original title, from TMDB, when it is not the [title] shown. */
 fun originalTitle(title: String, tmdb: TmdbTitle?): String? = tmdb?.originalTitle?.takeUnless { it.equals(title, ignoreCase = true) }
 
+/** The first of [ratings] that is out of 10 (see ratingText): a list's rating can be wrong when the details' is not. */
+fun validRating(vararg ratings: Double?): Double? = ratings.firstOrNull { ratingText(it) != null }
+
 /**
  * "2021 · 2 h 35 min · Drama · ★ 8.1", skipping whatever is unknown; a series' [seasons] ("3 seasons") after the year.
  * [released] is the year, or a film's release date ("15 Sept 2021").
@@ -411,5 +414,5 @@ fun metaLine(released: String?, durationSec: Int?, genre: String?, rating: Doubl
     seasons,
     durationSec?.takeIf { it > 0 }?.let(::formatRuntime),
     genre,
-    rating?.let { "★ %.1f".format(AppText.locale, it) }
+    ratingText(rating)
 ).joinToString(" · ")

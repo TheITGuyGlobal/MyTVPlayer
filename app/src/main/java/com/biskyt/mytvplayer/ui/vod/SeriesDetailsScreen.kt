@@ -482,7 +482,7 @@ internal fun seriesFacts(show: SeriesEntity, d: SeriesDetails?, info: TitleInfo,
     val seasons = d?.seasons?.size?.takeIf { it > 1 && info.tmdb?.seasonCount == null }
         ?.let { pluralStringResource(R.plurals.vod_seasons, it, it) }
     val year = d?.episodes?.filter { it.season == season }?.mapNotNull { it.airDate?.year }?.minOrNull()
-    return metaLine((year ?: show.year ?: info.year)?.toString(), null, info.genre, show.rating ?: info.rating, seasons)
+    return metaLine((year ?: show.year ?: info.year)?.toString(), null, info.genre, validRating(show.rating, info.rating), seasons)
 }
 
 /** A season's name: the provider's, else the app's ("Season 2"). */
