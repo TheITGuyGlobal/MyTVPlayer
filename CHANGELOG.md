@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.61.1
+
+- Categories with a language code in brackets after "GLOBAL:" show under their language.
+
 ## 1.61.0
 
 - Film and series posters show their star rating in the bottom corner.

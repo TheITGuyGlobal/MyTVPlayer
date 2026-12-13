@@ -40,11 +40,27 @@ class CategoryLanguageDetectorTest {
             "EU: FRANCE GENERALE [1080p]" to "FR", "AM: USA SPORTS [1080p]" to "US", "AM: LATINO [1080p]" to "LAT",
             "AM: CANADA FRANÇAIS [1080p]" to "CA", "AS: INDIA TAMIL [1080p]" to "IN",
             // Nothing more: the region's own group, if it has one.
-            "GLOBAL: [MULTI-LANG] DRAMA [1080p]" to "GLOBAL", "GLOBAL: [KU] KURDISH SERIES (SORANI) [1080p]" to "GLOBAL",
+            "GLOBAL: [MULTI-LANG] DRAMA [1080p]" to "GLOBAL", "GLOBAL: [KU] KURDISH SERIES (SORANI) [1080p]" to "Kurdish",
             "GLOBAL: [MULTI-LANG] TURKISH SERIES [1080p]" to "GLOBAL",
         )
         cases.forEach { (name, group) -> assertEquals(name, group, CategoryLanguageDetector.detect(name)) }
         assertNull(CategoryLanguageDetector.detect("EU: KURDISH [1080p]"))
+        // A provider's own codes in brackets after GLOBAL (the owner, 2026-12-13); elsewhere CH is Switzerland, as before.
+        val own = mapOf(
+            "GLOBAL: [GE] SERIES [1080p]" to "DE",
+            "GLOBAL: [SW] DRAMA [1080p]" to "SE",
+            "GLOBAL: [KU] KURDISH SERIES (BADINI) [1080p]" to "Kurdish",
+            "GLOBAL: [SC] MOVIES [1080p]" to "NORDIC",
+            "GLOBAL: [LT] LATINO MOVIES [1080p]" to "LAT",
+            "GLOBAL: [CH] SERIES [1080p]" to "CN",
+            "GLOBAL: [KO] DRAMA [1080p]" to "KR",
+            "GLOBAL: [IR] MOVIES [1080p]" to "IR",
+            "GLOBAL: [MY] ASTRO MOVIES [1080p]" to "MY",
+        )
+        own.forEach { (name, group) -> assertEquals(name, group, CategoryLanguageDetector.detect(name)) }
+        assertEquals("CH", CategoryLanguageDetector.detect("CH: DAZN [1080p]"))
+        // A country or language that the name says wins over the bracket's code.
+        assertEquals("GE", CategoryLanguageDetector.detect("GLOBAL: [GE] GEORGIA TV [1080p]"))
         // After GLOBAL, MULTI or INT, an English word is not a code ("IN", "NO", "AT").
         listOf("GLOBAL: IN CINEMAS NOW [1080p]", "MULTI: NO SUBTITLES [1080p]", "GLOBAL: AT THE MOVIES [1080p]")
             .forEach { assertEquals(it, "GLOBAL", CategoryLanguageDetector.detect(it)) }
