@@ -106,7 +106,11 @@ class ChannelRepository(
     suspend fun setFavourite(playlistId: Long, streamId: Long, favourite: Boolean) {
         val position = if (favourite) {
             db.withTransaction {
-                (favourites.lastPosition(playlistId) + 1).also { favourites.add(FavouriteEntity(playlistId, streamId, clock(), it)) }
+                (favourites.lastPosition(playlistId) + 1).also {
+                    favourites.add(FavouriteEntity(playlistId, streamId, clock(), it))
+                    // Its name as it is now, to find it again if the ids change (see PlaylistCopy.rematch).
+                    favourites.fillSavedNames(playlistId)
+                }
             }
         } else {
             favourites.remove(playlistId, streamId)
@@ -123,7 +127,10 @@ class ChannelRepository(
         when {
             position == null -> favourites.remove(playlistId, streamId)
             streamId in favourites.ids(playlistId) -> favourites.setPosition(playlistId, streamId, position)
-            else -> favourites.add(FavouriteEntity(playlistId, streamId, at, favourites.lastPosition(playlistId) + 1))
+            else -> {
+                favourites.add(FavouriteEntity(playlistId, streamId, at, favourites.lastPosition(playlistId) + 1))
+                favourites.fillSavedNames(playlistId)
+            }
         }
     }
 

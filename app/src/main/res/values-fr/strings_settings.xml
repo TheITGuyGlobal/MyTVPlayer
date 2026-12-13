@@ -271,4 +271,20 @@
         <item quantity="many">%s chaînes</item>
         <item quantity="other">%s chaînes</item>
     </plurals>
+    <string name="settings_playlist_favourites">Favoris…</string>
+    <string name="settings_favourites_title">Favoris et progression</string>
+    <string name="settings_copy_from">Copier depuis %1$s</string>
+    <string name="settings_copy_help">Ses favoris et sa progression, retrouvés par leur nom</string>
+    <string name="settings_rematch">Réassocier favoris et progression</string>
+    <string name="settings_rematch_help">Seulement après un changement des listes du fournisseur</string>
+    <string name="settings_rematch_confirm">Réassocier favoris et progression ?</string>
+    <string name="settings_rematch_warning">Ne le faites que si le fournisseur a changé ses listes. Les favoris et la progression qui ne correspondent plus à leur chaîne ou à leur titre sont recherchés à nouveau par leur nom. Ceux qui désignent maintenant autre chose et qui sont introuvables sont supprimés.</string>
+    <string name="settings_rematch_go">Réassocier</string>
+    <string name="settings_rematch_cancel">Annuler</string>
+    <string name="settings_copying">Copie de %1$s vers %2$s…</string>
+    <string name="settings_copied">Copié de %1$s vers %2$s</string>
+    <string name="settings_rematching">Réassociation de %1$s…</string>
+    <string name="settings_rematched">%1$s réassocié</string>
+    <string name="settings_copy_counts">Chaînes : %1$d · Films : %2$d · Séries : %3$d · Progression : %4$d</string>
+    <string name="settings_copy_not_found">Introuvable : %1$s</string>
 </resources>

@@ -300,6 +300,9 @@ class PlaylistRepository(
             } else {
                 serverSlots.withSlot(p.server) { syncXtream(p, playlistId, onDownloaded, onProgress) }
             }
+        }.also {
+            // Favourites that came without a name (from a backup or another TV, before the list): theirs now.
+            db.favourites().fillSavedNames(playlistId)
         }
     }
 

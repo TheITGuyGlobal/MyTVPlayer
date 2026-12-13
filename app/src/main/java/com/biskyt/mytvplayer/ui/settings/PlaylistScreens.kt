@@ -16,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,12 +39,15 @@ import com.biskyt.mytvplayer.core.net.ProxySettings
 import com.biskyt.mytvplayer.core.net.ProxyType
 import com.biskyt.mytvplayer.core.net.PublicIp
 import com.biskyt.mytvplayer.core.xtream.XtreamAccount
+import com.biskyt.mytvplayer.data.PlaylistCopy
 import com.biskyt.mytvplayer.data.db.PlaylistEntity
 import com.biskyt.mytvplayer.data.db.proxy
 import com.biskyt.mytvplayer.data.db.withProxy
 import com.biskyt.mytvplayer.ui.LocalNavigator
 import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.appViewModel
+import com.biskyt.mytvplayer.ui.common.ItemAction
+import com.biskyt.mytvplayer.ui.common.ItemActionsPanel
 import com.biskyt.mytvplayer.ui.common.LocalCardFilled
 import com.biskyt.mytvplayer.ui.common.Muted
 import com.biskyt.mytvplayer.ui.common.PillButton
@@ -106,6 +110,32 @@ class PlaylistsViewModel(private val c: AppContainer) : ViewModel() {
     /** Progress and the outcome of the last update from this page. */
     val status: WorkStatus? get() = work.status
 
+    /** Copies [from]'s favourites and watch status to [to] (see PlaylistCopy). */
+    fun copy(from: PlaylistEntity, to: PlaylistEntity) = work.run(appString(R.string.settings_copying, from.name, to.name)) {
+        outcome(appString(R.string.settings_copied, from.name, to.name), c.playlistCopy.copy(from.id, to.id))
+    }
+
+    /** Matches [p]'s favourites and watch status again after its provider changed its lists (see PlaylistCopy.rematch). */
+    fun rematch(p: PlaylistEntity) = work.run(appString(R.string.settings_rematching, p.name)) {
+        outcome(appString(R.string.settings_rematched, p.name), c.playlistCopy.rematch(p.id))
+    }
+
+    /** What was copied or matched, then the first names not found. */
+    private fun outcome(title: String, r: PlaylistCopy.Result): WorkStatus {
+        val counts = appString(R.string.settings_copy_counts, r.channels, r.films, r.series, r.progress)
+        val missed = r.notFound.takeIf { it.isNotEmpty() }?.let {
+            appString(
+                R.string.settings_copy_not_found,
+                it.take(NOT_FOUND_SHOWN).joinToString(", ") + if (it.size > NOT_FOUND_SHOWN) " …" else ""
+            )
+        }
+        return WorkStatus(title, listOfNotNull(counts, missed).joinToString("\n"))
+    }
+
+    private companion object {
+        const val NOT_FOUND_SHOWN = 12
+    }
+
     /** Downloads the playlist's channels, guide, movies and series again: its progress, then how it went. */
     fun update(p: PlaylistEntity) = work.run(appString(R.string.settings_playlist_updating, p.name)) {
         c.sync.refreshNow(p.id).fold(
@@ -132,6 +162,11 @@ fun PlaylistsScreen() {
     val nav = LocalNavigator.current
     val (playlists, active) = vm.state.collectAsState().value
     val accent = LocalAccent.current
+    // The playlist whose favourites panel is open, and the one whose re-match waits for the user's yes.
+    var favouritesOf by remember { mutableStateOf<PlaylistEntity?>(null) }
+    var rematchOf by remember { mutableStateOf<PlaylistEntity?>(null) }
+    favouritesOf?.let { p -> FavouritesPanel(p, playlists, vm, onRematch = { rematchOf = p }) { favouritesOf = null } }
+    rematchOf?.let { p -> RematchPanel(p, vm) { rematchOf = null } }
     SettingsPage(stringResource(R.string.settings_playlists_title)) {
         // Above the playlists, so "Update now" on any of them shows its progress and outcome in the same place.
         item(key = "status") { StatusPanel(vm.status) }
@@ -185,6 +220,7 @@ fun PlaylistsScreen() {
                 // Only the playlist in use is updated (see SyncManager).
                 if (isActive) PillButton(stringResource(R.string.settings_playlist_update_now), { vm.update(p) })
                 PillButton(stringResource(R.string.settings_playlist_edit), { nav.push(Screen.PlaylistEdit(p.id)) })
+                PillButton(stringResource(R.string.settings_playlist_favourites), { favouritesOf = p })
             }
         }
         item {
@@ -675,3 +711,43 @@ internal fun withScheme(address: String, scheme: String): String {
 
 /** An inactive playlist's initial: a mid grey, darker than the text, so the active one's accent stands out. */
 private val INACTIVE_DISC = Color(0xFF868E9A)
+
+/** [p]'s favourites and watch status: copy them from each other playlist, or match them again ([onRematch] asks first). */
+@Composable
+private fun FavouritesPanel(
+    p: PlaylistEntity,
+    playlists: List<PlaylistEntity>,
+    vm: PlaylistsViewModel,
+    onRematch: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val copyHelp = stringResource(R.string.settings_copy_help)
+    val actions = playlists.filter { it.id != p.id }.map { from ->
+        ItemAction.Run(stringResource(R.string.settings_copy_from, from.name), copyHelp) {
+            onDismiss()
+            vm.copy(from, p)
+        }
+    } + ItemAction.Run(stringResource(R.string.settings_rematch), stringResource(R.string.settings_rematch_help)) {
+        onDismiss()
+        onRematch()
+    }
+    ItemActionsPanel(stringResource(R.string.settings_favourites_title), actions, onDismiss, subtitle = p.name)
+}
+
+/** The warning before a re-match (the owner, 2026-12-13): only after the provider changed its lists. */
+@Composable
+private fun RematchPanel(p: PlaylistEntity, vm: PlaylistsViewModel, onDismiss: () -> Unit) {
+    val actions = listOf(
+        ItemAction.Run(stringResource(R.string.settings_rematch_go)) {
+            onDismiss()
+            vm.rematch(p)
+        },
+        ItemAction.Run(stringResource(R.string.settings_rematch_cancel)) { onDismiss() },
+    )
+    ItemActionsPanel(
+        stringResource(R.string.settings_rematch_confirm),
+        actions,
+        onDismiss,
+        subtitle = stringResource(R.string.settings_rematch_warning)
+    )
+}

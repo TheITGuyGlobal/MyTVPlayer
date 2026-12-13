@@ -28,13 +28,14 @@ class DriveBackup(private val drive: () -> SyncStore, private val clock: () -> L
 
     suspend fun read(saved: Saved): ByteArray = drive().download(saved.file.id)
 
-    private fun millis(time: String) = try {
-        Instant.parse(time).toEpochMilli()
-    } catch (_: DateTimeParseException) {
-        0L
-    }
-
     companion object {
+        /** A Drive file's modifiedTime (RFC 3339) in milliseconds, or 0 if it is not a time. */
+        fun millis(time: String) = try {
+            Instant.parse(time).toEpochMilli()
+        } catch (_: DateTimeParseException) {
+            0L
+        }
+
         const val NAME = "mytvplayer-backup.json"
     }
 }

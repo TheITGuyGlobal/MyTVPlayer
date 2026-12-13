@@ -164,6 +164,8 @@ class VodRepository(
             db.withTransaction {
                 (vod.lastFavouritePosition(playlistId, type) + 1).also {
                     vod.addFavourite(VodFavouriteEntity(playlistId, type, id, System.currentTimeMillis(), it))
+                    // Its title as it is now, to find it again if the ids change (see PlaylistCopy.rematch).
+                    vod.fillSavedNames(playlistId)
                 }
             }
         } else {
@@ -178,7 +180,10 @@ class VodRepository(
         when {
             position == null -> vod.removeFavourite(playlistId, type, id)
             id in vod.favouriteIds(playlistId, type) -> vod.setFavouritePosition(playlistId, type, id, position)
-            else -> vod.addFavourite(VodFavouriteEntity(playlistId, type, id, at, vod.lastFavouritePosition(playlistId, type) + 1))
+            else -> {
+                vod.addFavourite(VodFavouriteEntity(playlistId, type, id, at, vod.lastFavouritePosition(playlistId, type) + 1))
+                vod.fillSavedNames(playlistId)
+            }
         }
     }
 
@@ -316,6 +321,13 @@ class VodRepository(
     private val movieDetails = LruCache<String, VodDetails>(DETAILS_CACHE)
     private val seriesDetails = LruCache<String, SeriesDetails>(DETAILS_CACHE)
 
+    /** Forgets the details kept of [playlistId]'s titles: after its provider's ids change, an id can be another title. */
+    fun forgetDetails(playlistId: Long) {
+        listOf(movieDetails, seriesDetails).forEach { cache ->
+            cache.snapshot().keys.filter { it.startsWith("$playlistId:") }.forEach(cache::remove)
+        }
+    }
+
     suspend fun movieDetails(p: PlaylistEntity, streamId: Long): VodDetails = if (p.isM3u) {
         M3uVod.NO_DETAILS
     } else {
@@ -353,7 +365,11 @@ class VodRepository(
      * gets each list's step and count. Returns how long the downloads took: for Xtream, the longer of the two lists (they
      * download side by side); null when none was timed. After a failed try, only the try that ended is timed.
      */
-    suspend fun sync(p: PlaylistEntity, onStart: () -> Unit = {}, onProgress: (VodCount) -> Unit = {}): Long? {
+    suspend fun sync(p: PlaylistEntity, onStart: () -> Unit = {}, onProgress: (VodCount) -> Unit = {}): Long? =
+        // Favourites that came without a name (from a backup or another TV, before the lists): theirs now.
+        syncLists(p, onStart, onProgress).also { vod.fillSavedNames(p.id) }
+
+    private suspend fun syncLists(p: PlaylistEntity, onStart: () -> Unit, onProgress: (VodCount) -> Unit): Long? {
         if (p.isM3u) {
             onStart()
             return m3u.sync(p, onProgress)
