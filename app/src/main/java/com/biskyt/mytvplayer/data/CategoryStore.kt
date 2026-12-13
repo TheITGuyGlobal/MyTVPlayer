@@ -2,6 +2,7 @@ package com.biskyt.mytvplayer.data
 
 import androidx.room.withTransaction
 import com.biskyt.mytvplayer.core.epg.CategoryLanguageDetector
+import com.biskyt.mytvplayer.core.epg.CategoryLanguageDetector.GLOBAL
 import com.biskyt.mytvplayer.core.xtream.XtreamCategory
 import com.biskyt.mytvplayer.data.db.AppDatabase
 import com.biskyt.mytvplayer.data.db.CAT_LIVE
@@ -81,12 +82,14 @@ class CategoryStore(
         val remoteIds = remote.mapTo(HashSet()) { it.id }
         val items = remote.mapIndexed { i, c ->
             val old = existing[c.id] ?: M3uCategories.inherited(existing, c.id)
+            // A Global category that is now in a language is included as a new one in that language would be.
+            val chosen = old?.takeUnless { wasGlobal(it) && it.categoryId == c.id }
             CategoryEntity(
                 playlistId = playlistId,
                 categoryId = c.id,
                 name = c.name,
                 lang = langs[i],
-                included = included(old, langs[i], !switchedOff && (isNew(i) || (vod && langs[i] == null))),
+                included = included(chosen, langs[i], !switchedOff && (isNew(i) || (vod && langs[i] == null))),
                 // An inherited place only once the old category has gone, so the two don't share it.
                 sortOrder = old?.takeIf { it.categoryId == c.id || it.categoryId !in remoteIds }?.sortOrder ?: (existing.size + i),
                 channelCount = old?.channelCount ?: 0,
@@ -111,7 +114,15 @@ class CategoryStore(
      * rather than the stored groups, so it still matches after an update improves language detection.
      */
     private fun includedLangs(existing: Collection<CategoryEntity>, groupByName: Boolean) =
-        existing.filter { it.included }.mapNotNullTo(HashSet()) { langOf(XtreamCategory(it.categoryId, it.name), groupByName) }
+        existing.filter { it.included }.mapNotNullTo(HashSet()) { if (wasGlobal(it)) GLOBAL else langOf(it.xtream, groupByName) }
+
+    /**
+     * Saved as Global, but now in a language (since 1.61.0: "GLOBAL: [FR] SERIES"). It was likely included only as Global
+     * (see firstChoice), so it does not count as the user's choice of its language.
+     */
+    private fun wasGlobal(c: CategoryEntity) = c.lang == GLOBAL && detectedGroup(c.xtream) != GLOBAL
+
+    private val CategoryEntity.xtream get() = XtreamCategory(categoryId, name)
 
     /**
      * Whether a category not seen before is included, given the [known] ones: when it's in a group the user includes,

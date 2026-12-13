@@ -29,6 +29,21 @@ object CategoryLanguageDetector {
     // A short code at the start, wrapped or followed by a separator: "UK |", "|UK|", "[UK]", "UK:", "UK -", "UK/".
     private val leading = Regex("""^\W*([A-Za-z]{2,6})\s*[|:\-\]/)]""")
 
+    // After a continent's code (see [continents]), a code can also be followed by a space: "EU: UK GENERAL".
+    private val leadingInRegion = Regex("""^\W*([A-Za-z]{2,6})(?:\s*[|:\-\]/)]|\s)""")
+
+    /**
+     * Since 1.61.0: codes of a region, not of a language. The language is in the rest of the name: "GLOBAL: [EN] DRAMA",
+     * "EU: UK GENERAL", "AM: USA SPORTS". GLOBAL, MULTI and INT are also in [moreAliases], for the region's own group.
+     */
+    private val regions = setOf("GLOBAL", "MULTI", "INT", "EU", "AM", "AS")
+
+    /**
+     * Regions whose names go on with a country's code and a space ("EU: UK GENERAL"). After GLOBAL, MULTI or INT, the
+     * rest is often English ("GLOBAL: IN CINEMAS"), so a code there needs a separator or brackets ("[EN]").
+     */
+    private val continents = setOf("EU", "AM", "AS")
+
     private val nonLetters = Regex("[^\\p{L}]+")
 
     /**
@@ -64,7 +79,27 @@ object CategoryLanguageDetector {
     fun isLanguageCode(code: String): Boolean = code.uppercase().let { it in aliases || it in groups }
 
     /** The category's group: [ADULT] for adult sections, whatever their language, else its language or country. */
-    fun detect(categoryName: String): String? = ADULT.takeIf { adult.containsMatchIn(categoryName) } ?: detectIn(categoryName, more = true)
+    fun detect(categoryName: String): String? {
+        if (adult.containsMatchIn(categoryName)) return ADULT
+        val lead = leading.find(categoryName)
+        val code = lead?.groupValues?.get(1)?.uppercase()
+        return if (lead != null && code in regions) {
+            inRegion(categoryName.substring(lead.range.last + 1), code!!)
+        } else {
+            detectIn(categoryName, more = true, code)
+        }
+    }
+
+    /**
+     * The group of [rest], the name after the code of [region] ("[EN] DRAMA" → UK). A multi-language section is
+     * Global, whatever it names ("[MULTI-LANG] TURKISH SERIES"). Without a language, the region's own group, if any.
+     */
+    private fun inRegion(rest: String, region: String): String? {
+        val code = leadingCode(rest, if (region in continents) leadingInRegion else leading)
+        return GLOBAL.takeIf { moreAliases[code] == GLOBAL } ?: detectIn(rest, more = true, code) ?: moreAliases[region]
+    }
+
+    private fun leadingCode(name: String, lead: Regex) = lead.find(name)?.groupValues?.get(1)?.uppercase()
 
     /**
      * [detect] as it was up to 1.8.14. M3U category ids are made with it (see M3uCategories), so a name it newly
@@ -73,8 +108,7 @@ object CategoryLanguageDetector {
     fun detectAsBefore(categoryName: String): String? = detectIn(categoryName, more = false)
 
     /** The rules up to 1.8.14 (codes, then words), then with [more] those since (codes, then words). */
-    private fun detectIn(categoryName: String, more: Boolean): String? {
-        val code = leading.find(categoryName)?.groupValues?.get(1)?.uppercase()
+    private fun detectIn(categoryName: String, more: Boolean, code: String? = leadingCode(categoryName, leading)): String? {
         val name by lazy(LazyThreadSafetyMode.NONE) { padded(categoryName) }
         return code?.let { aliases[it] ?: it.takeIf { c -> c in groups } }
             ?: words.firstOrNull { name.contains(it.first) }?.second
@@ -111,6 +145,8 @@ object CategoryLanguageDetector {
     private val moreAliases = mapOf(
         "GLOBAL" to GLOBAL, "MULTI" to GLOBAL, "INT" to GLOBAL, "SCAN" to NORDIC, "CAN" to "CA", "QC" to "CA", "ISR" to "IL",
         "BH" to "EXYU", "BIH" to "EXYU", "MK" to "EXYU", "SRB" to "EXYU", "LA" to "LAT",
+        // Since 1.61.0.
+        "ALB" to "AL", "TURK" to "TR",
     )
     private val moreCountries = setOf("NZ", "AT", "CH", "CZ", "CY", "HU", "ID", "PH", "HK", "IL")
 
@@ -119,6 +155,9 @@ object CategoryLanguageDetector {
         "Hebrew" to "IL", "Persian" to "IR", "Farsi" to "IR", "Tamil" to "IN", "Telugu" to "IN", "Telegu" to "IN",
         "Malayalam" to "IN", "Punjabi" to "IN", "Kannada" to "IN", "Bollywood" to "IN", "Bengali" to "IN",
         "Nordic" to NORDIC, "Scandinavian" to NORDIC, "African" to "AF",
+        // Since 1.61.0.
+        "Korea" to "KR", "Korean" to "KR", "Iranian" to "IR", "Bulgarian" to "BG", "Czech" to "CZ", "Philippine" to "PH",
+        "Swedish" to "SE", "Danish" to "DK", "Norwegian" to "NO", "Finnish" to "FI",
     ).map { (name, code) -> padded(name) to code }
 
     /**

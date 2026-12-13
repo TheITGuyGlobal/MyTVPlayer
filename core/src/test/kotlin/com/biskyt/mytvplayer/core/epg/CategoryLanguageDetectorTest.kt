@@ -29,6 +29,30 @@ class CategoryLanguageDetectorTest {
     }
 
     @Test
+    fun `after a region's code, the rest of the name gives the language`() {
+        val cases = mapOf(
+            "GLOBAL: [EN] DRAMA [1080p]" to "UK", "GLOBAL: [FR] SERIES VF [1080p]" to "FR",
+            "GLOBAL: [EXYU] DOMACI FILMOVI [1080p]" to "EXYU", "GLOBAL: [ALB] FILMET [1080p]" to "AL",
+            "GLOBAL: [CH] CHINA [1080p]" to "CN", "GLOBAL: [HU] HUNGARIAN MOVIES [1080p]" to "HU",
+            "GLOBAL: [KO] KOREAN SERIES [1080p]" to "KR", "GLOBAL: [SW] SWEDISH MOVIES [1080p]" to "SE",
+            "GLOBAL: EU SPAIN DOCUMENTARY [1080p]" to "ES",
+            "EU: UK GENERAL [1080p]" to "UK", "EU: SE: TV4 PLAY [1080p]" to "SE", "EU: TURK SINEMA [1080p]" to "TR",
+            "EU: FRANCE GENERALE [1080p]" to "FR", "AM: USA SPORTS [1080p]" to "US", "AM: LATINO [1080p]" to "LAT",
+            "AM: CANADA FRANÇAIS [1080p]" to "CA", "AS: INDIA TAMIL [1080p]" to "IN",
+            // Nothing more: the region's own group, if it has one.
+            "GLOBAL: [MULTI-LANG] DRAMA [1080p]" to "GLOBAL", "GLOBAL: [KU] KURDISH SERIES (SORANI) [1080p]" to "GLOBAL",
+            "GLOBAL: [MULTI-LANG] TURKISH SERIES [1080p]" to "GLOBAL",
+        )
+        cases.forEach { (name, group) -> assertEquals(name, group, CategoryLanguageDetector.detect(name)) }
+        assertNull(CategoryLanguageDetector.detect("EU: KURDISH [1080p]"))
+        // After GLOBAL, MULTI or INT, an English word is not a code ("IN", "NO", "AT").
+        listOf("GLOBAL: IN CINEMAS NOW [1080p]", "MULTI: NO SUBTITLES [1080p]", "GLOBAL: AT THE MOVIES [1080p]")
+            .forEach { assertEquals(it, "GLOBAL", CategoryLanguageDetector.detect(it)) }
+        // The old rules (for M3U ids) do not change.
+        assertEquals("GLOBAL: [EN] DRAMA", null, CategoryLanguageDetector.detectAsBefore("GLOBAL: [EN] DRAMA"))
+    }
+
+    @Test
     fun `codes with two meanings, and genres, stay unknown`() {
         // IR is Ireland and Iran, IS Israel and Iceland, LV Latin and Latvia, KO Kosovo and Korean; HR, MU and SPT are
         // horse racing, music and sport.

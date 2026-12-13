@@ -3,6 +3,12 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.61.0
+
+- Film and series posters show their star rating in the bottom corner.
+- Categories named "GLOBAL: [EN] …" or "EU: UK …" show under their language.
+- A category that was chosen only as Global is no longer chosen when its language is not one of yours.
+
 ## 1.60.0
 
 - MyTVLauncher can open MyTVPlayer's Search.
