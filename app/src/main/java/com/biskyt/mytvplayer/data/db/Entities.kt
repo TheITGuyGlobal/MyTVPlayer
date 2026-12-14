@@ -184,8 +184,9 @@ const val VOD_MOVIE = "movie"
 const val VOD_EPISODE = "episode"
 
 /**
- * How far into a movie or episode the user got, for resuming and "Continue watching" (which shows [title] and
- * [imageUrl] without another lookup). [kind] is [VOD_MOVIE] or [VOD_EPISODE].
+ * How far into a movie or episode the user got, for resuming and "Continue watching" (which shows [title], and
+ * [imageUrl] or the same picture as listed now: see CARRY_ON_ROW in Daos.kt, which lists each column). [kind] is
+ * [VOD_MOVIE] or [VOD_EPISODE].
  */
 @Entity(
     tableName = "watch_progress",

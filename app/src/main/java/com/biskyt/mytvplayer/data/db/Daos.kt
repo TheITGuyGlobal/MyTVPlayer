@@ -172,6 +172,28 @@ private const val PROGRESS_RESTRICTED =
         " AND m.streamId = watch_progress.itemId AND $M_RESTRICTED)" +
         " OR EXISTS (SELECT 1 FROM series s WHERE s.playlistId = :pid AND s.seriesId = watch_progress.seriesId AND $S_RESTRICTED)"
 
+// The picture of a watch_progress row's film or series as the lists have it now.
+private const val LISTED_PICTURE =
+    "(CASE WHEN kind = '$VOD_MOVIE'" +
+        " THEN (SELECT m.posterUrl FROM movie m WHERE m.playlistId = watch_progress.playlistId AND m.streamId = watch_progress.itemId)" +
+        " ELSE (SELECT s.coverUrl FROM series s WHERE s.playlistId = watch_progress.playlistId AND s.seriesId = watch_progress.seriesId) END)"
+
+// The listed and the saved picture without the query, where some providers put a key that changes at each download
+// (see ImageAddress).
+private const val LISTED_NO_QUERY = "substr($LISTED_PICTURE, 1, instr($LISTED_PICTURE || '?', '?') - 1)"
+private const val SAVED_NO_QUERY = "substr(imageUrl, 1, instr(imageUrl || '?', '?') - 1)"
+
+/**
+ * A watch_progress row for "Continue watching" (the owner, 2026-12-14). Its picture is the listed one when the saved one
+ * is the same address with another key: the cache keys on the whole address, so the saved one can be a picture that
+ * it does not have. In other cases the saved picture stays. For example, the provider can give an old id to another
+ * title. Lists each column of WatchProgressEntity.
+ */
+private const val CARRY_ON_ROW =
+    "SELECT playlistId, kind, itemId, positionMs, durationMs, updatedAt, title, " +
+        "CASE WHEN imageUrl IS NULL OR $LISTED_NO_QUERY = $SAVED_NO_QUERY THEN COALESCE($LISTED_PICTURE, imageUrl) ELSE imageUrl END" +
+        " AS imageUrl, seriesId, season, episode, episodeTitle, hasNext FROM watch_progress"
+
 // Continue watching: not finished (or an episode with another after it), and of a series only its latest episode.
 private const val CARRY_ON_LEFT = "(NOT (durationMs > 0 AND positionMs >= durationMs * :finished) OR hasNext)"
 private const val CARRY_ON_LATEST =
@@ -1170,14 +1192,14 @@ interface VodDao {
      * finished and the last one. [finished] is [WatchProgressEntity.FINISHED_FRACTION].
      */
     @Query(
-        "SELECT * FROM watch_progress WHERE playlistId = :pid AND NOT ($P_CARRY_ON AND ($PROGRESS_RESTRICTED))" +
+        "$CARRY_ON_ROW WHERE playlistId = :pid AND NOT ($P_CARRY_ON AND ($PROGRESS_RESTRICTED))" +
             " AND $CARRY_ON_LEFT AND $CARRY_ON_LATEST ORDER BY updatedAt DESC LIMIT :limit"
     )
     fun observeCarryOn(pid: Long, limit: Int, finished: Double): Flow<List<WatchProgressEntity>>
 
     /** [observeCarryOn] for the TV's home screen: never a restricted film or series, locked or not (see LauncherSync). */
     @Query(
-        "SELECT * FROM watch_progress WHERE playlistId = :pid AND NOT ($PROGRESS_RESTRICTED)" +
+        "$CARRY_ON_ROW WHERE playlistId = :pid AND NOT ($PROGRESS_RESTRICTED)" +
             " AND $CARRY_ON_LEFT AND $CARRY_ON_LATEST ORDER BY updatedAt DESC LIMIT :limit"
     )
     fun observeLauncherCarryOn(pid: Long, limit: Int, finished: Double): Flow<List<WatchProgressEntity>>
