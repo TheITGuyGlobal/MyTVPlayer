@@ -27,7 +27,7 @@ They're drawn by the app itself (`app/src/test/.../ui/StoreAssetsTest.kt`), with
 they never show a real broadcaster or programme. The channel logos are original, drawn by `demo-logos.py`. The movies
 and series are the Blender Foundation's open movies, with their posters and stills, which are licensed CC BY. If a store asks, or the
 listing has room, credit them: "Movie and series art © Blender Foundation and the films' artists (Big Buck Bunny,
-Elephants Dream, Sintel, Tears of Steel, Cosmos Laundromat, Charge, Caminandes), CC BY 3.0/4.0, cropped. Credits: https://github.com/biskyt/MyTVPlayer/blob/main/app/src/test/resources/demo-art/CREDITS.md". To make them again after the app's look changes:
+Elephants Dream, Sintel, Tears of Steel, Cosmos Laundromat, Charge, Caminandes), CC BY 3.0/4.0, cropped. Credits: https://github.com/TheITGuyGlobal/MyTVPlayer/blob/main/app/src/test/resources/demo-art/CREDITS.md". To make them again after the app's look changes:
 
 ```
 ./gradlew :app:recordRoborazziDebug --tests '*StoreAssetsTest*' -PstoreAssets
@@ -35,7 +35,7 @@ Elephants Dream, Sintel, Tears of Steel, Cosmos Laundromat, Charge, Caminandes),
 
 ## Privacy policy
 
-`docs/privacy.html`, published with GitHub Pages at **https://biskyt.github.io/MyTVPlayer/privacy.html**.
+`docs/privacy.html`, published with GitHub Pages at **https://theitguyglobal.github.io/MyTVPlayer/privacy.html**.
 
 ## Listing text
 
@@ -115,7 +115,7 @@ Live TV, movies, series and catch-up TV in one app
 
 ## Amazon Appstore answers
 
-- **App file:** the APK from the latest GitHub release (https://github.com/biskyt/MyTVPlayer/releases/latest), for example `MyTVPlayer-1.8.16.apk`.
+- **App file:** the APK from the latest GitHub release (https://github.com/TheITGuyGlobal/MyTVPlayer/releases/latest), for example `MyTVPlayer-1.8.16.apk`.
   - Amazon also accepts the `.aab`, but the `.aab` is only a run artifact, and only the owner can download it.
   - Amazon removes the developer's signature and signs the app with its own key.
 - **Apply Amazon DRM:** No. The app is free and open source.
@@ -127,5 +127,5 @@ Live TV, movies, series and catch-up TV in one app
   - It shows only what the user's own service provides.
   - It has no user-to-user features, no purchases and no location sharing.
 - **Privacy labels:** no data collected and no data shared. Logins and history stay on the device.
-- **Privacy policy URL:** https://biskyt.github.io/MyTVPlayer/privacy.html
+- **Privacy policy URL:** https://theitguyglobal.github.io/MyTVPlayer/privacy.html
 - **Testing instructions for the reviewers:** "On the first screen, choose "Add my TV provider". Then enter the M3U playlist address that we give in these notes."

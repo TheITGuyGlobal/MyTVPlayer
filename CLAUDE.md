@@ -2,7 +2,9 @@
 
 MyTVPlayer is an Android TV IPTV player that also runs on phones and tablets by touch. It's written in Kotlin with Compose for TV, Media3/ExoPlayer and Room.
 - Modules: `app` (Android) and `core` (pure Kotlin: parsers, key mapping, Xtream client).
-- The repo is `biskyt/MyTVPlayer` on GitHub. It moved from `biskyt/tvapp`, which still redirects.
+- The repo is `TheITGuyGlobal/MyTVPlayer` on GitHub. It moved from `biskyt/MyTVPlayer` (2026-12-14) and before that
+  from `biskyt/tvapp`. GitHub redirects both old names, but not the old GitHub Pages address
+  (`biskyt.github.io/MyTVPlayer`), which now gives 404.
 - **Its sister app, MyPlexPlayer** (`biskyt/MyPlexPlayer`, a Plex client), started as a copy of this one with its
   history. A feature or fix both apps need (the player, remote keys, menus, the guide's screens) is made here first
   (the owner, 2026-10-25), then cherry-picked into MyPlexPlayer, so the shared code stays the same and ports apply
@@ -90,7 +92,7 @@ See also:
    RELEASING.md › Google Play.
 
 ## Working from a Claude Code cloud session
-- **GitHub tools:** use owner `biskyt`, repo `MyTVPlayer`. The old name `tvapp` redirects for most calls, but
+- **GitHub tools:** use owner `TheITGuyGlobal`, repo `MyTVPlayer`. The old names redirect for most calls, but
   `check_repo_access` reports it as not connected.
 - **CI results:** for each PR, call `subscribe_pr_activity` (repo `MyTVPlayer`) so its CI results wake the session.
   - Each run (CI, the emulators) reports on its own: check them all with `pull_request_read` (`get_check_runs`).
