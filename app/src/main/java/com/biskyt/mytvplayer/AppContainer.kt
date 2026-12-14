@@ -97,7 +97,7 @@ import okhttp3.OkHttpClient
  * who they are and how to reach their maker. Sent with downloads, pictures and streams, except a stream whose M3U entry
  * gives its own (`http-user-agent`).
  */
-val USER_AGENT = "MyTVPlayer/${BuildConfig.VERSION_NAME} (+https://github.com/biskyt/MyTVPlayer)"
+val USER_AGENT = "MyTVPlayer/${BuildConfig.VERSION_NAME} (+https://github.com/TheITGuyGlobal/MyTVPlayer)"
 
 /** The longest wait for the external IP lookup, from the request to the last byte. */
 private const val IP_TIMEOUT_S = 10L

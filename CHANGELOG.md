@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.62.2
+
+- The crash report link and the app's web address use the app's new home on GitHub.
+
 ## 1.62.1
 
 - Continue watching shows the same poster as the film's or series' page.
