@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.62.1
+
+- Continue watching shows the same poster as the film's or series' page.
+
 ## 1.62.0
 
 - A playlist's Favourites button copies favourites and watch status from another playlist.
