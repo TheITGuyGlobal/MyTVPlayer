@@ -1,6 +1,9 @@
 package com.biskyt.mytvplayer.testutil
 
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -288,8 +291,10 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
     private fun categoryList(list: List<Pair<String, String>>) =
         MockResponse().setBody(list.joinToString(",", "[", "]") { (id, name) -> """{"category_id":"$id","category_name":"$name"}""" })
 
-    private val fmt = SimpleDateFormat("yyyyMMddHHmmss Z", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
-    private fun t(offsetMin: Int) = fmt.format(Date(now + offsetMin * 60_000L))
+    // Thread-safe, unlike SimpleDateFormat: the server makes the guides of two downloads at the same time, and a shared
+    // SimpleDateFormat gave some programmes wrong times (GuideImportTest failed on CI so, 2026-12-14).
+    private val fmt = DateTimeFormatter.ofPattern("yyyyMMddHHmmss Z", Locale.US).withZone(ZoneOffset.UTC)
+    private fun t(offsetMin: Int) = fmt.format(Instant.ofEpochMilli(now + offsetMin * 60_000L))
 
     /** Guide channels (id to name); each has a programme on now and one next. */
     var guideChannels = listOf(

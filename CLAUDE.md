@@ -5,7 +5,7 @@ MyTVPlayer is an Android TV IPTV player that also runs on phones and tablets by 
 - The repo is `TheITGuyGlobal/MyTVPlayer` on GitHub. It moved from `biskyt/MyTVPlayer` (2026-12-14) and before that
   from `biskyt/tvapp`. GitHub redirects both old names, but not the old GitHub Pages address
   (`biskyt.github.io/MyTVPlayer`), which now gives 404.
-- **Its sister app, MyPlexPlayer** (`biskyt/MyPlexPlayer`, a Plex client), started as a copy of this one with its
+- **Its sister app, MyPlexPlayer** (`TheITGuyGlobal/MyPlexPlayer`, a Plex client), started as a copy of this one with its
   history. A feature or fix both apps need (the player, remote keys, menus, the guide's screens) is made here first
   (the owner, 2026-10-25), then cherry-picked into MyPlexPlayer, so the shared code stays the same and ports apply
   cleanly. Plex-only work is made there only; a fix found there is ported here by hand.
@@ -202,7 +202,7 @@ See also:
     and poster showed the same picture until 1.55.3 (`PictureCacheTest`).
   - **If the owner reports that pictures do not load, check this first** (the owner, 2026-12-06): a stored key can be
     too old. Test an old and a new address from a provider snapshot. If the old one fails, make `RENEW_IMAGES_MS` shorter.
-- **User-Agent:** every stream and download sends `MyTVPlayer/<version> (+https://github.com/biskyt/MyTVPlayer)`. Wikimedia requires an identifying UA. A per-entry `http-user-agent` in an M3U overrides it for live channels.
+- **User-Agent:** every stream and download sends `MyTVPlayer/<version> (+https://github.com/TheITGuyGlobal/MyTVPlayer)`. Wikimedia requires an identifying UA. A per-entry `http-user-agent` in an M3U overrides it for live channels.
   - Films and episodes from M3U feeds don't store a per-entry UA yet. That was offered and isn't done.
 
 ## The owner's setup

@@ -54,7 +54,7 @@ server=${server%/player_api.php}
 
 # The app's own User-Agent: some providers send other data to other apps, or refuse them.
 version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' "$root/app/build.gradle.kts")
-user_agent="MyTVPlayer/$version (+https://github.com/biskyt/MyTVPlayer)"
+user_agent="MyTVPlayer/$version (+https://github.com/TheITGuyGlobal/MyTVPlayer)"
 
 stamp=$(date +%Y-%m-%d-%H%M%S)
 dir="$out_root/$stamp"
