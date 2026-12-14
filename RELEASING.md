@@ -51,7 +51,7 @@ Google Drive. The app needs a Google OAuth client for this. Without one, the app
    name, so that MyPlexPlayer can later use the same one (with `drive.file`, Drive gives the app's files to the project, not to one app).
    Enable the **Google Drive API**.
 2. **OAuth consent screen:** the app's name, a support email, the home page
-   (`https://biskyt.github.io/MyTVPlayer/`) and the privacy policy (`https://biskyt.github.io/MyTVPlayer/privacy.html`).
+   (`https://theitguyglobal.github.io/MyTVPlayer/`) and the privacy policy (`https://theitguyglobal.github.io/MyTVPlayer/privacy.html`).
    Add the scopes `openid`, `email` and `.../auth/drive.file`. Google refuses `drive.appdata` (the hidden app folder)
    for a TV sign-in, with `invalid_scope`. Google classes `drive.file` as non-sensitive, so only basic verification is
    needed. Publish the app ("In production"): while it is in "Testing", only test users can

@@ -1,8 +1,8 @@
-<a href="https://github.com/biskyt/MyTVPlayer/releases">
+<a href="https://github.com/TheITGuyGlobal/MyTVPlayer/releases">
   <img width="200" alt="get it on github" src="https://github.com/user-attachments/assets/53812976-a0f8-4e6d-bd46-3bc47a19ebdb" />
 </a>
 
-Download the APK from [Releases](https://github.com/biskyt/MyTVPlayer/releases) and sideload it.
+Download the APK from [Releases](https://github.com/TheITGuyGlobal/MyTVPlayer/releases) and sideload it.
 
 <a href="https://play.google.com/store/apps/details?id=com.biskyt.mytvplayer" />
   <img width="200" alt="get it on google play" src="https://github.com/user-attachments/assets/5b4c45ca-ab6d-4a9b-8f7e-cee1de27d438" />
@@ -163,7 +163,7 @@ MyTVPlayer asks for no new Android permissions for the sync.
   app's access, go to your Google Account ›
   [Third-party apps and services](https://myaccount.google.com/connections).
 
-The [privacy policy](https://biskyt.github.io/MyTVPlayer/privacy.html#sync) has the full details.
+The [privacy policy](https://theitguyglobal.github.io/MyTVPlayer/privacy.html#sync) has the full details.
 
 What's planned is in [ROADMAP.md](ROADMAP.md); what's changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
