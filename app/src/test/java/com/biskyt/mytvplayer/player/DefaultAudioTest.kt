@@ -61,7 +61,8 @@ class DefaultAudioTest {
         fun rate(language: String, bitrate: Int) = audio(language, 6).buildUpon().setAverageBitrate(bitrate).build()
         val group = TrackGroup(rate("en", 640_000), rate("pt", 640_000), rate("en", 384_000))
         val chosen = selection(group)!!
-        assertEquals(listOf(group.getFormat(0), group.getFormat(2)), (0 until chosen.length()).map(chosen::getFormat).sortedBy { -it.bitrate })
+        val formats = (0 until chosen.length()).map(chosen::getFormat).sortedByDescending { it.bitrate }
+        assertEquals(listOf(group.getFormat(0), group.getFormat(2)), formats)
     }
 
     @Test

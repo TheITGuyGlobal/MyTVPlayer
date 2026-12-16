@@ -58,8 +58,11 @@ class AudioTrackSelector(context: Context) : DefaultTrackSelector(context) {
             return Pair(ExoTrackSelection.Definition(info.getTrackGroups(r)[g], indices.toIntArray(), TrackSelection.TYPE_UNSET), r)
         }
 
-        private fun Format.sameSound(o: Format) = language == o.language && sampleMimeType == o.sampleMimeType &&
-            channelCount == o.channelCount && sampleRate == o.sampleRate && roleFlags == o.roleFlags
+        private fun Format.sameSound(o: Format) = language == o.language &&
+            sampleMimeType == o.sampleMimeType &&
+            channelCount == o.channelCount &&
+            sampleRate == o.sampleRate &&
+            roleFlags == o.roleFlags
 
         private fun audioTrack(id: Int, f: Format, playable: Boolean) = AudioTrack(
             id = id,
