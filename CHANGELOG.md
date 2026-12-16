@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.62.3
+
+- Films and episodes play the audio track in the device's language first, in the best quality that the device can play.
+
 ## 1.62.2
 
 - The crash report link and the app's web address use the app's new home on GitHub.

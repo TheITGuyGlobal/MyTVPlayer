@@ -138,6 +138,7 @@ class PlaybackEngine(
         .setTransferListener(downloadRate)
 
     val player: ExoPlayer = ExoPlayer.Builder(context, renderersFactory())
+        .setTrackSelector(AudioTrackSelector(context))
         .setLoadControl(loadControl(settings.bufferSize))
         .setMediaSourceFactory(
             DefaultMediaSourceFactory(
