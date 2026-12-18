@@ -209,7 +209,7 @@ See also:
 - **Owner's devices:** they test on an Android TV 10 TV and an Android phone. The phone needs the touch UI.
 - **Test playlists** (the owner, 2026-12-02):
   - To test live TV, use the iptv-org playlists (https://iptv-org.github.io/), not the owner's free playlist.
-  - To test films and series, use the owner's free playlist (https://biskyt.github.io/legalFreeIPTVplaylist/).
+  - To test films and series, use the owner's free playlist (https://theitguyglobal.github.io/legalFreeIPTVplaylist/).
 - **Copies of the owner's provider lists** (the owner, 2026-12-04): `tools/provider-snapshot.sh` saves the live,
   film and series lists, their categories and the guide to `provider-snapshots/` and a dated `.zip`, with the login
   from `.env`. Both are git-ignored and private: never commit them or put them in a public place.

@@ -19,7 +19,7 @@ data class M3uEntry(
     /** A radio station: `radio="true"`, as Kodi's playlists mark one. */
     val radio: Boolean = false,
     /**
-     * The open M3U VOD convention (FORMAT.md in biskyt/legalFreeIPTVplaylist): `tvg-type` (`movie`, `series` or
+     * The open M3U VOD convention (FORMAT.md in TheITGuyGlobal/legalFreeIPTVplaylist): `tvg-type` (`movie`, `series` or
      * `live`, lower-cased), and for an episode its `series-name`, `season` and `episode`; `year` for either.
      */
     val type: String? = null,
