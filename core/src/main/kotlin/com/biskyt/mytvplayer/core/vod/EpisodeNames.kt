@@ -12,7 +12,7 @@ data class EpisodeName(val show: String, val season: Int, val episode: Int?, val
 object EpisodeNames {
     /**
      * Whether [e] is a series episode (else a film), as cheaply as can be told: what the playlist says first
-     * (`tvg-type`, FORMAT.md in biskyt/legalFreeIPTVplaylist), then the name; everything in a series playlist
+     * (`tvg-type`, FORMAT.md in TheITGuyGlobal/legalFreeIPTVplaylist), then the name; everything in a series playlist
      * ([seriesFeed]) is one.
      */
     fun isEpisode(e: M3uEntry, seriesFeed: Boolean): Boolean = when {
