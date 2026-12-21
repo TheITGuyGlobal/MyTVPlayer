@@ -24,11 +24,22 @@ data class PhoneFormText(
     val done: String
 )
 
+/** What a [PhoneField] holds, so that the phone shows the keyboard for it. */
+enum class PhoneInput { TEXT, URL, NUMBER }
+
+/** One choice of a [PhoneField] that is a list: the [value] it sends, its [label], and whether it is [selected] at first. */
+data class PhoneChoice(val value: String, val label: String, val selected: Boolean = false)
+
 /**
- * One box of a [PhoneForm] page: the [name] it is sent under, the [label] over it (none when blank), and whether it holds
- * an address ([url]: the phone then shows its keyboard for addresses).
+ * One box of a [PhoneForm] page: the [name] it is sent under, the [label] over it (none when blank), and what it holds
+ * ([input]). With [choices], it is a list to choose from in place of a box, and [input] is not used.
  */
-data class PhoneField(val name: String, val label: String = "", val url: Boolean = false)
+data class PhoneField(
+    val name: String,
+    val label: String = "",
+    val input: PhoneInput = PhoneInput.TEXT,
+    val choices: List<PhoneChoice> = emptyList()
+)
 
 /**
  * A web page that this device serves on the home network, so that a phone can send it values (such as a TMDB key, or a
@@ -261,18 +272,34 @@ class PhoneForm(
         } else {
             val boxes = fields().mapIndexed { i, f ->
                 val label = if (f.label.isBlank()) "" else """<label for="f$i">${escape(f.label)}</label>"""
-                val keyboard = if (f.url) """ inputmode="url"""" else ""
-                val focus = if (i == 0) " autofocus" else ""
-                label + """<input id="f$i" name="${escape(f.name)}"$keyboard autocomplete="off" autocapitalize="off"""" +
-                    """ spellcheck="false"$focus>"""
+                label + if (f.choices.isEmpty()) box(i, f) else list(i, f)
             }.joinToString("")
             """<form method="post">$boxes<button>${escape(text.button)}</button></form>"""
         }
         return """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">""" +
             "<title>${escape(text.title)}</title><style>body{font-family:sans-serif;margin:24px;max-width:480px}" +
-            "input,button{font-size:18px;width:100%;box-sizing:border-box;padding:12px;margin:8px 0}" +
+            "input,select,button{font-size:18px;width:100%;box-sizing:border-box;padding:12px;margin:8px 0}" +
             "label{display:block;margin-top:12px;font-weight:bold}</style></head>" +
             "<body><h1>${escape(text.title)}</h1><p>${escape(text.hint)}</p>$form</body></html>"
+    }
+
+    private fun box(i: Int, f: PhoneField): String {
+        val keyboard = when (f.input) {
+            PhoneInput.TEXT -> ""
+            PhoneInput.URL -> """ inputmode="url""""
+            PhoneInput.NUMBER -> """ inputmode="numeric""""
+        }
+        val focus = if (i == 0) " autofocus" else ""
+        return """<input id="f$i" name="${escape(f.name)}"$keyboard autocomplete="off" autocapitalize="off"""" +
+            """ spellcheck="false"$focus>"""
+    }
+
+    private fun list(i: Int, f: PhoneField): String {
+        val options = f.choices.joinToString("") { c ->
+            val selected = if (c.selected) " selected" else ""
+            """<option value="${escape(c.value)}"$selected>${escape(c.label)}</option>"""
+        }
+        return """<select id="f$i" name="${escape(f.name)}">$options</select>"""
     }
 
     companion object {

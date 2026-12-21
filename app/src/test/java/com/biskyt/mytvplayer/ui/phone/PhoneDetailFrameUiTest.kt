@@ -84,12 +84,14 @@ class PhoneDetailFrameUiTest {
         // space goes once the page's look-ups are done.
         show(Screen.MovieDetails(pid, 501))
         compose.waitForText("Dune", stepMs = 50)
-        compose.waitAdvancingClock(stepMs = 50) { titleBottom() < px(240) }
+        // Under the space, the title ends at about 155 (its box is 230 - 70 high); under the back button, at about 105.
+        // Until 1.64.1 this waited for 240, which both meet: the check below then raced the failed backdrop's load.
+        compose.waitAdvancingClock(stepMs = 50) { titleBottom() < px(130) }
         assertTrue(compose.onAllNodes(hasTestTag("backdrop")).fetchSemanticsNodes().isEmpty())
     }
 
     private fun px(dp: Int) = with(compose.density) { dp.dp.toPx() }
 
-    /** Where the title ends, down the page: under the back button (72 high), or under a 230 high backdrop. */
+    /** Where the title ends, down the page: under the back button (72 high), or at the foot of a 230 high backdrop. */
     private fun titleBottom() = compose.onAllNodes(hasText("Dune"))[0].fetchSemanticsNode().boundsInRoot.bottom
 }

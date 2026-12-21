@@ -182,7 +182,7 @@ class PhoneFormTest {
 
     @Test
     fun `a page of several boxes shows each label, and sends the values by name`() {
-        var fields = listOf(PhoneField("name", "Name"), PhoneField("server", "Server <address>", url = true))
+        var fields = listOf(PhoneField("name", "Name"), PhoneField("server", "Server <address>", PhoneInput.URL))
         val sent = LinkedBlockingQueue<Map<String, String>>()
         PhoneForm(InetAddress.getLoopbackAddress(), PhoneFormText("Playlist", "Type it here", "Send", "Sent"), { fields }) {
             sent.add(it)
@@ -194,8 +194,19 @@ class PhoneFormTest {
                 assertTrue(page.contains("""name="server" inputmode="url""""))
             }
             // The boxes are read again for each page: here, a type chosen on the TV.
-            fields = fields + PhoneField("password", "Password")
-            get(many.url).use { assertTrue(it.body!!.string().contains("""name="password"""")) }
+            fields = fields + PhoneField("password", "Password") + PhoneField("port", "Port", PhoneInput.NUMBER) +
+                PhoneField("type", "Type", choices = listOf(PhoneChoice("none", "None"), PhoneChoice("http", "<HTTP>", selected = true)))
+            get(many.url).use { r ->
+                val page = r.body!!.string()
+                assertTrue(page.contains("""name="password""""))
+                assertTrue(page.contains("""name="port" inputmode="numeric""""))
+                assertTrue(
+                    page.contains(
+                        """<select id="f4" name="type"><option value="none">None</option>""" +
+                            """<option value="http" selected>&lt;HTTP&gt;</option></select>"""
+                    )
+                )
+            }
             val body = FormBody.Builder()
                 .add("name", " My list ")
                 .add("server", "http://tv.example:8080")

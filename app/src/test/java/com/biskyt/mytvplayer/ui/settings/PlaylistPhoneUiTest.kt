@@ -77,7 +77,34 @@ class PlaylistPhoneUiTest {
         page(url).let {
             assertTrue(it.contains("Playlist address"))
             assertTrue(it.contains("Movies playlist (optional)"))
-            assertFalse(it.contains("Password"))
+            assertFalse(it.contains(">Password<"))
         }
+    }
+
+    @Test
+    fun `the phone page sets the proxy too, and keeps the TV's choice unless one is made there`() {
+        compose.setContent { MyTvTheme { NavHost(remember { navigators.new(Screen.PlaylistEdit(null)) }) { ScreenContent(it) } } }
+        val url = pageUrl()
+        page(url).let {
+            assertTrue(it.contains("""<option value="" selected>As on the TV</option><option value="none">None</option>"""))
+            assertTrue(it.contains("Proxy address"))
+            assertTrue(it.contains("""name="proxyPort" inputmode="numeric""""))
+        }
+        fun send(vararg pairs: Pair<String, String>) {
+            val body = FormBody.Builder().apply { pairs.forEach { (k, v) -> add(k, v) } }.build()
+            http.newCall(Request.Builder().url(url).post(body).build()).execute().use { assertTrue(it.isSuccessful) }
+        }
+        send("proxy" to "SOCKS", "proxyHost" to "proxy.example", "proxyPort" to "10 81x", "proxyUsername" to "pu")
+        // The TV shows the proxy's boxes, filled in: the port as its box takes it, digits only.
+        compose.waitForText("proxy.example")
+        assertTrue(shown("1081") && shown("pu"))
+
+        // The page left at "As on the TV" (it sends no type): the TV's proxy stays.
+        send("proxy" to "", "name" to "Home")
+        compose.waitForText("Home")
+        assertTrue(shown("proxy.example"))
+        // None chosen on the phone: no proxy.
+        send("proxy" to "none")
+        compose.waitAdvancingClock { !shown("Proxy address") }
     }
 }
