@@ -122,6 +122,40 @@ class RepositoriesTest {
     }
 
     @Test
+    fun `a section with no group that the rules now know is included as a new one in its language would be`() = runBlocking {
+        provider.seriesCategories += listOf("22" to "POLSKA SERIA", "23" to "مسلسلات مصريه")
+        val id = addPlaylist()
+        // As 1.64.1 stored them: no group, and so included as the provider's main language.
+        db.openHelper.writableDatabase.execSQL("UPDATE category SET lang = NULL WHERE playlistId = $id AND categoryId IN ('22', '23')")
+        db.categories().setIncluded(id, CAT_SERIES, listOf("22", "23"), true)
+        vod.sync(playlists.get(id)!!)
+        suspend fun cat(cid: String) = db.categories().all(id, CAT_SERIES).single { it.categoryId == cid }
+        // Polish and Arabic are not this TV's languages: left out, as new ones would be.
+        assertEquals(listOf("PL" to false, "AR" to false), listOf("22", "23").map { cat(it).lang to cat(it).included })
+        // Chosen again, it stays chosen.
+        db.categories().setIncluded(id, CAT_SERIES, listOf("22"), true)
+        vod.sync(playlists.get(id)!!)
+        assertTrue(cat("22").included)
+    }
+
+    @Test
+    fun `a section with no group keeps the user's own choice when the rules now know its language`() = runBlocking {
+        provider.categories += listOf("5" to "EX-YU | Sport")
+        provider.seriesCategories += listOf("23" to "مسلسلات مصريه")
+        val id = addPlaylist()
+        // As 1.64.1 stored them, with the user's choices: a live section ticked (never by default, with no group), and a
+        // series section unticked.
+        db.openHelper.writableDatabase.execSQL("UPDATE category SET lang = NULL WHERE playlistId = $id AND categoryId IN ('5', '23')")
+        db.categories().setIncluded(id, CAT_LIVE, listOf("5"), true)
+        db.categories().setIncluded(id, CAT_SERIES, listOf("23"), false)
+        playlists.refreshCategories(id)
+        vod.sync(playlists.get(id)!!)
+        val live = db.categories().all(id, CAT_LIVE).single { it.categoryId == "5" }
+        val series = db.categories().all(id, CAT_SERIES).single { it.categoryId == "23" }
+        assertEquals(listOf("EXYU" to true, "AR" to false), listOf(live.lang to live.included, series.lang to series.included))
+    }
+
+    @Test
     fun `a section that no longer counts as adult is included and not restricted, as a new one`() = runBlocking {
         provider.seriesCategories += listOf("22" to "NETFLIX ADULT-SWIM")
         val id = addPlaylist()

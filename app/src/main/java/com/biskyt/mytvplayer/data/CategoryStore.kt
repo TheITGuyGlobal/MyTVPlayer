@@ -82,8 +82,9 @@ class CategoryStore(
         val remoteIds = remote.mapTo(HashSet()) { it.id }
         val items = remote.mapIndexed { i, c ->
             val old = existing[c.id] ?: M3uCategories.inherited(existing, c.id)
-            // A Global category that is now in a language is included as a new one in that language would be.
-            val chosen = old?.takeUnless { wasGlobal(it) && it.categoryId == c.id }
+            // A Global category, or one with no group, that is now in a language is included as a new one in that
+            // language would be.
+            val chosen = old?.takeUnless { staleGroup(it, groupByName) && it.categoryId == c.id }
             CategoryEntity(
                 playlistId = playlistId,
                 categoryId = c.id,
@@ -113,14 +114,25 @@ class CategoryStore(
      * Groups the user includes: a new category in one of these is included automatically. Worked out from the names
      * rather than the stored groups, so it still matches after an update improves language detection.
      */
-    private fun includedLangs(existing: Collection<CategoryEntity>, groupByName: Boolean) =
-        existing.filter { it.included }.mapNotNullTo(HashSet()) { if (wasGlobal(it)) GLOBAL else langOf(it.xtream, groupByName) }
+    private fun includedLangs(existing: Collection<CategoryEntity>, groupByName: Boolean) = existing.filter {
+        it.included
+    }.mapNotNullTo(HashSet()) { if (staleGroup(it, groupByName)) it.lang else langOf(it.xtream, groupByName) }
 
     /**
-     * Saved as Global, but now in a language (since 1.61.0: "GLOBAL: [FR] SERIES"). It was likely included only as Global
-     * (see firstChoice), so it does not count as the user's choice of its language.
+     * Saved under a group that held its place until its language was known, but now in a language: as Global (since
+     * 1.61.0: "GLOBAL: [FR] SERIES"), or a film or series section with no group, or under its own name as a genre
+     * (since 1.64.2: "مسلسلات مصريه", "POLSKA SERIA"). Such a section was included for that group (see firstChoice; a
+     * film or series section with no group is taken as the provider's main language), so its tick does not count as the
+     * user's choice of its language. A live TV section with no group was never chosen by default, and a section with no
+     * group that the user unticked keeps their choice.
      */
-    private fun wasGlobal(c: CategoryEntity) = c.lang == GLOBAL && detectedGroup(c.xtream) != GLOBAL
+    private fun staleGroup(c: CategoryEntity, groupByName: Boolean): Boolean {
+        val placeholder = c.lang == GLOBAL ||
+            (c.type != CAT_LIVE && c.included && (c.lang == null || c.lang == genreGroup(c.xtream, groupByName)))
+        if (!placeholder) return false
+        val now = detectedGroup(c.xtream)
+        return now != c.lang && (now != null || c.lang == GLOBAL)
+    }
 
     private val CategoryEntity.xtream get() = XtreamCategory(categoryId, name)
 

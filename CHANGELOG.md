@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.64.2
+
+- More film and series categories are filed under their language, including those named in Arabic or Greek letters.
+
 ## 1.64.1
 
 - The phone page for a playlist's details also sets its proxy.

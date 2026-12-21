@@ -124,6 +124,12 @@ See also:
       `ChannelEntity.shortName` when a list is read; screens show `shownName`. The guide matching uses the provider's
       `name`, so a change to these rules does not match channels again. When the rules change, bump
       `ShortChannelNames.RULES`: it is in the key of the channel lists only, so films and series are not read again.
+- **Categories named in their own language or script** (1.64.2, the owner's providers, 2026-12-21): `CategoryLanguageDetector`'s
+  newer rules (`more`) also read the languages' own words ("SVENSKA", "POLSKA", "ESPAÑA"), more codes ("SCA", "EX",
+  "KU", "BG", "SO") and a name in Arabic, Greek or Hebrew letters (`scriptGroup`). A film or series category with no
+  group is taken as the provider's main language and ticked by default, so a missed language shows to everyone. A
+  category saved with no group that now has one is ticked as a new one would be (`CategoryStore.staleGroup`).
+  New words and codes go only in the newer rules: the old ones (`detectAsBefore`) make M3U category ids.
 - **Category columns are in A to Z order** of the names shown (`distinctLabels`), after the fixed entries (the owner,
   2026-11-03).
 - **Saved data stays language-neutral.** The app saves blank values, ids or codes and names them when shown:

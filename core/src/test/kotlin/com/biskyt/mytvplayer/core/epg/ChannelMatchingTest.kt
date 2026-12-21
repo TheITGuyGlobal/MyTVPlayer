@@ -194,10 +194,10 @@ class ChannelMatchingTest {
     fun `language detector reads common prefixes`() {
         val cases = mapOf(
             "UK | SPORTS" to "UK", "UK| NEWS" to "UK", "UK - KIDS" to "UK", "|EN| ENTERTAINMENT" to "UK",
-            "FR: CINEMA" to "FR", "[DE] Kinder" to "DE", "AR | MBC" to "AR", "USA: NBA" to "US", "EX-YU | Sport" to null,
+            "FR: CINEMA" to "FR", "[DE] Kinder" to "DE", "AR | MBC" to "AR", "USA: NBA" to "US", "EX-YU | Sport" to "EXYU",
             "EXYU | Sport" to "EXYU", "FRENCH MOVIES" to "FR", "Movies 24/7" to null, "United Kingdom" to "UK", "United States" to "US",
             "NEWS" to null, "North Korea" to "KP", "South Korea" to "KR", "Austria" to "AT", "Bosnia & Herzegovina" to "BA",
-            "Indian Movies" to null, "India" to "IN", "Turkiye" to "TR", "Bosnia and Herzegovina" to "BA", "Curacao" to "CW",
+            "Indian Movies" to "IN", "India" to "IN", "Turkiye" to "TR", "Bosnia and Herzegovina" to "BA", "Curacao" to "CW",
             "Trinidad and Tobago" to "TT", "Republic of the Congo" to "CG", "Democratic Republic of the Congo" to "CD"
         )
         cases.forEach { (input, expected) -> assertEquals(input, expected, CategoryLanguageDetector.detect(input)) }
