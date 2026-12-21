@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Holding OK on an episode of a series: mark it watched, or (once finished) unwatched. */
+/** Holding OK on an episode or a season of a series: mark it watched, or (once finished) unwatched. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestApp::class, qualifiers = "+w960dp-h540dp-tvdpi")
 class EpisodeWatchedUiTest {
@@ -85,6 +85,27 @@ class EpisodeWatchedUiTest {
         markFromMenu("Episode 2", "Mark as unwatched")
         compose.waitAdvancingClock { progress(9002) == null }
         assertNull(progress(9001)) // only that episode
+    }
+
+    @Test
+    fun `a whole season is marked watched, then unwatched, from its button's menu`() {
+        val navigator = navigators.new(Screen.SeriesDetails(playlistId, 77, season = 1))
+        compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
+        compose.waitForText("Episode 2")
+
+        markFromMenu("Series 1", "Mark season as watched")
+        compose.waitAdvancingClock { progress(9001)?.finished == true && progress(9002)?.finished == true }
+        // Series 2's first episode is the one to carry on with; it is untouched.
+        compose.waitForText("Continue S2 E1")
+        assertTrue(progress(9003)?.started != true)
+
+        // Every episode watched: only the option to mark them unwatched.
+        compose.onNode(hasText("Series 1") and hasClickAction()).performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitForText("Mark season as unwatched")
+        assertTrue(compose.onAllNodes(hasText("Mark season as watched")).fetchSemanticsNodes().isEmpty())
+        compose.onNode(hasText("Mark season as unwatched") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitAdvancingClock { progress(9001) == null && progress(9002) == null }
+        compose.waitForText("Play S1 E1")
     }
 
     @Test

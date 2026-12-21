@@ -4,11 +4,17 @@
 # The server, user name and password come from .env in the repository's root folder. Git ignores that file. If a
 # value is not there, the script asks for it and adds it to .env.
 #
-# The files go to provider-snapshots/<date and time>/, and the script puts them in one .zip file next to that
+# The files go to provider-snapshots/<name>-<date and time>/, and the script puts them in one .zip file next to that
 # folder. Git ignores provider-snapshots/. Each file name ends with the date and time, so that two copies are easy to
 # tell apart. No file contains the password.
 #
-# Usage: tools/provider-snapshot.sh
+# The name tells apart the copies of different providers. It is the first argument, else PROVIDER_NAME, else
+# "provider". Use only letters, digits, ".", "_" and "-".
+#
+# With SNAPSHOT_REMOTE set, the script also copies the files to Google Drive (or another rclone remote): see the end.
+#
+# Usage: tools/provider-snapshot.sh [name]
+# Example: tools/provider-snapshot.sh layer7 (gives provider-snapshots/layer7-<date and time>.zip)
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -41,6 +47,12 @@ ask() {
     printf '%s=%q\n' "$name" "$value" >>"$env_file"
 }
 
+name=${1:-${PROVIDER_NAME:-provider}}
+if [[ ! $name =~ ^[A-Za-z0-9._-]+$ || $name == .* ]]; then
+    echo "The name \"$name\" can have only letters, digits, \".\", \"_\" and \"-\", and cannot start with \".\"." >&2
+    exit 1
+fi
+
 touch "$env_file"
 chmod 600 "$env_file"
 ask PROVIDER_SERVER "Server address (for example http://example.com:8080)"
@@ -57,7 +69,8 @@ version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' "$root/app/build.gradle.kts
 user_agent="MyTVPlayer/$version (+https://github.com/TheITGuyGlobal/MyTVPlayer)"
 
 stamp=$(date +%Y-%m-%d-%H%M%S)
-dir="$out_root/$stamp"
+snapshot="$name-$stamp"
+dir="$out_root/$snapshot"
 mkdir -p "$dir"
 
 # Puts $1 in quotes for a curl config file.
@@ -94,10 +107,29 @@ fetch "series-categories-$stamp.json" player_api.php action=get_series_categorie
 fetch "series-$stamp.json" player_api.php action=get_series
 fetch "guide-$stamp.xml" xmltv.php
 
+# The whole copy, and the three category lists on their own: small enough for Claude's Google Drive connector, which
+# reads files of 10 MB at most.
+categories=("$snapshot"/{live,film,series}-categories-"$stamp".json)
 if command -v zip >/dev/null; then
-    (cd "$out_root" && zip -qr "provider-$stamp.zip" "$stamp")
-    echo "Saved $out_root/provider-$stamp.zip"
+    archives=("$snapshot.zip" "$snapshot-categories.zip")
+    (cd "$out_root" && zip -qr "${archives[0]}" "$snapshot" && zip -q "${archives[1]}" "${categories[@]}")
 else
-    tar -czf "$out_root/provider-$stamp.tar.gz" -C "$out_root" "$stamp"
-    echo "zip is not installed: saved $out_root/provider-$stamp.tar.gz"
+    archives=("$snapshot.tar.gz" "$snapshot-categories.tar.gz")
+    tar -czf "$out_root/${archives[0]}" -C "$out_root" "$snapshot"
+    tar -czf "$out_root/${archives[1]}" -C "$out_root" "${categories[@]}"
+    echo "zip is not installed: saved .tar.gz files."
+fi
+for archive in "${archives[@]}"; do echo "Saved $out_root/$archive"; done
+
+# With SNAPSHOT_REMOTE (an rclone remote and folder, for example "gdrive:IPTV-snapshots", in .env or the
+# environment), both files are copied there too. Set up the remote once with "rclone config".
+if [[ -n ${SNAPSHOT_REMOTE:-} ]]; then
+    if ! command -v rclone >/dev/null; then
+        echo "rclone is not installed: nothing was copied to $SNAPSHOT_REMOTE." >&2
+        exit 1
+    fi
+    for archive in "${archives[@]}"; do
+        rclone copy "$out_root/$archive" "$SNAPSHOT_REMOTE"
+        echo "Copied $archive to $SNAPSHOT_REMOTE"
+    done
 fi

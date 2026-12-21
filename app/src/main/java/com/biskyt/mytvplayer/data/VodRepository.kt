@@ -275,13 +275,48 @@ class VodRepository(
      * played to the end. Where to carry on moves past it, unless a later episode was watched more recently: an earlier
      * one marked watched doesn't take the place of the one being watched.
      */
-    suspend fun markEpisodeWatched(playlistId: Long, seriesId: Long, show: SeriesEntity?, episodes: List<EpisodeInfo>, e: EpisodeInfo) {
+    suspend fun markEpisodeWatched(playlistId: Long, seriesId: Long, show: SeriesEntity?, episodes: List<EpisodeInfo>, e: EpisodeInfo) =
+        markEpisodesWatched(playlistId, seriesId, show, episodes, listOf(e))
+
+    /**
+     * As [markEpisodeWatched], for each of [marked] in turn (a whole season), in one write.
+     */
+    suspend fun markEpisodesWatched(
+        playlistId: Long,
+        seriesId: Long,
+        show: SeriesEntity?,
+        episodes: List<EpisodeInfo>,
+        marked: List<EpisodeInfo>
+    ) {
+        if (marked.isEmpty()) return
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            marked.forEachIndexed { i, e ->
+                // One millisecond apart, so that each is newer than the one before it.
+                val rows = vod.seriesProgress(playlistId, seriesId)
+                val (row, next) = watchedRow(playlistId, seriesId, show, episodes, e, rows, now + i)
+                save(row, trim = false, next)
+            }
+            db.keepProgressRules(playlistId, trim = true)
+        }
+        changed(true)
+    }
+
+    /** The row that saves [e] as watched at [now], and the episode up after it, if it is now the latest watched. */
+    @Suppress("LongParameterList") // what the row saved for it needs
+    private fun watchedRow(
+        playlistId: Long,
+        seriesId: Long,
+        show: SeriesEntity?,
+        episodes: List<EpisodeInfo>,
+        e: EpisodeInfo,
+        rows: List<WatchProgressEntity>,
+        now: Long
+    ): Pair<WatchProgressEntity, EpisodeInfo?> {
         val index = episodes.indexOfFirst { it.id == e.id }
         val next = if (index < 0) null else episodes.getOrNull(index + 1)
-        val rows = vod.seriesProgress(playlistId, seriesId)
         val latest = rows.filter { it.itemId != e.id }.maxByOrNull { it.updatedAt }
         val latestIndex = latest?.let { l -> episodes.indexOfFirst { it.id == l.itemId } } ?: -1
-        val now = System.currentTimeMillis()
         // Its running time if known (else any: only the share played counts).
         val duration = rows.firstOrNull { it.itemId == e.id }?.durationMs?.takeIf { it > 0 }
             ?: e.runningMs ?: 1L
@@ -302,16 +337,21 @@ class VodRepository(
             hasNext = next != null
         )
         // The next one is up only if this is now the latest watched.
-        saveProgress(row, trim = true, next = next?.takeIf { latestIndex <= index })
+        return row to next?.takeIf { latestIndex <= index }
     }
 
     /** Forgets how far one episode got: it shows as unwatched. */
-    suspend fun forgetEpisode(playlistId: Long, episodeId: Long, next: EpisodeInfo? = null) {
+    suspend fun forgetEpisode(playlistId: Long, episodeId: Long, next: EpisodeInfo? = null) =
+        forgetEpisodes(playlistId, listOf(episodeId), next)
+
+    /** Forgets how far each of [episodeIds] got (a whole season), in one write. [next] is the episode after the last one. */
+    suspend fun forgetEpisodes(playlistId: Long, episodeIds: List<Long>, next: EpisodeInfo? = null) {
+        if (episodeIds.isEmpty()) return
         db.withTransaction {
-            vod.deleteEpisodeProgress(playlistId, episodeId)
+            episodeIds.forEach { vod.deleteEpisodeProgress(playlistId, it) }
             // The one up after it goes too, if it never started.
             val upNext = next?.takeIf { vod.deleteUpNext(playlistId, it.id) > 0 }
-            remember(playlistId, listOfNotNull(episodeId, upNext?.id).map { VOD_EPISODE to it })
+            remember(playlistId, (episodeIds + listOfNotNull(upNext?.id)).map { VOD_EPISODE to it })
         }
         changed(true)
     }

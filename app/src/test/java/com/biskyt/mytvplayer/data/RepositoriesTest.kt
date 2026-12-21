@@ -122,6 +122,19 @@ class RepositoriesTest {
     }
 
     @Test
+    fun `a section that no longer counts as adult is included and not restricted, as a new one`() = runBlocking {
+        provider.seriesCategories += listOf("22" to "NETFLIX ADULT-SWIM")
+        val id = addPlaylist()
+        // As 1.62.3 stored it: an adult section, left out and restricted.
+        db.openHelper.writableDatabase.execSQL(
+            "UPDATE category SET lang = 'ADULT', included = 0, restricted = 1, sortOrder = 7 WHERE playlistId = $id AND categoryId = '22'"
+        )
+        vod.sync(playlists.get(id)!!)
+        val cat = db.categories().all(id, CAT_SERIES).single { it.categoryId == "22" }
+        assertEquals(listOf(null, true, false, 7), listOf(cat.lang, cat.included, cat.restricted, cat.sortOrder))
+    }
+
+    @Test
     fun `a new playlist's Global sections are chosen too, and Canada's and Nordic ones are named`() = runBlocking {
         provider.categories +=
             listOf("5" to "GLOBAL: [24/7] MOVIES", "6" to "CAN: LOCALS", "7" to "SCAN: NORDIC KIDS", "8" to "SPT: BOXING")

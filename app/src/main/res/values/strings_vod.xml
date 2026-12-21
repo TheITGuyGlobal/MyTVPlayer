@@ -31,6 +31,9 @@
     <string name="vod_watched">Watched</string>
     <!-- A season's button, when the provider gives it no name. %1$d: the season's number. Short. -->
     <string name="vod_season">Season %1$d</string>
+    <!-- Season options (holding OK on a season's button): every episode of the season. -->
+    <string name="vod_season_mark_watched">Mark season as watched</string>
+    <string name="vod_season_mark_unwatched">Mark season as unwatched</string>
     <!-- An episode the provider gave no title. %1$d: its number. -->
     <string name="vod_episode">Episode %1$d</string>
     <string name="vod_first_shown">First shown %1$s</string>

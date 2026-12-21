@@ -142,18 +142,26 @@ class CategoryStore(
     /**
      * Whether a category is included: as chosen before ([old]), or else [byDefault]. Adult sections are never included by
      * default; one that only now counts as adult (from 1.8.18) is left out once, as it may have been included by
-     * default before.
+     * default before. One that no longer counts as adult ("NETFLIX ADULT-SWIM" before 1.63.0) is included as a new one
+     * is: it was left out only because it counted as adult.
      */
     private fun included(old: CategoryEntity?, lang: String?, byDefault: Boolean): Boolean {
         val adult = lang == CategoryLanguageDetector.ADULT
-        return old?.included?.takeUnless { adult && old.lang != lang } ?: (byDefault && !adult)
+        return old?.included?.takeUnless { adultChanged(old, lang) } ?: (byDefault && !adult)
     }
 
-    /** Restricted as the user chose ([old]); adult sections are restricted to start with, and once they count as adult. */
+    /**
+     * Restricted as the user chose ([old]); adult sections are restricted to start with, and once they count as adult.
+     * One that no longer counts as adult is not restricted, as a new one is not.
+     */
     private fun restricted(old: CategoryEntity?, lang: String?): Boolean {
         val adult = lang == CategoryLanguageDetector.ADULT
-        return if (old == null) adult else old.restricted || (adult && old.lang != lang)
+        return if (old == null || adultChanged(old, lang)) adult else old.restricted
     }
+
+    /** Whether [old] counted as adult and [lang] does not, or the other way round. */
+    private fun adultChanged(old: CategoryEntity, lang: String?) =
+        (old.lang == CategoryLanguageDetector.ADULT) != (lang == CategoryLanguageDetector.ADULT)
 
     /**
      * Which of a new playlist's categories (by their [langs] and [detected] groups) are chosen to start with: the

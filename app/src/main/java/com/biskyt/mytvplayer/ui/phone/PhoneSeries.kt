@@ -162,7 +162,9 @@ private fun EpisodesPane(
         else -> {
             if (d.seasons.isNotEmpty()) {
                 PhoneChipRow(d.seasons, { it.number == season }, { it.number }) { s, chosen ->
-                    PhoneChoiceChip(seasonName(s.number, s.name), chosen) { vm.season = s.number }
+                    PhoneChoiceChip(seasonName(s.number, s.name), chosen, onLongClick = { vm.openSeasonOptions(s.number) }) {
+                        vm.season = s.number
+                    }
                 }
             }
             val shown = remember(d, season) { d.episodes.filter { season == null || it.season == season } }

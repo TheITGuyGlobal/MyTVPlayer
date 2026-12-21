@@ -11,6 +11,7 @@ import com.biskyt.mytvplayer.core.xtream.SeriesDetails
 import com.biskyt.mytvplayer.core.xtream.VodDetails
 import com.biskyt.mytvplayer.data.db.MovieEntity
 import com.biskyt.mytvplayer.data.db.SeriesEntity
+import com.biskyt.mytvplayer.data.db.WatchProgressEntity
 import com.biskyt.mytvplayer.ui.common.ItemAction
 import com.biskyt.mytvplayer.ui.common.markWatched
 import com.biskyt.mytvplayer.ui.player.DescribedEpisode
@@ -91,6 +92,30 @@ suspend fun AppContainer.setEpisodeWatched(
     } else {
         val next = episodes.indexOfFirst { it.id == e.id }.takeIf { it >= 0 }?.let { episodes.getOrNull(it + 1) }
         vod.forgetEpisode(playlistId, e.id, next)
+    }
+}
+
+/**
+ * Marks every episode of [season] of [show] ([seriesId], with its [episodes] in order) watched, or with [watched] false
+ * forgets how far each one got ([saved] is the series' progress by episode id). Those watched already are left as they
+ * are, and the others are marked in order, so the episode after the season is then the one to carry on with.
+ */
+@Suppress("LongParameterList") // what the progress saved for it needs
+suspend fun AppContainer.setSeasonWatched(
+    playlistId: Long,
+    seriesId: Long,
+    show: SeriesEntity?,
+    episodes: List<EpisodeInfo>,
+    season: Int,
+    watched: Boolean,
+    saved: Map<Long, WatchProgressEntity>
+) {
+    val inSeason = episodes.filter { it.season == season }
+    if (watched) {
+        vod.markEpisodesWatched(playlistId, seriesId, show, episodes, inSeason.filter { saved[it.id]?.finished != true })
+    } else {
+        val next = inSeason.lastOrNull()?.let { last -> episodes.getOrNull(episodes.indexOf(last) + 1) }
+        vod.forgetEpisodes(playlistId, inSeason.map { it.id }.filter { it in saved }, next)
     }
 }
 
