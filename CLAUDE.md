@@ -215,10 +215,10 @@ See also:
   from `.env`. Both are git-ignored and private: never commit them or put them in a public place.
   - The provider's name (the first argument, else `PROVIDER_NAME`, else "provider") starts the names of the folder
     and the `.zip`, for example `layer7-2026-12-21-114117.zip` (the owner, 2026-12-21).
-  - It also makes `<name>-<date and time>-categories.zip` with only the three category lists: Claude's Google Drive
-    connector reads files of 10 MB at most, and the whole copy is larger.
-  - With `SNAPSHOT_REMOTE` (an rclone remote and folder, such as `gdrive:IPTV-snapshots`), it copies both files there.
-    The owner's Drive folder for them is `IPTV-snapshots`.
+  - With `SNAPSHOT_REPO`, it uploads each zip to the private repository `TheITGuyGlobal/iptv-snapshots` as a release
+    of its own (the owner, 2026-12-21, in place of Google Drive: its connector downloads 10 MB at most). To read a
+    copy, attach that repository and download the release file with `gh api .../releases/assets/<id>` and
+    `Accept: application/octet-stream` (see `tools/README.md`). A cloud session cannot create releases.
 
 ## Product decisions from the owner
 These are built in already. Keep them when changing the areas they cover.
