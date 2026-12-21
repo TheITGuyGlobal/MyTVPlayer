@@ -294,6 +294,11 @@ These are built in already. Keep them when changing the areas they cover.
   - Without catch-up, ▶ behind live goes back to live: HLS seeks to the live point, MPEG-TS opens the stream again.
   - With catch-up, ◀ ▶ start from where the picture is. ▶ to a point in catch-up's newest minutes goes live, and a
     point before them plays catch-up. "Live" shows when it goes live.
+- **Phone pages** (the owner, 2026-12-21): on a TV, the TMDB key panel and the playlist form (first launch, Add and
+  Edit) show a QR code of a page that the TV serves on the home network while they are open (`ui/settings/PhoneEntry.kt`,
+  core's `PhoneForm`). The playlist page has the boxes of the type chosen on the TV (not the proxy's), and what it sends
+  only fills in the form: the user checks it and saves on the TV (`PlaylistPhone.kt`). The page never shows what the form
+  holds. Tests serve it on the loopback address (`AppContainer.phoneAddress`).
 - **Text fields are built for a TV remote:**
   - Server addresses get no autocorrect or capitals.
   - Passwords are shown, not hidden.

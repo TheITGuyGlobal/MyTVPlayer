@@ -14,10 +14,11 @@ import org.junit.Test
 
 class PhoneFormTest {
     private val received = LinkedBlockingQueue<String>()
-    private val form =
-        PhoneForm(InetAddress.getLoopbackAddress(), PhoneFormText("TMDB key", "Paste <your> key", "Send", "Sent to the TV")) {
-            received.add(it)
-        }
+    private val form = PhoneForm(
+        InetAddress.getLoopbackAddress(),
+        PhoneFormText("TMDB key", "Paste <your> key", "Send", "Sent to the TV"),
+        { listOf(PhoneField("value")) }
+    ) { values -> values["value"]?.let(received::add) }
     private val http = OkHttpClient()
 
     @After
@@ -176,6 +177,41 @@ class PhoneFormTest {
             get(form.url).use { r -> assertEquals(200, r.code) }
         } finally {
             silent.forEach { it.close() }
+        }
+    }
+
+    @Test
+    fun `a page of several boxes shows each label, and sends the values by name`() {
+        var fields = listOf(PhoneField("name", "Name"), PhoneField("server", "Server <address>", url = true))
+        val sent = LinkedBlockingQueue<Map<String, String>>()
+        PhoneForm(InetAddress.getLoopbackAddress(), PhoneFormText("Playlist", "Type it here", "Send", "Sent"), { fields }) {
+            sent.add(it)
+        }.use { many ->
+            get(many.url).use { r ->
+                val page = r.body!!.string()
+                assertTrue(page.contains("""<label for="f0">Name</label>"""))
+                assertTrue(page.contains("Server &lt;address&gt;"))
+                assertTrue(page.contains("""name="server" inputmode="url""""))
+            }
+            // The boxes are read again for each page: here, a type chosen on the TV.
+            fields = fields + PhoneField("password", "Password")
+            get(many.url).use { assertTrue(it.body!!.string().contains("""name="password"""")) }
+            val body = FormBody.Builder()
+                .add("name", " My list ")
+                .add("server", "http://tv.example:8080")
+                .add("password", "a+b&c") // sent encoded: its + and & stay in the value
+                .add("other", "not a box")
+                .add("name", "second")
+                .build()
+            http.newCall(Request.Builder().url(many.url).post(body).build()).execute().use { assertEquals(200, it.code) }
+            assertEquals(
+                mapOf("name" to "My list", "server" to "http://tv.example:8080", "password" to "a+b&c"),
+                sent.poll(5, TimeUnit.SECONDS)
+            )
+            // All blank: nothing reaches the TV.
+            val blank = FormBody.Builder().add("name", " ").add("server", "").build()
+            http.newCall(Request.Builder().url(many.url).post(blank).build()).execute().use { assertEquals(200, it.code) }
+            assertNull(sent.poll(200, TimeUnit.MILLISECONDS))
         }
     }
 }

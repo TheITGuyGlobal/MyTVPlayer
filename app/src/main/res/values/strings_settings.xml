@@ -241,6 +241,12 @@
     <string name="settings_playlist_add_title">Add playlist</string>
     <string name="settings_playlist_edit_title">Edit playlist</string>
     <string name="settings_playlist_first_run_hint">Enter the details from your TV provider.</string>
+    <!-- On a TV, beside a QR code: the phone page fills in the playlist form (as the TMDB key\'s phone page). %1$s: the form\'s button, "Save" or "Continue". -->
+    <string name="settings_playlist_phone">Or scan this with your phone, and type the details on the page that opens. They fill in this form: check them, then select %1$s. Your phone must be on the same network as the TV.</string>
+    <string name="settings_playlist_phone_title">Playlist for MyTVPlayer</string>
+    <string name="settings_playlist_phone_hint">Type the playlist\'s details, then select Send. The boxes match the playlist type chosen on the TV.</string>
+    <string name="settings_playlist_phone_done">Sent. Check the details on the TV, then select %1$s there. You can close this page.</string>
+    <string name="settings_playlist_phone_received">Details received from your phone. Check them, then select %1$s.</string>
     <!-- Choice of account type. "Xtream Codes" and "M3U" are names: don't translate them. -->
     <string name="settings_playlist_type_xtream">Xtream Codes</string>
     <string name="settings_playlist_type_m3u">M3U playlist URL</string>
@@ -306,7 +312,7 @@
     <string name="settings_tmdb_phone">Or scan this with your phone, and paste your key on the page that opens. Your phone must be on the same network as the TV.</string>
     <string name="settings_tmdb_phone_title">TMDB key for MyTVPlayer</string>
     <string name="settings_tmdb_phone_hint">Paste your TMDB API key or read access token, then select Send.</string>
-    <string name="settings_tmdb_phone_send">Send</string>
+    <string name="settings_phone_send">Send</string>
     <string name="settings_tmdb_phone_done">Sent. The TV checks the key now. You can close this page.</string>
     <string name="settings_backup_drive">Back up to Google Drive</string>
     <string name="settings_backup_restore_drive">Restore from Google Drive</string>
@@ -318,7 +324,7 @@
     <string name="settings_backup_drive_error">Google Drive refused (%1$s). Try again later.</string>
     <string name="settings_backup_drive_signed_out">Google no longer accepts the sign-in. Sign in again.</string>
     <!-- Under the phone QR code: Android lets a browser reach a device at home only with the Nearby devices permission. -->
-    <string name="settings_tmdb_phone_nearby">Page does not open? On your phone, allow Nearby devices for the browser: Settings › Apps › the browser › Permissions.</string>
+    <string name="settings_phone_nearby">Page does not open? On your phone, allow Nearby devices for the browser: Settings › Apps › the browser › Permissions.</string>
     <string name="settings_downloads">Downloads</string>
     <string name="settings_downloads_help">Adds Download to the options of films and episodes. They are saved in the Download folder, in Movies and TV Shows, with a folder for each title.</string>
     <!-- Misc settings › Last update: how the last update of each part went. -->

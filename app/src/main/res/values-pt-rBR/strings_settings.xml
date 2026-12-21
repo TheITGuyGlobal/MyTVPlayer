@@ -181,6 +181,11 @@
     <string name="settings_playlist_add_title">Adicionar playlist</string>
     <string name="settings_playlist_edit_title">Editar playlist</string>
     <string name="settings_playlist_first_run_hint">Informe os dados do seu provedor de TV.</string>
+    <string name="settings_playlist_phone">Ou leia isto com o celular e digite os dados na página que abrir. Eles preenchem este formulário: confira e selecione %1$s. O celular precisa estar na mesma rede que a TV.</string>
+    <string name="settings_playlist_phone_title">Lista para o MyTVPlayer</string>
+    <string name="settings_playlist_phone_hint">Digite os dados da lista e selecione Enviar. Os campos correspondem ao tipo de lista escolhido na TV.</string>
+    <string name="settings_playlist_phone_done">Enviado. Confira os dados na TV e selecione %1$s nela. Você pode fechar esta página.</string>
+    <string name="settings_playlist_phone_received">Dados recebidos do celular. Confira e selecione %1$s.</string>
     <string name="settings_playlist_type_xtream">Xtream Codes</string>
     <string name="settings_playlist_type_m3u">URL da playlist M3U</string>
     <string name="settings_playlist_name">Nome</string>
@@ -240,7 +245,7 @@
     <string name="settings_tmdb_phone">Ou escaneie isto com o celular e cole sua chave na página que abrir. O celular precisa estar na mesma rede que a TV.</string>
     <string name="settings_tmdb_phone_title">Chave do TMDB para o MyTVPlayer</string>
     <string name="settings_tmdb_phone_hint">Cole sua chave de API ou seu token de acesso de leitura do TMDB e selecione Enviar.</string>
-    <string name="settings_tmdb_phone_send">Enviar</string>
+    <string name="settings_phone_send">Enviar</string>
     <string name="settings_tmdb_phone_done">Enviada. A TV está verificando a chave. Você pode fechar esta página.</string>
     <string name="settings_backup_drive">Backup no Google Drive</string>
     <string name="settings_backup_restore_drive">Restaurar do Google Drive</string>
@@ -251,7 +256,7 @@
     <string name="settings_backup_drive_looking">Procurando no Google Drive…</string>
     <string name="settings_backup_drive_error">O Google Drive recusou (%1$s). Tente de novo mais tarde.</string>
     <string name="settings_backup_drive_signed_out">O Google não aceita mais o login. Entre de novo.</string>
-    <string name="settings_tmdb_phone_nearby">A página não abre? No celular, permita Dispositivos próximos para o navegador: Configurações › Apps › o navegador › Permissões.</string>
+    <string name="settings_phone_nearby">A página não abre? No celular, permita Dispositivos próximos para o navegador: Configurações › Apps › o navegador › Permissões.</string>
     <string name="settings_downloads">Downloads</string>
     <string name="settings_downloads_help">Adiciona Baixar às opções de filmes e episódios. Eles são salvos na pasta Download, em Movies e TV Shows, com uma pasta para cada título.</string>
     <!-- Misc settings › Last update: how the last update of each part went. -->

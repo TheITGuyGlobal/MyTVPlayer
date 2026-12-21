@@ -24,6 +24,8 @@ class TestApp : MyTvApp() {
         super.onCreate()
         // An update's downloads do not wait for the first seconds of playback: see AppContainer.updatesWait.
         container.updatesWait = {}
+        // A phone page is served on this machine's own address: see AppContainer.phoneAddress.
+        container.phoneAddress = { java.net.InetAddress.getLoopbackAddress() }
     }
 
     override fun scheduleDailyRefresh() = Unit

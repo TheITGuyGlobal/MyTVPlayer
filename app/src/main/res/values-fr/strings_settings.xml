@@ -181,6 +181,11 @@
     <string name="settings_playlist_add_title">Ajouter une playlist</string>
     <string name="settings_playlist_edit_title">Modifier la playlist</string>
     <string name="settings_playlist_first_run_hint">Saisissez les informations fournies par votre fournisseur TV.</string>
+    <string name="settings_playlist_phone">Ou scannez ceci avec votre téléphone et saisissez les informations sur la page qui s\'ouvre. Elles remplissent ce formulaire : vérifiez-les, puis sélectionnez %1$s. Votre téléphone doit être sur le même réseau que la TV.</string>
+    <string name="settings_playlist_phone_title">Playlist pour MyTVPlayer</string>
+    <string name="settings_playlist_phone_hint">Saisissez les informations de la playlist, puis sélectionnez Envoyer. Les champs correspondent au type de playlist choisi sur la TV.</string>
+    <string name="settings_playlist_phone_done">Envoyé. Vérifiez les informations sur la TV, puis sélectionnez %1$s. Vous pouvez fermer cette page.</string>
+    <string name="settings_playlist_phone_received">Informations reçues du téléphone. Vérifiez-les, puis sélectionnez %1$s.</string>
     <string name="settings_playlist_type_xtream">Xtream Codes</string>
     <string name="settings_playlist_type_m3u">URL de playlist M3U</string>
     <string name="settings_playlist_name">Nom</string>
@@ -240,7 +245,7 @@
     <string name="settings_tmdb_phone">Ou scannez ceci avec votre téléphone, puis collez votre clé sur la page qui s\'ouvre. Votre téléphone doit être sur le même réseau que le téléviseur.</string>
     <string name="settings_tmdb_phone_title">Clé TMDB pour MyTVPlayer</string>
     <string name="settings_tmdb_phone_hint">Collez votre clé d\'API ou votre jeton d\'accès en lecture TMDB, puis sélectionnez Envoyer.</string>
-    <string name="settings_tmdb_phone_send">Envoyer</string>
+    <string name="settings_phone_send">Envoyer</string>
     <string name="settings_tmdb_phone_done">Envoyée. Le téléviseur vérifie la clé. Vous pouvez fermer cette page.</string>
     <string name="settings_backup_drive">Sauvegarder dans Google Drive</string>
     <string name="settings_backup_restore_drive">Restaurer depuis Google Drive</string>
@@ -251,7 +256,7 @@
     <string name="settings_backup_drive_looking">Recherche dans Google Drive…</string>
     <string name="settings_backup_drive_error">Google Drive a refusé (%1$s). Réessayez plus tard.</string>
     <string name="settings_backup_drive_signed_out">Google n\'accepte plus la connexion. Reconnectez-vous.</string>
-    <string name="settings_tmdb_phone_nearby">La page ne s\'ouvre pas ? Sur votre téléphone, autorisez Appareils à proximité pour le navigateur : Paramètres › Applications › le navigateur › Autorisations.</string>
+    <string name="settings_phone_nearby">La page ne s\'ouvre pas ? Sur votre téléphone, autorisez Appareils à proximité pour le navigateur : Paramètres › Applications › le navigateur › Autorisations.</string>
     <string name="settings_downloads">Téléchargements</string>
     <string name="settings_downloads_help">Ajoute Télécharger aux options des films et des épisodes. Ils sont enregistrés dans le dossier Download, dans Movies et TV Shows, avec un dossier par titre.</string>
     <!-- Misc settings › Last update: how the last update of each part went. -->
