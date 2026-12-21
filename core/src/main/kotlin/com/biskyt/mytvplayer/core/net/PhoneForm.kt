@@ -25,17 +25,26 @@ data class PhoneFormText(
 )
 
 /**
- * A one-field web page that this device serves on the home network, so that a phone can send it a value (such as a
- * TMDB key) instead of typing it with a remote. The TV shows [url] as a QR code. The address has a random part, so
- * only someone who sees the QR code can open it. [received] gets each value sent (trimmed, never blank), on the thread
- * of the connection that sent it: two connections can call it at the same time. It serves until [close]: only while
- * its panel is open.
+ * One box of a [PhoneForm] page: the [name] it is sent under, the [label] over it (none when blank), and whether it holds
+ * an address ([url]: the phone then shows its keyboard for addresses).
+ */
+data class PhoneField(val name: String, val label: String = "", val url: Boolean = false)
+
+/**
+ * A web page that this device serves on the home network, so that a phone can send it values (such as a TMDB key, or a
+ * playlist's login) instead of typing them with a remote. The TV shows [url] as a QR code. The address has a random
+ * part, so only someone who sees the QR code can open it. The page has the boxes that [fields] gives, read each time it
+ * is served, so they can follow a choice made on the TV. [received] gets the values sent, by name: only those of the
+ * boxes, trimmed, and never blank (no call when all are blank). It runs on the thread of the connection that sent them:
+ * two connections can call it at the same time. It serves until [close]: only while its screen is open.
  */
 class PhoneForm(
     address: InetAddress,
     private val text: PhoneFormText,
-    private val received: (String) -> Unit
+    private val fields: () -> List<PhoneField>,
+    private val received: (Map<String, String>) -> Unit
 ) : Closeable {
+
     private val socket = ServerSocket(0, BACKLOG, address)
     private val token = ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
 
@@ -169,7 +178,8 @@ class PhoneForm(
             path != "/$token" -> Reply(NOT_FOUND, "")
             method == "GET" -> Reply(OK, page(sent = false))
             method == "POST" && length in 1..MAX_BODY -> {
-                value(input.text(length))?.let(received)
+                val names = fields().mapTo(HashSet()) { it.name }
+                values(input.text(length), names).takeIf { it.isNotEmpty() }?.let(received)
                 Reply(OK, page(sent = true))
             }
             else -> Reply(BAD_REQUEST, "")
@@ -249,12 +259,19 @@ class PhoneForm(
         val form = if (sent) {
             "<p>${escape(text.done)}</p>"
         } else {
-            """<form method="post"><input name="value" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>""" +
-                """<button>${escape(text.button)}</button></form>"""
+            val boxes = fields().mapIndexed { i, f ->
+                val label = if (f.label.isBlank()) "" else """<label for="f$i">${escape(f.label)}</label>"""
+                val keyboard = if (f.url) """ inputmode="url"""" else ""
+                val focus = if (i == 0) " autofocus" else ""
+                label + """<input id="f$i" name="${escape(f.name)}"$keyboard autocomplete="off" autocapitalize="off"""" +
+                    """ spellcheck="false"$focus>"""
+            }.joinToString("")
+            """<form method="post">$boxes<button>${escape(text.button)}</button></form>"""
         }
         return """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">""" +
             "<title>${escape(text.title)}</title><style>body{font-family:sans-serif;margin:24px;max-width:480px}" +
-            "input,button{font-size:18px;width:100%;box-sizing:border-box;padding:12px;margin:8px 0}</style></head>" +
+            "input,button{font-size:18px;width:100%;box-sizing:border-box;padding:12px;margin:8px 0}" +
+            "label{display:block;margin-top:12px;font-weight:bold}</style></head>" +
             "<body><h1>${escape(text.title)}</h1><p>${escape(text.hint)}</p>$form</body></html>"
     }
 
@@ -288,14 +305,25 @@ class PhoneForm(
         private const val ACCEPT_RETRY_MS = 100L
         private const val REQUEST_MS = 10_000L
         private const val MAX_HEAD = 16 * 1024
-        private const val MAX_BODY = 4096
+
+        /** A form's body: a playlist's addresses can be long. */
+        private const val MAX_BODY = 8192
         private const val OK = "200 OK"
         private const val NOT_FOUND = "404 Not Found"
         private const val BAD_REQUEST = "400 Bad Request"
 
-        /** The value in a form's body ("value=..."), decoded and trimmed; null when blank. */
-        internal fun value(body: String): String? = body.split('&').firstOrNull { it.startsWith("value=") }
-            ?.let { runCatching { URLDecoder.decode(it.substringAfter('='), "UTF-8") }.getOrNull()?.trim() }?.ifEmpty { null }
+        /**
+         * The values in a form's body ("name=...&..."), decoded and trimmed, for the boxes [names] only: the first of each
+         * name, and none that is blank or cannot be decoded.
+         */
+        internal fun values(body: String, names: Set<String>): Map<String, String> = buildMap {
+            for (pair in body.split('&')) {
+                val name = pair.substringBefore('=')
+                if (name !in names || name in this) continue
+                val value = runCatching { URLDecoder.decode(pair.substringAfter('=', ""), "UTF-8") }.getOrNull()?.trim()
+                if (!value.isNullOrEmpty()) put(name, value)
+            }
+        }
 
         internal fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
     }

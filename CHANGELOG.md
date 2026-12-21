@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.64.0
+
+- On a TV, a playlist's details can be typed on your phone: scan the QR code on the playlist form.
+
 ## 1.63.0
 
 - Holding OK on a season's button marks the whole season as watched or unwatched.

@@ -24,6 +24,7 @@ import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.biskyt.mytvplayer.core.net.IpLookup
+import com.biskyt.mytvplayer.core.net.PhoneForm
 import com.biskyt.mytvplayer.core.net.ProxyClients
 import com.biskyt.mytvplayer.core.sync.DriveStore
 import com.biskyt.mytvplayer.core.sync.GoogleAuth
@@ -76,6 +77,7 @@ import com.biskyt.mytvplayer.player.PlaybackEngine
 import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.common.UpdateStatus
 import com.biskyt.mytvplayer.ui.home.LauncherScreen
+import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -165,6 +167,12 @@ class AppContainer(context: Context, launcherWriter: LauncherWriter = TvLauncher
      * do not wait: their clock is not the one that a wait uses.
      */
     var updatesWait: suspend () -> Unit = { PlaybackEngine.updatesWait() }
+
+    /**
+     * The address that a phone page ([com.biskyt.mytvplayer.ui.settings.PhoneEntry]) is served on: the TV's on the home
+     * network. Tests use this device's own, so that the page is there whatever network the test machine has.
+     */
+    var phoneAddress: () -> InetAddress? = PhoneForm::homeAddress
 
     /** The downloads from each server, shared by the channels, movies and series, and the guides. */
     private val serverSlots = ServerSlots(beforeEach = { updatesWait() })

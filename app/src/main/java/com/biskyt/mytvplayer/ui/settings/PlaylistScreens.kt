@@ -339,6 +339,20 @@ class PlaylistEditViewModel(private val c: AppContainer, private val id: Long?) 
         }
     }
 
+    /**
+     * Fills in the boxes that the phone sent ([PlaylistPhoneEntry]), and shows [note]: the user checks them, then saves.
+     * Boxes the phone left blank keep what they hold.
+     */
+    fun fromPhone(values: Map<String, String>, note: String) {
+        values[PlaylistBoxes.NAME]?.let { name = it }
+        values[PlaylistBoxes.SERVER]?.let { server = it }
+        values[PlaylistBoxes.USERNAME]?.let { username = it }
+        values[PlaylistBoxes.PASSWORD]?.let { password = it }
+        values[PlaylistBoxes.MOVIES]?.let { moviesUrl = it }
+        values[PlaylistBoxes.SERIES]?.let { seriesUrl = it }
+        message = FormMessage(note, ok = true)
+    }
+
     private fun run(block: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -457,6 +471,8 @@ fun PlaylistEditScreen(id: Long?, firstRun: Boolean) {
                 PillButton(stringResource(R.string.settings_playlist_type_m3u), { vm.m3u = true }, primary = vm.m3u)
             }
         }
+        // On a TV, the details can be typed on a phone instead of with the remote.
+        PlaylistPhoneEntry(vm, stringResource(if (firstRun) R.string.common_continue else R.string.settings_playlist_save))
         // The keyboard's Next key moves straight on to the next box, ready for typing.
         val nameEdit = rememberSaveable { mutableStateOf(false) }
         val serverEdit = rememberSaveable { mutableStateOf(false) }

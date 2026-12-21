@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -14,10 +13,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -29,23 +26,19 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.biskyt.mytvplayer.AppContainer
 import com.biskyt.mytvplayer.R
-import com.biskyt.mytvplayer.core.net.PhoneForm
+import com.biskyt.mytvplayer.core.net.PhoneField
 import com.biskyt.mytvplayer.core.net.PhoneFormText
 import com.biskyt.mytvplayer.ui.appViewModel
 import com.biskyt.mytvplayer.ui.common.Muted
+import com.biskyt.mytvplayer.ui.common.PhoneEntry
 import com.biskyt.mytvplayer.ui.common.PillButton
-import com.biskyt.mytvplayer.ui.common.QrCode
 import com.biskyt.mytvplayer.ui.common.SettingRow
 import com.biskyt.mytvplayer.ui.common.SidePanel
 import com.biskyt.mytvplayer.ui.common.TvTextField
 import com.biskyt.mytvplayer.ui.common.rememberFirstFocus
 import com.biskyt.mytvplayer.ui.theme.LocalFormFactor
 import com.biskyt.mytvplayer.ui.theme.Palette
-import com.biskyt.mytvplayer.ui.theme.showsQrCodes
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** What the last Save found, shown under the key. */
 enum class TmdbCheck { CHECKING, SAVED, REFUSED, UNREACHABLE }
@@ -138,11 +131,9 @@ internal fun TmdbKeyPanel(saved: String, needed: Boolean = false, onDismiss: () 
             )
             vm.check?.let { Muted(stringResource(checkText(it)), maxLines = 3, plain = body) }
             // On a TV only: on a phone or a tablet, the key is typed or pasted in the box above.
-            if (showsQrCodes()) {
-                PhoneKeyEntry { sent ->
-                    key = sent
-                    save()
-                }
+            PhoneKeyEntry { sent ->
+                key = sent
+                save()
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(stringResource(R.string.settings_tmdb_save), save, primary = true)
@@ -169,45 +160,19 @@ private fun checkText(check: TmdbCheck) = when (check) {
 }
 
 /**
- * A QR code of a page that the TV serves on the home network while the panel is open ([PhoneForm]): the user opens it
- * on their phone and pastes their key there, instead of typing it with the remote. The key comes to [received] here.
- * Left out when the TV has no address on a home network.
+ * The phone page for the key ([PhoneEntry]): the user pastes their key there, instead of typing it with the remote. The
+ * key comes to [received] here.
  */
 @Composable
 private fun PhoneKeyEntry(received: (String) -> Unit) {
     val text = PhoneFormText(
         stringResource(R.string.settings_tmdb_phone_title),
         stringResource(R.string.settings_tmdb_phone_hint),
-        stringResource(R.string.settings_tmdb_phone_send),
+        stringResource(R.string.settings_phone_send),
         stringResource(R.string.settings_tmdb_phone_done)
     )
-    val onKey by rememberUpdatedState(received)
-    var url by remember { mutableStateOf<String?>(null) }
-    // The key arrives on the thread of the phone's connection: it is handed to the panel on the main thread.
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
-        // Kept outside the IO block, so that it is closed even when the panel goes while the server starts.
-        var form: PhoneForm? = null
-        try {
-            withContext(Dispatchers.IO) {
-                form = PhoneForm.homeAddress()?.let { address ->
-                    runCatching { PhoneForm(address, text) { key -> scope.launch { onKey(key) } } }.getOrNull()
-                }
-            }
-            url = form?.url ?: return@LaunchedEffect
-            awaitCancellation()
-        } finally {
-            form?.close()
-        }
-    }
-    url?.let {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            QrCode(it, Modifier.size(150.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Muted(stringResource(R.string.settings_tmdb_phone), maxLines = 6)
-                // Android lets a browser reach the home network only with this permission (Edge and Brave lacked it).
-                Muted(stringResource(R.string.settings_tmdb_phone_nearby), maxLines = 4)
-            }
-        }
-    }
+    PhoneEntry(text, stringResource(R.string.settings_tmdb_phone), { KEY_FIELD }) { values -> values[KEY]?.let(received) }
 }
+
+private const val KEY = "key"
+private val KEY_FIELD = listOf(PhoneField(KEY))
