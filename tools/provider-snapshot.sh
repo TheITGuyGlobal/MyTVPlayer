@@ -11,7 +11,7 @@
 # The name tells apart the copies of different providers. It is the first argument, else PROVIDER_NAME, else
 # "provider". Use only letters, digits, ".", "_" and "-".
 #
-# With SNAPSHOT_REMOTE set, the script also copies the files to Google Drive (or another rclone remote): see the end.
+# With SNAPSHOT_REPO set, the script also uploads the file to a private GitHub repository: see the end.
 #
 # Usage: tools/provider-snapshot.sh [name]
 # Example: tools/provider-snapshot.sh layer7 (gives provider-snapshots/layer7-<date and time>.zip)
@@ -107,29 +107,29 @@ fetch "series-categories-$stamp.json" player_api.php action=get_series_categorie
 fetch "series-$stamp.json" player_api.php action=get_series
 fetch "guide-$stamp.xml" xmltv.php
 
-# The whole copy, and the three category lists on their own: small enough for Claude's Google Drive connector, which
-# reads files of 10 MB at most.
-categories=("$snapshot"/{live,film,series}-categories-"$stamp".json)
 if command -v zip >/dev/null; then
-    archives=("$snapshot.zip" "$snapshot-categories.zip")
-    (cd "$out_root" && zip -qr "${archives[0]}" "$snapshot" && zip -q "${archives[1]}" "${categories[@]}")
+    archive="$snapshot.zip"
+    (cd "$out_root" && zip -qr "$archive" "$snapshot")
 else
-    archives=("$snapshot.tar.gz" "$snapshot-categories.tar.gz")
-    tar -czf "$out_root/${archives[0]}" -C "$out_root" "$snapshot"
-    tar -czf "$out_root/${archives[1]}" -C "$out_root" "${categories[@]}"
-    echo "zip is not installed: saved .tar.gz files."
+    archive="$snapshot.tar.gz"
+    tar -czf "$out_root/$archive" -C "$out_root" "$snapshot"
+    echo "zip is not installed: saved a .tar.gz file."
 fi
-for archive in "${archives[@]}"; do echo "Saved $out_root/$archive"; done
+echo "Saved $out_root/$archive"
 
-# With SNAPSHOT_REMOTE (an rclone remote and folder, for example "gdrive:IPTV-snapshots", in .env or the
-# environment), both files are copied there too. Set up the remote once with "rclone config".
-if [[ -n ${SNAPSHOT_REMOTE:-} ]]; then
-    if ! command -v rclone >/dev/null; then
-        echo "rclone is not installed: nothing was copied to $SNAPSHOT_REMOTE." >&2
+# With SNAPSHOT_REPO (a private GitHub repository, for example "TheITGuyGlobal/iptv-snapshots", in .env or the
+# environment), the file also goes there, as a release of its own. Claude sessions download it from there at any size.
+# This needs the GitHub CLI (gh), signed in. See tools/README.md.
+if [[ -n ${SNAPSHOT_REPO:-} ]]; then
+    if ! command -v gh >/dev/null; then
+        echo "gh is not installed: nothing was uploaded to $SNAPSHOT_REPO." >&2
         exit 1
     fi
-    for archive in "${archives[@]}"; do
-        rclone copy "$out_root/$archive" "$SNAPSHOT_REMOTE"
-        echo "Copied $archive to $SNAPSHOT_REMOTE"
-    done
+    if [[ $(gh repo view "$SNAPSHOT_REPO" --json isPrivate --jq .isPrivate) != true ]]; then
+        echo "$SNAPSHOT_REPO is not a private repository: nothing was uploaded." >&2
+        exit 1
+    fi
+    gh release create "$snapshot" "$out_root/$archive" --repo "$SNAPSHOT_REPO" --title "$snapshot" \
+        --notes "Provider snapshot from tools/provider-snapshot.sh in MyTVPlayer."
+    echo "Uploaded $archive to $SNAPSHOT_REPO (release $snapshot)"
 fi
