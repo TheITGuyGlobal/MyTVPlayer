@@ -186,6 +186,7 @@
     <string name="settings_playlist_phone_hint">Saisissez les informations de la playlist, puis sélectionnez Envoyer. Les champs correspondent au type de playlist choisi sur la TV.</string>
     <string name="settings_playlist_phone_done">Envoyé. Vérifiez les informations sur la TV, puis sélectionnez %1$s. Vous pouvez fermer cette page.</string>
     <string name="settings_playlist_phone_received">Informations reçues du téléphone. Vérifiez-les, puis sélectionnez %1$s.</string>
+    <string name="settings_playlist_phone_proxy_keep">Comme sur la TV</string>
     <string name="settings_playlist_type_xtream">Xtream Codes</string>
     <string name="settings_playlist_type_m3u">URL de playlist M3U</string>
     <string name="settings_playlist_name">Nom</string>

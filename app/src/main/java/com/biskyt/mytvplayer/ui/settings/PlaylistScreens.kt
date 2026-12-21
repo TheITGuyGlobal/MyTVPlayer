@@ -328,7 +328,7 @@ class PlaylistEditViewModel(private val c: AppContainer, private val id: Long?) 
                     password = it.password
                     moviesUrl = it.moviesUrl.orEmpty()
                     seriesUrl = it.seriesUrl.orEmpty()
-                    proxyType = ProxyType.entries.firstOrNull { t -> t.name == it.proxyType }
+                    proxyType = proxyTypeNamed(it.proxyType)
                     proxyHost = it.proxyHost.orEmpty()
                     // The usual port shows as the empty box's hint, so a change of type takes the new type's usual port.
                     proxyPort = it.proxyPort?.takeIf { port -> port != proxyType?.usualPort }?.toString().orEmpty()
@@ -341,7 +341,7 @@ class PlaylistEditViewModel(private val c: AppContainer, private val id: Long?) 
 
     /**
      * Fills in the boxes that the phone sent ([PlaylistPhoneEntry]), and shows [note]: the user checks them, then saves.
-     * Boxes the phone left blank keep what they hold.
+     * Boxes the phone left blank, and the proxy's type left "As on the TV", keep what they hold.
      */
     fun fromPhone(values: Map<String, String>, note: String) {
         values[PlaylistBoxes.NAME]?.let { name = it }
@@ -350,6 +350,11 @@ class PlaylistEditViewModel(private val c: AppContainer, private val id: Long?) 
         values[PlaylistBoxes.PASSWORD]?.let { password = it }
         values[PlaylistBoxes.MOVIES]?.let { moviesUrl = it }
         values[PlaylistBoxes.SERIES]?.let { seriesUrl = it }
+        values[PlaylistBoxes.PROXY]?.let { proxyType = proxyTypeNamed(it) }
+        values[PlaylistBoxes.PROXY_HOST]?.let { proxyHost = it }
+        values[PlaylistBoxes.PROXY_PORT]?.let { proxyPort = portText(it) }
+        values[PlaylistBoxes.PROXY_USERNAME]?.let { proxyUsername = it }
+        values[PlaylistBoxes.PROXY_PASSWORD]?.let { proxyPassword = it }
         message = FormMessage(note, ok = true)
     }
 
@@ -622,11 +627,7 @@ private fun ProxyFields(vm: PlaylistEditViewModel, hostEdit: MutableState<Boolea
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ButtonRow(spacing = 8.dp, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.settings_proxy_title), style = MaterialTheme.typography.titleSmall)
-            listOf(
-                null to R.string.settings_proxy_none,
-                ProxyType.HTTP to R.string.settings_proxy_http,
-                ProxyType.SOCKS to R.string.settings_proxy_socks
-            )
+            PROXY_TYPES
                 .forEach { (type, label) ->
                     PillButton(stringResource(label), { vm.proxyType = type }, selected = vm.proxyType == type, compact = true)
                 }
@@ -650,7 +651,7 @@ private fun ProxyFields(vm: PlaylistEditViewModel, hostEdit: MutableState<Boolea
             Field(stringResource(R.string.settings_proxy_port), Modifier.share()) {
                 TvTextField(
                     vm.proxyPort,
-                    { vm.proxyPort = it.filter(Char::isDigit).take(PORT_DIGITS) },
+                    { vm.proxyPort = portText(it) },
                     // An empty box takes this port (ProxySettings.typed).
                     vm.proxyType?.usualPort?.toString().orEmpty(),
                     Modifier.fillMaxWidth(),
@@ -687,6 +688,19 @@ private fun ProxyFields(vm: PlaylistEditViewModel, hostEdit: MutableState<Boolea
 }
 
 private const val PORT_DIGITS = 5
+
+/** A proxy's port as its box takes it: digits only, at most [PORT_DIGITS]. */
+private fun portText(typed: String) = typed.filter(Char::isDigit).take(PORT_DIGITS)
+
+/** The proxy type with this name ([ProxyType.name]); null for none, or for a name that is no type. */
+private fun proxyTypeNamed(name: String?) = ProxyType.entries.firstOrNull { it.name == name }
+
+/** The proxy's choices on the form and on its phone page ([PlaylistPhoneEntry]): none, HTTP or SOCKS5. */
+internal val PROXY_TYPES = listOf(
+    null to R.string.settings_proxy_none,
+    ProxyType.HTTP to R.string.settings_proxy_http,
+    ProxyType.SOCKS to R.string.settings_proxy_socks
+)
 
 /**
  * A labelled box. For an address ([onScheme] given), "http://" and "https://" buttons beside the label put that start on

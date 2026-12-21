@@ -247,6 +247,8 @@
     <string name="settings_playlist_phone_hint">Type the playlist\'s details, then select Send. The boxes match the playlist type chosen on the TV.</string>
     <string name="settings_playlist_phone_done">Sent. Check the details on the TV, then select %1$s there. You can close this page.</string>
     <string name="settings_playlist_phone_received">Details received from your phone. Check them, then select %1$s.</string>
+    <!-- The phone page\'s proxy list: its first choice, which keeps the proxy chosen on the TV. -->
+    <string name="settings_playlist_phone_proxy_keep">As on the TV</string>
     <!-- Choice of account type. "Xtream Codes" and "M3U" are names: don't translate them. -->
     <string name="settings_playlist_type_xtream">Xtream Codes</string>
     <string name="settings_playlist_type_m3u">M3U playlist URL</string>

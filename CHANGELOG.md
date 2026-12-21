@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.64.1
+
+- The phone page for a playlist's details also sets its proxy.
+
 ## 1.64.0
 
 - On a TV, a playlist's details can be typed on your phone: scan the QR code on the playlist form.

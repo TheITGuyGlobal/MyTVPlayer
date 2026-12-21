@@ -186,6 +186,7 @@
     <string name="settings_playlist_phone_hint">Digite os dados da lista e selecione Enviar. Os campos correspondem ao tipo de lista escolhido na TV.</string>
     <string name="settings_playlist_phone_done">Enviado. Confira os dados na TV e selecione %1$s nela. Você pode fechar esta página.</string>
     <string name="settings_playlist_phone_received">Dados recebidos do celular. Confira e selecione %1$s.</string>
+    <string name="settings_playlist_phone_proxy_keep">Como na TV</string>
     <string name="settings_playlist_type_xtream">Xtream Codes</string>
     <string name="settings_playlist_type_m3u">URL da playlist M3U</string>
     <string name="settings_playlist_name">Nome</string>
