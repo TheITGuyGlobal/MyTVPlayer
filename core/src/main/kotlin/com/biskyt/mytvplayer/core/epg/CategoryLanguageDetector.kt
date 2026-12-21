@@ -149,10 +149,11 @@ object CategoryLanguageDetector {
     /** Every group the app names itself (others are country codes, named by their country). */
     val namedGroups: Set<String> = groups + GLOBAL + NORDIC + ADULT
 
-    // Whole words in the app's languages (not "Adult Swim", "Adult Animation" or "Young Adult": cartoons and books),
+    // Whole words in the app's languages (not "Adult Swim", "ADULT-SWIM", "Adult Animation" or "Young Adult": cartoons
+    // and books),
     // "18+" or "+18" (not in "2018+"), or an "18" section code ("18: ...").
     private val adult = Regex(
-        """(?i)(?<!young )\b(adults?|adultos|adultes|adulti|adulto|erwachsene|xxx|porn)\b(?! ?(swim|animation))""" +
+        """(?i)(?<!young )\b(adults?|adultos|adultes|adulti|adulto|erwachsene|xxx|porn)\b(?![ -]?(swim|animation))""" +
             """|\b18\s*\+|\+\s*18\b|^\W*18\s*[|:\-\]/)]"""
     )
 

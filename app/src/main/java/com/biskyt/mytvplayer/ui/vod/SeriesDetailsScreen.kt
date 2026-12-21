@@ -78,6 +78,7 @@ import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.appViewModel
 import com.biskyt.mytvplayer.ui.common.AppIcons
 import com.biskyt.mytvplayer.ui.common.CastPanel
+import com.biskyt.mytvplayer.ui.common.ItemAction
 import com.biskyt.mytvplayer.ui.common.ItemActionsPanel
 import com.biskyt.mytvplayer.ui.common.LocalTopBarInset
 import com.biskyt.mytvplayer.ui.common.Muted
@@ -253,6 +254,25 @@ class SeriesDetailsViewModel(
         c.appScope.launch { c.setEpisodeWatched(playlistId, seriesId, show, episodes, e, watched) }
     }
 
+    /** Opens the options of [season] (holding OK or Menu on its button, or a long press on its chip). */
+    fun openSeasonOptions(season: Int) {
+        optionsUsed.value = null
+        open = SeriesPanel.SeasonOptions(season)
+    }
+
+    /**
+     * Marks every episode of [season] watched, or with [watched] false forgets how far each one got (see
+     * [setSeasonWatched]). The list then shows that season.
+     */
+    fun setSeasonWatched(season: Int, watched: Boolean) {
+        this.season = season
+        // Taken now, as the page may load again meanwhile.
+        val show = series
+        val episodes = details?.episodes.orEmpty()
+        val saved = progress.value
+        c.appScope.launch { c.setSeasonWatched(playlistId, seriesId, show, episodes, season, watched, saved) }
+    }
+
     /** Whether the remote is in the episode list: changes made there (marking one watched) leave it there. */
     var listFocused by mutableStateOf(false)
 }
@@ -261,6 +281,9 @@ class SeriesDetailsViewModel(
 sealed interface SeriesPanel {
     /** An episode's options: this episode's, then the show's. */
     data class Options(val e: EpisodeInfo) : SeriesPanel
+
+    /** A season's options: mark all its episodes watched or unwatched. */
+    data class SeasonOptions(val season: Int) : SeriesPanel
     data object Cast : SeriesPanel
     data object About : SeriesPanel
     data object Trailers : SeriesPanel
@@ -410,6 +433,7 @@ private fun SeriesPanels(
     when (val p = vm.open) {
         null -> Unit
         is SeriesPanel.Options -> EpisodeOptions(vm, now(p.e), progress[p.e.id], playTrailer, moreLike)
+        is SeriesPanel.SeasonOptions -> SeasonOptions(vm, title, p.season, progress)
         SeriesPanel.Cast -> {
             val crew = remember(tmdb) { castAndCrew(tmdb) }
             CastPanel(title, crew, stringResource(R.string.vod_cast_crew), vm.castFocus, { openPerson(it, crew[it]) }, back)
@@ -562,6 +586,28 @@ private fun EpisodeOptions(
     ItemActionsPanel(episodeName(e, vm.series?.title), episodeAndShowActions(episode, show), close, used = vm.optionsUsed)
 }
 
+/**
+ * A season's options (holding OK or Menu on its button): Mark season as watched, unless every episode is watched,
+ * and Mark season as unwatched, if one has started.
+ */
+@Composable
+private fun SeasonOptions(vm: SeriesDetailsViewModel, title: String, season: Int, progress: Map<Long, WatchProgressEntity>) {
+    val close = { vm.open = null }
+    val episodes = vm.shown?.episodes.orEmpty().filter { it.season == season }
+    val name = seasonName(season, vm.shown?.seasons?.firstOrNull { it.number == season }?.name)
+    val set = { watched: Boolean ->
+        vm.setSeasonWatched(season, watched)
+        close()
+    }
+    val markWatched = stringResource(R.string.vod_season_mark_watched)
+    val markUnwatched = stringResource(R.string.vod_season_mark_unwatched)
+    val actions = buildList {
+        if (episodes.any { progress[it.id]?.finished != true }) add(ItemAction.Run(markWatched) { set(true) })
+        if (episodes.any { progress[it.id]?.started == true }) add(ItemAction.Run(markUnwatched) { set(false) })
+    }
+    ItemActionsPanel(name, actions, close, subtitle = title, used = vm.optionsUsed)
+}
+
 /** Focus for Play as the page opens and whenever where to carry on changes, unless the remote is in the episode list. */
 @Composable
 private fun playFocus(vm: SeriesDetailsViewModel, key: Any): Modifier {
@@ -585,7 +631,11 @@ private fun Episodes(
         // In by the glow's room, as the episode list is, so the numbers line up with the pills' text.
         LazyRow(Modifier.padding(start = GLOW_EDGE), horizontalArrangement = Arrangement.spacedBy(8.bd)) {
             items(d.seasons, key = { it.number }) { s ->
-                SeasonPill(seasonName(s.number, s.name), s.number == season) { vm.season = s.number }
+                SeasonPill(
+                    seasonName(s.number, s.name),
+                    s.number == season,
+                    onLongClick = { vm.openSeasonOptions(s.number) }
+                ) { vm.season = s.number }
             }
         }
     }

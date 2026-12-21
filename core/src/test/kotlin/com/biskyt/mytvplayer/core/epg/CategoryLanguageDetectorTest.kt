@@ -104,6 +104,7 @@ class CategoryLanguageDetectorTest {
             "UK | 18 TO PARTY",
             "FR: XXXL SPORT",
             "US | ADULT SWIM",
+            "NETFLIX ADULT-SWIM",
             "Adult Animation",
             "Young Adult Books",
             "UK | MOVIES 2018+",

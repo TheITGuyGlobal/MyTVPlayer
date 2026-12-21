@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.63.0
+
+- Holding OK on a season's button marks the whole season as watched or unwatched.
+- Adult Swim categories ("ADULT-SWIM") no longer count as adult categories.
+
 ## 1.62.3
 
 - Films and episodes play the audio track in the device's language first, in the best quality that the device can play.

@@ -20,6 +20,8 @@
     <string name="vod_no_episodes">Aucun épisode disponible pour cette série.</string>
     <string name="vod_watched">Vu</string>
     <string name="vod_season">Saison %1$d</string>
+    <string name="vod_season_mark_watched">Marquer la saison comme vue</string>
+    <string name="vod_season_mark_unwatched">Marquer la saison comme non vue</string>
     <string name="vod_episode">Épisode %1$d</string>
     <string name="vod_first_shown">Première diffusion le %1$s</string>
     <string name="vod_resume_left">Reprendre · %1$s restantes</string>
