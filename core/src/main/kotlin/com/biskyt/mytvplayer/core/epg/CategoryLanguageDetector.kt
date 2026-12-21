@@ -102,7 +102,7 @@ object CategoryLanguageDetector {
         return if (lead != null && code in regions) {
             inRegion(categoryName.substring(lead.range.last + 1), code!!)
         } else {
-            detectIn(categoryName, more = true, code)
+            detectIn(categoryName, more = true, code) ?: scriptGroup(categoryName).takeIf { lead == null }
         }
     }
 
@@ -167,8 +167,10 @@ object CategoryLanguageDetector {
         "BH" to "EXYU", "BIH" to "EXYU", "MK" to "EXYU", "SRB" to "EXYU", "LA" to "LAT",
         // Since 1.61.0.
         "ALB" to "AL", "TURK" to "TR",
+        // Since 1.64.2 (the owner's providers, 2026-12-21): "|SCA| MULTISUB SERIES", "EX - MOVIES", "KU - SORANI".
+        "SCA" to NORDIC, "EX" to "EXYU", "KU" to KURDISH,
     )
-    private val moreCountries = setOf("NZ", "AT", "CH", "CZ", "CY", "HU", "ID", "PH", "HK", "IL")
+    private val moreCountries = setOf("NZ", "AT", "CH", "CZ", "CY", "HU", "ID", "PH", "HK", "IL", "BG", "SO")
 
     // Since 1.8.15: languages named anywhere in the name ("AS: TAMIL", "IR: PERSIAN MOVIES").
     private val moreWords: List<Pair<String, String>> = listOf(
@@ -178,7 +180,29 @@ object CategoryLanguageDetector {
         // Since 1.61.0.
         "Korea" to "KR", "Korean" to "KR", "Iranian" to "IR", "Bulgarian" to "BG", "Czech" to "CZ", "Philippine" to "PH",
         "Swedish" to "SE", "Danish" to "DK", "Norwegian" to "NO", "Finnish" to "FI",
+        // Since 1.64.2 (the owner's providers, 2026-12-21): the languages' own words ("SVENSKA 2020", "POLSKA SERIA",
+        // "ESPAÑA NETFLIX"; accents are taken off first), and a few more in English ("HINDI WEB SERIES", "INDIAN DAILY SOAP").
+        "Svensk" to "SE", "Svenska" to "SE", "Dansk" to "DK", "Danske" to "DK", "Norsk" to "NO", "Polska" to "PL",
+        "Polski" to "PL", "Polskie" to "PL", "Espana" to "ES", "Hindi" to "IN", "Indian" to "IN", "Somali" to "SO",
+        "Kurdish" to KURDISH, "Norge" to "NO", "Quebec" to "CA", "Latino" to "LAT", "Romanian" to "RO", "Russian" to "RU",
+        "Africa" to "AF",
     ).map { (name, code) -> padded(name) to code }
+
+    /**
+     * Since 1.64.2: a name in Arabic, Greek or Hebrew letters, with no code in front and no word that the rules know
+     * ("مسلسلات مصريه"). Without it, such a film or series section counted as the provider's main language, and was
+     * chosen by default. Persian and Kurdish names also use Arabic letters, so a name with a code in front gets no group
+     * from its letters: also a code that the rules leave unknown ("IR:" is Ireland or Iran), and after a region's code
+     * ("GLOBAL: [IR] ..."), the code in brackets decides.
+     */
+    private fun scriptGroup(name: String): String? = name.firstNotNullOfOrNull { scripts[Character.UnicodeScript.of(it.code)] }
+
+    // All in the Basic Multilingual Plane, so one Char is one letter.
+    private val scripts = mapOf(
+        Character.UnicodeScript.ARABIC to "AR",
+        Character.UnicodeScript.GREEK to "GR",
+        Character.UnicodeScript.HEBREW to "IL",
+    )
 
     /**
      * Category groups that share a language, the first being where it's mostly watched (for defaults, and below). Only

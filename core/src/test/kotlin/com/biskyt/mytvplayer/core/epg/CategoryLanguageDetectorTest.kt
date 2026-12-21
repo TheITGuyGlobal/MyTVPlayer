@@ -44,7 +44,8 @@ class CategoryLanguageDetectorTest {
             "GLOBAL: [MULTI-LANG] TURKISH SERIES [1080p]" to "GLOBAL",
         )
         cases.forEach { (name, group) -> assertEquals(name, group, CategoryLanguageDetector.detect(name)) }
-        assertNull(CategoryLanguageDetector.detect("EU: KURDISH [1080p]"))
+        // Since 1.64.2, Kurdish is a word the rules know, as "[KU] KURDISH" above.
+        assertEquals("Kurdish", CategoryLanguageDetector.detect("EU: KURDISH [1080p]"))
         // A provider's own codes in brackets after GLOBAL (the owner, 2026-12-13); elsewhere CH is Switzerland, as before.
         val own = mapOf(
             "GLOBAL: [GE] SERIES [1080p]" to "DE",
@@ -66,6 +67,31 @@ class CategoryLanguageDetectorTest {
             .forEach { assertEquals(it, "GLOBAL", CategoryLanguageDetector.detect(it)) }
         // The old rules (for M3U ids) do not change.
         assertEquals("GLOBAL: [EN] DRAMA", null, CategoryLanguageDetector.detectAsBefore("GLOBAL: [EN] DRAMA"))
+    }
+
+    @Test
+    fun `sections named in their own language or script, or with a few more codes, are known`() {
+        // Names from two more providers' lists (the owner, 2026-12-21).
+        val cases = mapOf(
+            "أفلام أجنبية قديمه" to "AR", "مسلسلات مصريه" to "AR", "مترجمة ai مسلسلات قصيرة" to "AR",
+            "ΞΕΝΕΣ ΣΕΙΡΕΣ" to "GR", "סדרות ישראליות" to "IL",
+            "SVENSKA 2020 & GAMMAL" to "SE", "SVENSK SERIE" to "SE", "DANSKE FILM" to "DK", "DANSK SERIE" to "DK",
+            "NORSK FILM" to "NO", "POLSKA SERIA" to "PL", "ESPAÑA NETFLIX" to "ES", "HINDI WEB SERIES" to "IN",
+            "INDIAN DAILY SOAP" to "IN", "|SO| SOMALI MOVIES" to "SO", "BG - БЪЛГАРИЯ ФИЛМ" to "BG", "EX - MOVIES" to "EXYU",
+            "|SCA| MULTISUB SERIES" to "NORDIC", "KU - SORANI" to "Kurdish", "NORGE FILM" to "NO", "QUÉBEC SERIES" to "CA",
+            "LATINO SERIE" to "LAT", "ROMANIAN VOYO SERIES" to "RO", "AFRICA SERIES" to "AF", "RUSSIAN MOVIES" to "RU",
+        )
+        cases.forEach { (name, group) -> assertEquals(name, group, CategoryLanguageDetector.detect(name)) }
+        // Genres, services and quality stay unknown, also with their small letters ("ᴿᴬᵂ").
+        listOf("NETFLIX MOVIES", "SOCCER FOOTBALL", "8K| SPORT ON AIR ⁸ᴷ", "4K| ᵁᴴᴰ ³⁸⁴⁰ᴾ", "CS| CHRISTMAS ᴿᴬᵂ", "|SPT| SPORT UFC")
+            .forEach { assertNull(it, CategoryLanguageDetector.detect(it)) }
+        // Persian and Kurdish also use Arabic letters: a code in front decides, or leaves the group unknown.
+        assertEquals("IR", CategoryLanguageDetector.detect("GLOBAL: [IR] فیلم ایرانی"))
+        assertEquals("Kurdish", CategoryLanguageDetector.detect("GLOBAL: [KU] فیلمی کوردی"))
+        assertNull(CategoryLanguageDetector.detect("IR: سریال ایرانی"))
+        // M3U ids keep the old rules.
+        assertNull(CategoryLanguageDetector.detectAsBefore("مسلسلات مصريه"))
+        assertNull(CategoryLanguageDetector.detectAsBefore("POLSKA SERIA"))
     }
 
     @Test
