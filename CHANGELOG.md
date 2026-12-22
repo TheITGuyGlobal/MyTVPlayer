@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.64.4
+
+- A Bollywood category with a language code at the end of its name, such as "[DE]", is filed under that language.
+
 ## 1.64.3
 
 - The phone page for a playlist opens with its current details, ready to change.

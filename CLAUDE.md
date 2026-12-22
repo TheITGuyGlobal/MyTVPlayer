@@ -129,7 +129,9 @@ See also:
   "KU", "BG", "SO") and a name in Arabic, Greek or Hebrew letters (`scriptGroup`). A film or series category with no
   group is taken as the provider's main language and ticked by default, so a missed language shows to everyone. A
   category saved with no group that now has one is ticked as a new one would be (`CategoryStore.staleGroup`).
-  Since 1.64.3, a code in brackets at the end of a name ("MOVIES 2021 [EN]") counts when there is none in front.
+  Since 1.64.3, a code in brackets at the end of a name ("MOVIES 2021 [EN]") counts when the rest of the name gives no
+  group. Since 1.64.4 (the owner, 2026-12-22), it comes before "Bollywood", a film industry and not a language
+  (`industryWords`): "FILME BOLLYWOOD [DE]" is German.
   New words and codes go only in the newer rules: the old ones (`detectAsBefore`) make M3U category ids.
 - **Category columns are in A to Z order** of the names shown (`distinctLabels`), after the fixed entries (the owner,
   2026-11-03).
