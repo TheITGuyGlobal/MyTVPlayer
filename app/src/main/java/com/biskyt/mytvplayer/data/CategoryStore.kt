@@ -121,14 +121,16 @@ class CategoryStore(
     /**
      * Saved under a group that held its place until its language was known, but now in a language: as Global (since
      * 1.61.0: "GLOBAL: [FR] SERIES"), or a film or series section with no group, or under its own name as a genre
-     * (since 1.64.2: "مسلسلات مصريه", "POLSKA SERIA"). Such a section was included for that group (see firstChoice; a
+     * (since 1.64.2: "مسلسلات مصريه", "POLSKA SERIA"), or a film or series section filed by a film industry's word
+     * (up to 1.64.3: "FILME BOLLYWOOD [DE]" as India). Such a section was included for that group (see firstChoice; a
      * film or series section with no group is taken as the provider's main language), so its tick does not count as the
      * user's choice of its language. A live TV section with no group was never chosen by default, and a section with no
      * group that the user unticked keeps their choice.
      */
     private fun staleGroup(c: CategoryEntity, groupByName: Boolean): Boolean {
         val placeholder = c.lang == GLOBAL ||
-            (c.type != CAT_LIVE && c.included && (c.lang == null || c.lang == genreGroup(c.xtream, groupByName)))
+            (c.type != CAT_LIVE && c.included && (c.lang == null || c.lang == genreGroup(c.xtream, groupByName))) ||
+            (c.type != CAT_LIVE && CategoryLanguageDetector.namesIndustry(c.name))
         if (!placeholder) return false
         val now = detectedGroup(c.xtream)
         return now != c.lang && (now != null || c.lang == GLOBAL)

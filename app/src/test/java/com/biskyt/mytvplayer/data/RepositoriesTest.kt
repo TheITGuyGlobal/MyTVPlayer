@@ -139,6 +139,19 @@ class RepositoriesTest {
     }
 
     @Test
+    fun `a Bollywood section with a language code is ticked as a new one in that language would be`() = runBlocking {
+        provider.seriesCategories += listOf("22" to "FILME BOLLYWOOD [EN]", "23" to "BOLLYWOOD HITS")
+        val id = addPlaylist()
+        // As 1.64.3 stored them: India, which this TV does not include.
+        db.openHelper.writableDatabase.execSQL("UPDATE category SET lang = 'IN' WHERE playlistId = $id AND categoryId IN ('22', '23')")
+        db.categories().setIncluded(id, CAT_SERIES, listOf("22", "23"), false)
+        vod.sync(playlists.get(id)!!)
+        suspend fun cat(cid: String) = db.categories().all(id, CAT_SERIES).single { it.categoryId == cid }
+        // English, as a new English section would be. Without a code, still India, with the user's choice.
+        assertEquals(listOf("UK" to true, "IN" to false), listOf("22", "23").map { cat(it).lang to cat(it).included })
+    }
+
+    @Test
     fun `a section with no group keeps the user's own choice when the rules now know its language`() = runBlocking {
         provider.categories += listOf("5" to "EX-YU | Sport")
         provider.seriesCategories += listOf("23" to "مسلسلات مصريه")

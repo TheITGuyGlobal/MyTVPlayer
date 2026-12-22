@@ -113,6 +113,8 @@ class CategoryLanguageDetectorTest {
             // A language named in the name decides.
             "SVENSKA FILMER [EN]" to "SE",
             "HINDI MOVIES [MULTI]" to "IN",
+            // Bollywood is a film industry, not a language: the end code comes first.
+            "FILME BOLLYWOOD [DE]" to "DE",
             // A code in front decides.
             "UK | MOVIES [DE]" to "UK",
             "EU: UK GENERAL [DE]" to "UK",
@@ -121,6 +123,13 @@ class CategoryLanguageDetectorTest {
         listOf("MOVIES [4K]", "SPORT [1080p]", "MOVIES [HD]", "LOI [IR]", "SPORT UFC [SPT]").forEach {
             assertNull(it, CategoryLanguageDetector.detect(it))
         }
+        // After a region's code too. A Global code at the end is not a language: Bollywood is India.
+        assertEquals("DE", CategoryLanguageDetector.detect("GLOBAL: FILME BOLLYWOOD [DE]"))
+        assertEquals("DE", CategoryLanguageDetector.detect("GLOBAL: [GE] BOLLYWOOD"))
+        assertEquals("IN", CategoryLanguageDetector.detect("BOLLYWOOD MOVIES [MULTI]"))
+        // Without a code, Bollywood is still India.
+        assertEquals("IN", CategoryLanguageDetector.detect("BOLLYWOOD MOVIES"))
+        assertEquals("IN", CategoryLanguageDetector.detect("GLOBAL: BOLLYWOOD"))
         // M3U ids stay as they were.
         assertNull(CategoryLanguageDetector.detectAsBefore("FILM [BR]"))
     }

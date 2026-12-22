@@ -105,12 +105,11 @@ object CategoryLanguageDetector {
         if (adult.containsMatchIn(categoryName)) return ADULT
         val lead = leading.find(categoryName)
         val code = lead?.groupValues?.get(1)?.uppercase()
+        val end = trailing.find(categoryName)?.groupValues?.get(1)?.uppercase()?.let { oldCode(it) ?: newCode(it) }
         return if (lead != null && code in regions) {
-            inRegion(categoryName.substring(lead.range.last + 1), code!!)
+            inRegion(categoryName.substring(lead.range.last + 1), code!!, end)
         } else {
-            detectIn(categoryName, more = true, code)
-                ?: trailing.find(categoryName)?.let { detectIn("", more = true, it.groupValues[1].uppercase()) }
-                ?: scriptGroup(categoryName).takeIf { lead == null }
+            detectIn(categoryName, more = true, code, end) ?: scriptGroup(categoryName).takeIf { lead == null }
         }
     }
 
@@ -118,13 +117,17 @@ object CategoryLanguageDetector {
      * The group of [rest], the name after the code of [region] ("[EN] DRAMA" → UK). A multi-language section is
      * Global, whatever it names ("[MULTI-LANG] TURKISH SERIES"). Without a language, the region's own group, if any.
      */
-    private fun inRegion(rest: String, region: String): String? {
+    private fun inRegion(rest: String, region: String, end: String?): String? {
         val code = leadingCode(rest, if (region in continents) leadingInRegion else leading)
         if (region !in continents && rest.trimStart().startsWith('[') && code in bracketCodes) {
-            return detectIn(rest, more = true, code = null) ?: bracketCodes[code]
+            return detectIn(rest, more = true, code = null, end = bracketCodes[code])
         }
-        return GLOBAL.takeIf { moreAliases[code] == GLOBAL } ?: detectIn(rest, more = true, code) ?: moreAliases[region]
+        return GLOBAL.takeIf { moreAliases[code] == GLOBAL } ?: detectIn(rest, more = true, code, end) ?: moreAliases[region]
     }
+
+    // A code's group by the rules up to 1.8.14, and by those since.
+    private fun oldCode(code: String) = aliases[code] ?: code.takeIf { it in groups }
+    private fun newCode(code: String) = moreAliases[code] ?: code.takeIf { it in moreCountries }
 
     private fun leadingCode(name: String, lead: Regex) = lead.find(name)?.groupValues?.get(1)?.uppercase()
 
@@ -134,16 +137,28 @@ object CategoryLanguageDetector {
      */
     fun detectAsBefore(categoryName: String): String? = detectIn(categoryName, more = false)
 
-    /** The rules up to 1.8.14 (codes, then words), then with [more] those since (codes, then words). */
-    private fun detectIn(categoryName: String, more: Boolean, code: String? = leadingCode(categoryName, leading)): String? {
+    /**
+     * The rules up to 1.8.14 (codes, then words), then with [more] those since (codes, then words, then the group of the
+     * code at the [end] or in brackets after a region, then a film industry's word). Only a language beats the film
+     * industry: a Global code at the end ("BOLLYWOOD [MULTI]") does not.
+     */
+    private fun detectIn(
+        categoryName: String,
+        more: Boolean,
+        code: String? = leadingCode(categoryName, leading),
+        end: String? = null
+    ): String? {
         val name by lazy(LazyThreadSafetyMode.NONE) { padded(categoryName) }
-        return code?.let { aliases[it] ?: it.takeIf { c -> c in groups } }
+        return code?.let(::oldCode)
             ?: words.firstOrNull { name.contains(it.first) }?.second
             ?: if (!more) {
                 null
             } else {
-                code?.let { moreAliases[it] ?: it.takeIf { c -> c in moreCountries } }
+                code?.let(::newCode)
                     ?: moreWords.firstOrNull { name.contains(it.first) }?.second
+                    ?: end?.takeIf { it != GLOBAL }
+                    ?: industryWords.firstOrNull { name.contains(it.first) }?.second
+                    ?: end
             }
     }
 
@@ -183,7 +198,7 @@ object CategoryLanguageDetector {
     // Since 1.8.15: languages named anywhere in the name ("AS: TAMIL", "IR: PERSIAN MOVIES").
     private val moreWords: List<Pair<String, String>> = listOf(
         "Hebrew" to "IL", "Persian" to "IR", "Farsi" to "IR", "Tamil" to "IN", "Telugu" to "IN", "Telegu" to "IN",
-        "Malayalam" to "IN", "Punjabi" to "IN", "Kannada" to "IN", "Bollywood" to "IN", "Bengali" to "IN",
+        "Malayalam" to "IN", "Punjabi" to "IN", "Kannada" to "IN", "Bengali" to "IN",
         "Nordic" to NORDIC, "Scandinavian" to NORDIC, "African" to "AF",
         // Since 1.61.0.
         "Korea" to "KR", "Korean" to "KR", "Iranian" to "IR", "Bulgarian" to "BG", "Czech" to "CZ", "Philippine" to "PH",
@@ -195,6 +210,15 @@ object CategoryLanguageDetector {
         "Kurdish" to KURDISH, "Norge" to "NO", "Quebec" to "CA", "Latino" to "LAT", "Romanian" to "RO", "Russian" to "RU",
         "Africa" to "AF",
     ).map { (name, code) -> padded(name) to code }
+
+    /**
+     * A film industry, not a language: a code in brackets at the end comes first (the owner, 2026-12-22: "FILME
+     * BOLLYWOOD [DE]" is German). In [moreWords] up to 1.64.3.
+     */
+    /** Whether [name] is filed by a film industry's word when it has no language code: up to 1.64.3, always. */
+    fun namesIndustry(name: String): Boolean = padded(name).let { n -> industryWords.any { n.contains(it.first) } }
+
+    private val industryWords = listOf("Bollywood" to "IN").map { (name, code) -> padded(name) to code }
 
     /**
      * Since 1.64.2: a name in Arabic, Greek or Hebrew letters, with no code in front and no word that the rules know
