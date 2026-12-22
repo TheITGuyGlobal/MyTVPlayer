@@ -28,11 +28,12 @@ internal object PlaylistBoxes {
 }
 
 /**
- * The phone page for the playlist form ([PhoneEntry]), on a TV: the user types the playlist's details on their phone.
- * Its boxes are those of the form for the type chosen on the TV when the page opens, then the proxy's: its type ("As on
- * the TV" at first, which sends nothing) and its boxes. What the phone sends fills in the form ([PlaylistEditViewModel.fromPhone]), and the
- * user then checks it and selects [button] ("Save", or "Continue" on first launch). The phone never saves a playlist
- * itself, and the page never shows what the form's boxes hold.
+ * The phone page for the playlist form ([PhoneEntry]), on a TV: the user changes the playlist's details on their phone.
+ * Its boxes are those of the form for the type chosen on the TV, then the proxy's: its type and its boxes. Each opens
+ * with what the TV's form holds when the page is opened (the owner, 2026-12-22: change a detail without typing the rest
+ * again), passwords too, as the TV shows them. What the phone sends fills in the form
+ * ([PlaylistEditViewModel.fromPhone]), and the user then checks it and selects [button] ("Save", or "Continue" on first
+ * launch). The phone never saves a playlist itself.
  */
 @Composable
 internal fun PlaylistPhoneEntry(vm: PlaylistEditViewModel, button: String) {
@@ -55,10 +56,7 @@ internal fun PlaylistPhoneEntry(vm: PlaylistEditViewModel, button: String) {
         PhoneField(PlaylistBoxes.MOVIES, stringResource(R.string.settings_playlist_movies), PhoneInput.URL),
         PhoneField(PlaylistBoxes.SERIES, stringResource(R.string.settings_playlist_series), PhoneInput.URL)
     )
-    // First, a choice that sends nothing, so that the proxy chosen on the TV stays unless one is chosen here.
-    val keep = PhoneChoice("", stringResource(R.string.settings_playlist_phone_proxy_keep), selected = true)
-    val proxyChoices = listOf(keep) +
-        PROXY_TYPES.map { (type, label) -> PhoneChoice(type?.name ?: PlaylistBoxes.NO_PROXY, stringResource(label)) }
+    val proxyChoices = PROXY_TYPES.map { (type, label) -> PhoneChoice(type?.name ?: PlaylistBoxes.NO_PROXY, stringResource(label)) }
     val proxyBoxes = listOf(
         PhoneField(PlaylistBoxes.PROXY, stringResource(R.string.settings_proxy_title), choices = proxyChoices),
         PhoneField(PlaylistBoxes.PROXY_HOST, stringResource(R.string.settings_proxy_host), PhoneInput.URL),
@@ -67,7 +65,13 @@ internal fun PlaylistPhoneEntry(vm: PlaylistEditViewModel, button: String) {
         PhoneField(PlaylistBoxes.PROXY_PASSWORD, stringResource(R.string.settings_proxy_password))
     )
     val received = stringResource(R.string.settings_playlist_phone_received, button)
-    PhoneEntry(text, stringResource(R.string.settings_playlist_phone, button), { (if (vm.m3u) m3u else xtream) + proxyBoxes }) { values ->
-        vm.fromPhone(values, received)
+    // Read when the page is opened, so that it shows the form as it is then.
+    val boxes = {
+        val now = vm.phoneValues()
+        ((if (vm.m3u) m3u else xtream) + proxyBoxes).map { f ->
+            val value = now[f.name].orEmpty()
+            f.copy(value = value, choices = f.choices.map { it.copy(selected = it.value == value) })
+        }
     }
+    PhoneEntry(text, stringResource(R.string.settings_playlist_phone, button), boxes) { values -> vm.fromPhone(values, received) }
 }

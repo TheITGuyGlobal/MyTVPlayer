@@ -129,6 +129,7 @@ See also:
   "KU", "BG", "SO") and a name in Arabic, Greek or Hebrew letters (`scriptGroup`). A film or series category with no
   group is taken as the provider's main language and ticked by default, so a missed language shows to everyone. A
   category saved with no group that now has one is ticked as a new one would be (`CategoryStore.staleGroup`).
+  Since 1.64.3, a code in brackets at the end of a name ("MOVIES 2021 [EN]") counts when there is none in front.
   New words and codes go only in the newer rules: the old ones (`detectAsBefore`) make M3U category ids.
 - **Category columns are in A to Z order** of the names shown (`distinctLabels`), after the fixed entries (the owner,
   2026-11-03).
@@ -302,10 +303,12 @@ These are built in already. Keep them when changing the areas they cover.
     point before them plays catch-up. "Live" shows when it goes live.
 - **Phone pages** (the owner, 2026-12-21): on a TV, the TMDB key panel and the playlist form (first launch, Add and
   Edit) show a QR code of a page that the TV serves on the home network while they are open (`ui/common/PhoneEntry.kt`,
-  core's `PhoneForm`). The playlist page has the boxes of the type chosen on the TV, then the proxy's type ("As on the
-  TV" at first, which sends nothing) and its boxes (since 1.64.1, the owner, 2026-12-21). What it sends only fills in the form: the user checks it
-  and saves on the TV (`PlaylistPhone.kt`). The page never shows what the form's boxes hold. Tests serve it on the
-  loopback address (`AppContainer.phoneAddress`).
+  core's `PhoneForm`). The playlist page has the boxes of the type chosen on the TV, then the proxy's type and boxes
+  (1.64.1). Since 1.64.3 (the owner, 2026-12-22), each box opens with what the form holds, passwords too, so that the
+  user changes only what they need. Only the boxes changed on the phone are sent (each sends what it opened with
+  beside it), so the TV keeps a box changed there since; a box emptied on the phone empties the form's. What the page sends only fills in
+  the form: the user checks it and saves on the TV (`PlaylistPhone.kt`). The TMDB key's page stays empty, and ignores a
+  blank key. Tests serve the page on the loopback address (`AppContainer.phoneAddress`).
 - **Text fields are built for a TV remote:**
   - Server addresses get no autocorrect or capitals.
   - Passwords are shown, not hidden.

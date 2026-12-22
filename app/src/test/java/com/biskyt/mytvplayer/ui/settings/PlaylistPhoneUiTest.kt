@@ -82,29 +82,47 @@ class PlaylistPhoneUiTest {
     }
 
     @Test
-    fun `the phone page sets the proxy too, and keeps the TV's choice unless one is made there`() {
+    fun `the phone page opens with the form's details, to change, and sets the proxy too`() {
         compose.setContent { MyTvTheme { NavHost(remember { navigators.new(Screen.PlaylistEdit(null)) }) { ScreenContent(it) } } }
         val url = pageUrl()
         page(url).let {
-            assertTrue(it.contains("""<option value="" selected>As on the TV</option><option value="none">None</option>"""))
-            assertTrue(it.contains("Proxy address"))
+            // No proxy on the TV: None is chosen at first.
+            assertTrue(it.contains("""<option value="none" selected>None</option>"""))
             assertTrue(it.contains("""name="proxyPort" inputmode="numeric""""))
         }
         fun send(vararg pairs: Pair<String, String>) {
             val body = FormBody.Builder().apply { pairs.forEach { (k, v) -> add(k, v) } }.build()
             http.newCall(Request.Builder().url(url).post(body).build()).execute().use { assertTrue(it.isSuccessful) }
         }
-        send("proxy" to "SOCKS", "proxyHost" to "proxy.example", "proxyPort" to "10 81x", "proxyUsername" to "pu")
+        send(
+            "name" to "Home",
+            "server" to "http://tv.example:8080",
+            "username" to "me",
+            "password" to "secret",
+            "proxy" to "SOCKS",
+            "proxyHost" to "proxy.example",
+            "proxyPort" to "10 81x",
+            "proxyUsername" to "pu"
+        )
         // The TV shows the proxy's boxes, filled in: the port as its box takes it, digits only.
         compose.waitForText("proxy.example")
         assertTrue(shown("1081") && shown("pu"))
 
-        // The page left at "As on the TV" (it sends no type): the TV's proxy stays.
-        send("proxy" to "", "name" to "Home")
-        compose.waitForText("Home")
-        assertTrue(shown("proxy.example"))
-        // None chosen on the phone: no proxy.
-        send("proxy" to "none")
+        // Opened again, the page shows what the form holds, passwords too, and the proxy's type.
+        page(url).let {
+            listOf(
+                """name="name" value="Home"""",
+                """name="server" value="http://tv.example:8080"""",
+                """name="username" value="me"""",
+                """name="password" value="secret"""",
+                """name="proxyHost" value="proxy.example"""",
+                """name="proxyPort" value="1081"""",
+                """<option value="SOCKS" selected>SOCKS5</option>""",
+            ).forEach { box -> assertTrue(box, it.contains(box)) }
+        }
+        // A box emptied on the phone is emptied on the TV; None chosen there: no proxy.
+        send("name" to "Home", "proxyUsername" to "", "proxy" to "none")
         compose.waitAdvancingClock { !shown("Proxy address") }
+        page(url).let { assertTrue(it.contains("""name="proxyUsername" autocomplete""")) }
     }
 }

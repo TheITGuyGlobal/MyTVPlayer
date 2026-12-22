@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.64.3
+
+- The phone page for a playlist opens with its current details, ready to change.
+- Film and series categories with a language code at the end of their name, such as "[EN]", now get their language.
+
 ## 1.64.2
 
 - More film and series categories are filed under their language, including those named in Arabic or Greek letters.
