@@ -171,7 +171,7 @@ private fun PhoneKeyEntry(received: (String) -> Unit) {
         stringResource(R.string.settings_phone_send),
         stringResource(R.string.settings_tmdb_phone_done)
     )
-    PhoneEntry(text, stringResource(R.string.settings_tmdb_phone), { KEY_FIELD }) { values -> values[KEY]?.let(received) }
+    PhoneEntry(text, stringResource(R.string.settings_tmdb_phone), { KEY_FIELD }) { values -> values[KEY]?.ifEmpty { null }?.let(received) }
 }
 
 private const val KEY = "key"

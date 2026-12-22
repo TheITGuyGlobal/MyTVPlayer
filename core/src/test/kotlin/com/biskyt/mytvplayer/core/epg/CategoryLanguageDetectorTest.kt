@@ -95,6 +95,37 @@ class CategoryLanguageDetectorTest {
     }
 
     @Test
+    fun `a code in brackets at the end gives the language when there is none in front`() {
+        mapOf(
+            "MOVIES 2021 [EN]" to "UK",
+            "FILME 1990|2020 [DE]" to "DE",
+            "FILM 2019|2024 [SWE]" to "SE",
+            "STRANI FILMOVI [EXYU]" to "EXYU",
+            "NETFLIX [MULTI]" to CategoryLanguageDetector.GLOBAL,
+            "SCA MULTISUB [4K-SCA]" to CategoryLanguageDetector.NORDIC,
+            "SZINKRONIZALT FILMEK [HU]" to "HU",
+            "FILM [BR]" to "BR",
+            // A genre in front is not a code.
+            "ACTION | THRILLER [EN]" to "UK",
+            "SCI-FI | KATASTROFICZNE [PL]" to "PL",
+            "DIZI/SERIE [TR]" to "TR",
+            "ACTION | MOVIES [MULTI]" to CategoryLanguageDetector.GLOBAL,
+            // A language named in the name decides.
+            "SVENSKA FILMER [EN]" to "SE",
+            "HINDI MOVIES [MULTI]" to "IN",
+            // A code in front decides.
+            "UK | MOVIES [DE]" to "UK",
+            "EU: UK GENERAL [DE]" to "UK",
+        ).forEach { (name, group) -> assertEquals(name, group, CategoryLanguageDetector.detect(name)) }
+        // Not a language: a picture's quality, or a code with two meanings.
+        listOf("MOVIES [4K]", "SPORT [1080p]", "MOVIES [HD]", "LOI [IR]", "SPORT UFC [SPT]").forEach {
+            assertNull(it, CategoryLanguageDetector.detect(it))
+        }
+        // M3U ids stay as they were.
+        assertNull(CategoryLanguageDetector.detectAsBefore("FILM [BR]"))
+    }
+
+    @Test
     fun `codes with two meanings, and genres, stay unknown`() {
         // IR is Ireland and Iran, IS Israel and Iceland, LV Latin and Latvia, KO Kosovo and Korean; HR, MU and SPT are
         // horse racing, music and sport.

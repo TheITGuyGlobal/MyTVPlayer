@@ -52,10 +52,10 @@ class PhoneFormTest {
     }
 
     @Test
-    fun `a blank value is not passed on`() {
+    fun `a blank value is passed on, trimmed, for the screen to judge (a box emptied on the phone)`() {
         val post = Request.Builder().url(form.url).post(FormBody.Builder().add("value", "   ").build()).build()
         http.newCall(post).execute().use { assertEquals(200, it.code) }
-        assertNull(received.poll(200, TimeUnit.MILLISECONDS))
+        assertEquals("", received.poll(5, TimeUnit.SECONDS))
     }
 
     @Test
@@ -219,10 +219,24 @@ class PhoneFormTest {
                 mapOf("name" to "My list", "server" to "http://tv.example:8080", "password" to "a+b&c"),
                 sent.poll(5, TimeUnit.SECONDS)
             )
-            // All blank: nothing reaches the TV.
+            // Emptied boxes reach the TV as blank. A body with none of the boxes does not reach it.
             val blank = FormBody.Builder().add("name", " ").add("server", "").build()
             http.newCall(Request.Builder().url(many.url).post(blank).build()).execute().use { assertEquals(200, it.code) }
+            assertEquals(mapOf("name" to "", "server" to ""), sent.poll(5, TimeUnit.SECONDS))
+            val none = FormBody.Builder().add("other", "x").build()
+            http.newCall(Request.Builder().url(many.url).post(none).build()).execute().use { assertEquals(200, it.code) }
             assertNull(sent.poll(200, TimeUnit.MILLISECONDS))
+            // A box sent as it opened is left out: the TV keeps its own value, not trimmed. A changed one is passed on.
+            val same = FormBody.Builder().add("name", "pass ").add("was.name", "pass ").add("server", "").add("was.server", "x").build()
+            http.newCall(Request.Builder().url(many.url).post(same).build()).execute().use { assertEquals(200, it.code) }
+            assertEquals(mapOf("server" to ""), sent.poll(5, TimeUnit.SECONDS))
+            // A box opens with its value, escaped, and the value it opened with goes beside it.
+            fields = listOf(PhoneField("name", "Name", value = "Tom's \"<list>\""))
+            get(many.url).use {
+                val page = it.body!!.string()
+                assertTrue(page.contains("""name="name" value="Tom's &quot;&lt;list&gt;&quot;""""))
+                assertTrue(page.contains("""<input type="hidden" name="was.name" value="Tom's &quot;&lt;list&gt;&quot;">"""))
+            }
         }
     }
 }

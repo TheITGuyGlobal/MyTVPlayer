@@ -341,8 +341,23 @@ class PlaylistEditViewModel(private val c: AppContainer, private val id: Long?) 
 
     /**
      * Fills in the boxes that the phone sent ([PlaylistPhoneEntry]), and shows [note]: the user checks them, then saves.
-     * Boxes the phone left blank, and the proxy's type left "As on the TV", keep what they hold.
+     * The page opens with the form's values, so a box emptied on the phone is emptied here too.
      */
+    /** What the form holds, by the phone page's box names ([PlaylistPhoneEntry]): the reverse of [fromPhone]. */
+    fun phoneValues(): Map<String, String> = mapOf(
+        PlaylistBoxes.NAME to name,
+        PlaylistBoxes.SERVER to server,
+        PlaylistBoxes.USERNAME to username,
+        PlaylistBoxes.PASSWORD to password,
+        PlaylistBoxes.MOVIES to moviesUrl,
+        PlaylistBoxes.SERIES to seriesUrl,
+        PlaylistBoxes.PROXY to (proxyType?.name ?: PlaylistBoxes.NO_PROXY),
+        PlaylistBoxes.PROXY_HOST to proxyHost,
+        PlaylistBoxes.PROXY_PORT to proxyPort,
+        PlaylistBoxes.PROXY_USERNAME to proxyUsername,
+        PlaylistBoxes.PROXY_PASSWORD to proxyPassword,
+    )
+
     fun fromPhone(values: Map<String, String>, note: String) {
         values[PlaylistBoxes.NAME]?.let { name = it }
         values[PlaylistBoxes.SERVER]?.let { server = it }

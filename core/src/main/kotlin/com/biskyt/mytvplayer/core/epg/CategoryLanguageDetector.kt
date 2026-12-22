@@ -29,6 +29,12 @@ object CategoryLanguageDetector {
     // A short code at the start, wrapped or followed by a separator: "UK |", "|UK|", "[UK]", "UK:", "UK -", "UK/".
     private val leading = Regex("""^\W*([A-Za-z]{2,6})\s*[|:\-\]/)]""")
 
+    /**
+     * Since 1.64.3 (the owner's provider, 2026-12-22): a code in brackets at the end, used only when the rest of the name
+     * gives no group: "MOVIES 2021 [EN]", "ACTION | THRILLER [EN]", and the last of several ("SCA MULTISUB [4K-SCA]").
+     */
+    private val trailing = Regex("""\[(?:[^\]]*[\s\-])?([A-Za-z]{2,6})]\s*$""")
+
     // After a continent's code (see [continents]), a code can also be followed by a space: "EU: UK GENERAL".
     private val leadingInRegion = Regex("""^\W*([A-Za-z]{2,6})(?:\s*[|:\-\]/)]|\s)""")
 
@@ -102,7 +108,9 @@ object CategoryLanguageDetector {
         return if (lead != null && code in regions) {
             inRegion(categoryName.substring(lead.range.last + 1), code!!)
         } else {
-            detectIn(categoryName, more = true, code) ?: scriptGroup(categoryName).takeIf { lead == null }
+            detectIn(categoryName, more = true, code)
+                ?: trailing.find(categoryName)?.let { detectIn("", more = true, it.groupValues[1].uppercase()) }
+                ?: scriptGroup(categoryName).takeIf { lead == null }
         }
     }
 

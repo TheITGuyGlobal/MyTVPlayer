@@ -31,23 +31,26 @@ enum class PhoneInput { TEXT, URL, NUMBER }
 data class PhoneChoice(val value: String, val label: String, val selected: Boolean = false)
 
 /**
- * One box of a [PhoneForm] page: the [name] it is sent under, the [label] over it (none when blank), and what it holds
- * ([input]). With [choices], it is a list to choose from in place of a box, and [input] is not used.
+ * One box of a [PhoneForm] page: the [name] it is sent under, the [label] over it (none when blank), what it holds
+ * ([input]), and the [value] in it when the page opens, to change rather than type again. With [choices], it is a list
+ * to choose from in place of a box, and [input] and [value] are not used.
  */
 data class PhoneField(
     val name: String,
     val label: String = "",
     val input: PhoneInput = PhoneInput.TEXT,
-    val choices: List<PhoneChoice> = emptyList()
+    val choices: List<PhoneChoice> = emptyList(),
+    val value: String = ""
 )
 
 /**
  * A web page that this device serves on the home network, so that a phone can send it values (such as a TMDB key, or a
  * playlist's login) instead of typing them with a remote. The TV shows [url] as a QR code. The address has a random
  * part, so only someone who sees the QR code can open it. The page has the boxes that [fields] gives, read each time it
- * is served, so they can follow a choice made on the TV. [received] gets the values sent, by name: only those of the
- * boxes, trimmed, and never blank (no call when all are blank). It runs on the thread of the connection that sent them:
- * two connections can call it at the same time. It serves until [close]: only while its screen is open.
+ * is served, so they can follow a choice made on the TV, and show what the TV's form holds. [received] gets the values
+ * sent, by name: only those of the boxes that the user changed, trimmed, blank ones too (a box emptied on the phone),
+ * and no call when there are none. It runs on the thread of the connection that sent them: two connections can call it at the
+ * same time. It serves until [close]: only while its screen is open.
  */
 class PhoneForm(
     address: InetAddress,
@@ -272,7 +275,7 @@ class PhoneForm(
         } else {
             val boxes = fields().mapIndexed { i, f ->
                 val label = if (f.label.isBlank()) "" else """<label for="f$i">${escape(f.label)}</label>"""
-                label + if (f.choices.isEmpty()) box(i, f) else list(i, f)
+                label + (if (f.choices.isEmpty()) box(i, f) else list(i, f)) + opened(f)
             }.joinToString("")
             """<form method="post">$boxes<button>${escape(text.button)}</button></form>"""
         }
@@ -290,8 +293,18 @@ class PhoneForm(
             PhoneInput.NUMBER -> """ inputmode="numeric""""
         }
         val focus = if (i == 0) " autofocus" else ""
-        return """<input id="f$i" name="${escape(f.name)}"$keyboard autocomplete="off" autocapitalize="off"""" +
+        val value = if (f.value.isEmpty()) "" else """ value="${escape(f.value)}""""
+        return """<input id="f$i" name="${escape(f.name)}"$value$keyboard autocomplete="off" autocapitalize="off"""" +
             """ spellcheck="false"$focus>"""
+    }
+
+    /**
+     * The value that [f] opened with, sent back beside it (as [WAS] and its name), so that a box the user did not change
+     * is not passed on: the TV's form keeps its own value, which can have changed since, and nothing trims it.
+     */
+    private fun opened(f: PhoneField): String {
+        val was = if (f.choices.isEmpty()) f.value else (f.choices.firstOrNull { it.selected } ?: f.choices.first()).value
+        return """<input type="hidden" name="${escape(WAS + f.name)}" value="${escape(was)}">"""
     }
 
     private fun list(i: Int, f: PhoneField): String {
@@ -333,24 +346,35 @@ class PhoneForm(
         private const val REQUEST_MS = 10_000L
         private const val MAX_HEAD = 16 * 1024
 
-        /** A form's body: a playlist's addresses can be long. */
-        private const val MAX_BODY = 8192
+        /** A form's body: a playlist's addresses can be long, and each box also sends what it opened with. */
+        private const val MAX_BODY = 32_768
         private const val OK = "200 OK"
         private const val NOT_FOUND = "404 Not Found"
         private const val BAD_REQUEST = "400 Bad Request"
 
+        /** Starts the name of the hidden box that holds what a box opened with ([opened]). */
+        private const val WAS = "was."
+
         /**
          * The values in a form's body ("name=...&..."), decoded and trimmed, for the boxes [names] only: the first of each
-         * name, and none that is blank or cannot be decoded.
+         * name, blank ones too, and none that cannot be decoded. A box sent with the value that it opened with ([opened]) is
+         * left out: the user did not change it.
          */
-        internal fun values(body: String, names: Set<String>): Map<String, String> = buildMap {
+        internal fun values(body: String, names: Set<String>): Map<String, String> {
+            val sent = LinkedHashMap<String, String>()
             for (pair in body.split('&')) {
-                val name = pair.substringBefore('=')
-                if (name !in names || name in this) continue
-                val value = runCatching { URLDecoder.decode(pair.substringAfter('=', ""), "UTF-8") }.getOrNull()?.trim()
-                if (!value.isNullOrEmpty()) put(name, value)
+                val name = decoded(pair.substringBefore('='))
+                val value = decoded(pair.substringAfter('=', ""))
+                if (name != null && value != null) sent.putIfAbsent(name, value)
+            }
+            return buildMap {
+                for ((name, value) in sent) {
+                    if (name in names && sent[WAS + name] != value) put(name, value.trim())
+                }
             }
         }
+
+        private fun decoded(s: String) = runCatching { URLDecoder.decode(s, "UTF-8") }.getOrNull()
 
         internal fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
     }

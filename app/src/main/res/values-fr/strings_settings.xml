@@ -183,10 +183,9 @@
     <string name="settings_playlist_first_run_hint">Saisissez les informations fournies par votre fournisseur TV.</string>
     <string name="settings_playlist_phone">Ou scannez ceci avec votre téléphone et saisissez les informations sur la page qui s\'ouvre. Elles remplissent ce formulaire : vérifiez-les, puis sélectionnez %1$s. Votre téléphone doit être sur le même réseau que la TV.</string>
     <string name="settings_playlist_phone_title">Playlist pour MyTVPlayer</string>
-    <string name="settings_playlist_phone_hint">Saisissez les informations de la playlist, puis sélectionnez Envoyer. Les champs correspondent au type de playlist choisi sur la TV.</string>
+    <string name="settings_playlist_phone_hint">Modifiez les informations de la playlist, puis sélectionnez Envoyer. Les champs correspondent au type de playlist choisi sur la TV.</string>
     <string name="settings_playlist_phone_done">Envoyé. Vérifiez les informations sur la TV, puis sélectionnez %1$s. Vous pouvez fermer cette page.</string>
     <string name="settings_playlist_phone_received">Informations reçues du téléphone. Vérifiez-les, puis sélectionnez %1$s.</string>
-    <string name="settings_playlist_phone_proxy_keep">Comme sur la TV</string>
     <string name="settings_playlist_type_xtream">Xtream Codes</string>
     <string name="settings_playlist_type_m3u">URL de playlist M3U</string>
     <string name="settings_playlist_name">Nom</string>
