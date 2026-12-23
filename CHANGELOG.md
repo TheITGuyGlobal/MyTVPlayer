@@ -3,6 +3,12 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.66.1
+
+- Categories that you ticked stay ticked when the app finds their language.
+- French Canadian categories have their own group, French (Canada), apart from English (Canada).
+- Categories go under their language as soon as you open the updated app.
+
 ## 1.66.0
 
 - Settings › Misc has "Play trailers with": System, YouTube, SmartTube or SmartTube beta.

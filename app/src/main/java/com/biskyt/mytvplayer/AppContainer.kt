@@ -3,6 +3,7 @@ package com.biskyt.mytvplayer
 import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
+import android.database.SQLException
 import android.net.Uri
 import android.os.LocaleList
 import android.util.Log
@@ -77,6 +78,7 @@ import com.biskyt.mytvplayer.player.PlaybackEngine
 import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.common.UpdateStatus
 import com.biskyt.mytvplayer.ui.home.LauncherScreen
+import java.io.IOException
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -234,6 +236,30 @@ class AppContainer(context: Context, launcherWriter: LauncherWriter = TvLauncher
         otherTvChoices = { progressSync.awaitRunning() },
         stats = updateStats
     )
+
+    /**
+     * Once after each update of the app: the saved categories of every playlist get the groups that this version finds in
+     * their names (see CategoryStore.regroup). Otherwise they wait for the playlist's next update, up to 12 hours. The
+     * playlist in use updates if a tick changed.
+     */
+    suspend fun regroupCategories() {
+        try {
+            if (settings.regroupedBy() == BuildConfig.VERSION_CODE) return
+            sync.whileIdle {
+                // Asked for before the next refresh can start: one that covers it (a playlist out of date) drops it.
+                db.playlists().all().forEach { sync.refreshFor(it.id, categoryStore.regroup(it.id, it.isM3u)) }
+            }
+            settings.setRegroupedBy(BuildConfig.VERSION_CODE)
+        } catch (e: SQLException) {
+            regroupFailed(e)
+        } catch (e: IOException) {
+            regroupFailed(e)
+        }
+    }
+
+    /** The new groups are not needed to use the app: the next start tries again. */
+    private fun regroupFailed(e: Exception) = Log.w("Categories", "Couldn't group the saved categories", e)
+
     val vpn = VpnMonitor(context, appScope)
 
     /** Whether the active playlist's proxy works: checked only while it shows (setting "Warn if the proxy is not working"). */

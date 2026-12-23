@@ -111,6 +111,26 @@ object CategoryLanguageDetector {
     fun detect(name: String): String? {
         val categoryName = withoutKind(name)
         if (adult.containsMatchIn(categoryName)) return ADULT
+        return frenchCanadian(categoryName, detectLanguage(categoryName))
+    }
+
+    /**
+     * [group], or [QUEBEC] for a Canadian or French section that is French Canadian (the owner, 2026-12-23): it names
+     * Quebec ("CA - QUEBECOIS", "AM | CA | QUÉBEC"), or both Canada and French ("CA| FRENCH", "CANADA FRANÇAIS"). In a
+     * French section, "CA" and "CAN" do not count ("FR| CAN 2025" is the Africa Cup of Nations), except in "FR-CA".
+     */
+    private fun frenchCanadian(categoryName: String, group: String?): String? {
+        if (group != "CA" && group != "FR") return group
+        // An event, not a language: "CA| FRENCH OPEN".
+        val name = padded(categoryName).replace(" FRENCH OPEN ", " ")
+        fun names(words: List<String>) = words.any { name.contains(it) }
+        val both = if (group == "CA") names(frenchWords) else names(canadaWords) || frCa.containsMatchIn(categoryName)
+        return if (both || names(quebecWords)) QUEBEC else group
+    }
+
+    private val frCa = Regex("""\bFR[-_/]CA\b""", RegexOption.IGNORE_CASE)
+
+    private fun detectLanguage(categoryName: String): String? {
         val lead = leading.find(categoryName)
         val code = lead?.groupValues?.get(1)?.uppercase()
         val end = trailing.find(categoryName)?.groupValues?.get(1)?.uppercase()?.let { oldCode(it) ?: newCode(it) }
@@ -174,11 +194,14 @@ object CategoryLanguageDetector {
     const val GLOBAL = "GLOBAL"
     const val NORDIC = "NORDIC"
 
+    /** French Canadian sections, apart from English Canada's ("CA"). Not in [groups], which make M3U category ids. */
+    const val QUEBEC = "QC"
+
     /** Adult sections ("18: FOR ADULTS", "XXX MOVIES"): never chosen by default (see CategoryStore). */
     const val ADULT = "ADULT"
 
     /** Every group the app names itself (others are country codes, named by their country). */
-    val namedGroups: Set<String> = groups + GLOBAL + NORDIC + ADULT
+    val namedGroups: Set<String> = groups + GLOBAL + NORDIC + QUEBEC + ADULT
 
     // Whole words in the app's languages (not "Adult Swim", "ADULT-SWIM", "Adult Animation" or "Young Adult": cartoons
     // and books),
@@ -194,7 +217,7 @@ object CategoryLanguageDetector {
      * (music) or "SK" (Slovakia and South Korea) or "KO" (Kosovo and Korean). A country code is named by its country (see groupLabel).
      */
     private val moreAliases = mapOf(
-        "GLOBAL" to GLOBAL, "MULTI" to GLOBAL, "INT" to GLOBAL, "SCAN" to NORDIC, "CAN" to "CA", "QC" to "CA", "ISR" to "IL",
+        "GLOBAL" to GLOBAL, "MULTI" to GLOBAL, "INT" to GLOBAL, "SCAN" to NORDIC, "CAN" to "CA", "QC" to QUEBEC, "ISR" to "IL",
         "BH" to "EXYU", "BIH" to "EXYU", "MK" to "EXYU", "SRB" to "EXYU", "LA" to "LAT",
         // Since 1.61.0.
         "ALB" to "AL", "TURK" to "TR",
@@ -215,7 +238,9 @@ object CategoryLanguageDetector {
         // "ESPAÑA NETFLIX"; accents are taken off first), and a few more in English ("HINDI WEB SERIES", "INDIAN DAILY SOAP").
         "Svensk" to "SE", "Svenska" to "SE", "Dansk" to "DK", "Danske" to "DK", "Norsk" to "NO", "Polska" to "PL",
         "Polski" to "PL", "Polskie" to "PL", "Espana" to "ES", "Hindi" to "IN", "Indian" to "IN", "Somali" to "SO",
-        "Kurdish" to KURDISH, "Norge" to "NO", "Quebec" to "CA", "Latino" to "LAT", "Romanian" to "RO", "Russian" to "RU",
+        "Kurdish" to KURDISH, "Norge" to "NO", "Quebec" to QUEBEC, "Quebecois" to QUEBEC, "Quebecoise" to QUEBEC,
+        "Quebecoises" to QUEBEC, "Latino" to "LAT", "Romanian" to "RO",
+        "Russian" to "RU",
         "Africa" to "AF",
         // Since 1.65.0 (the owner's provider, 2026-12-23): "SRS | DEUTSCH", "VOD | NETHERLAND", "SRS | EXYU", "SRS |
         // RAMADAN 2022" (series for Ramadan are Arabic), "AS | KURDISTAN", "EU | HUNGARIA", "EU | UKRAIN", "EU | SWISS |
@@ -223,6 +248,11 @@ object CategoryLanguageDetector {
         "Deutsch" to "DE", "Netherland" to "NL", "Exyu" to "EXYU", "Ramadan" to "AR", "Kurdistan" to KURDISH,
         "Hungaria" to "HU", "Ukrain" to "UA", "Swiss" to "CH",
     ).map { (name, code) -> padded(name) to code }
+
+    // The words that tell a French Canadian section (see frenchCanadian).
+    private val quebecWords = listOf("Quebec", "Quebecois", "Quebecoise", "Quebecoises", "QC").map(::padded)
+    private val canadaWords = listOf("Canada", "Canadian", "Canadien", "Canadienne").map(::padded)
+    private val frenchWords = listOf("FR", "French", "Francais", "Francaise", "Francaises", "Francophone").map(::padded)
 
     /**
      * A film industry, not a language: a code in brackets at the end comes first (the owner, 2026-12-22: "FILME
@@ -254,7 +284,7 @@ object CategoryLanguageDetector {
      * add to the end of a list, and no new languages: [groupFor] gives M3U category ids, which must stay the same.
      */
     val languageGroups: Map<String, List<String>> = mapOf(
-        "en" to listOf("UK", "US", "CA", "AU", "IE"), "fr" to listOf("FR", "BE"), "de" to listOf("DE", "AT", "CH"),
+        "en" to listOf("UK", "US", "CA", "AU", "IE"), "fr" to listOf("FR", "BE", QUEBEC), "de" to listOf("DE", "AT", "CH"),
         "es" to listOf("ES", "MX", "LAT"), "it" to listOf("IT"), "pt" to listOf("PT", "BR"), "nl" to listOf("NL", "BE"),
         "pl" to listOf("PL"), "tr" to listOf("TR"), "ar" to listOf("AR"), "el" to listOf("GR"), "ro" to listOf("RO"),
         "sv" to listOf("SE", NORDIC), "nb" to listOf("NO", NORDIC), "no" to listOf("NO", NORDIC), "da" to listOf("DK", NORDIC),

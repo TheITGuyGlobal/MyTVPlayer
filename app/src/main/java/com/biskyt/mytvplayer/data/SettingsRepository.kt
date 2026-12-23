@@ -134,6 +134,7 @@ class SettingsRepository(private val context: Context) {
         val hideCarryOn = booleanPreferencesKey("restricted_hide_carry_on")
         val hideSearch = booleanPreferencesKey("restricted_hide_search")
         val pinHash = stringPreferencesKey("pin_hash")
+        val regroupedBy = intPreferencesKey("categories_regrouped_by")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { it.toSettings() }.distinctUntilChanged()
@@ -164,6 +165,13 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun forgetStreamFormat(playlistId: Long) {
         context.dataStore.edit { it.remove(formatKey(playlistId)) }
+    }
+
+    /** The version of the app that last grouped the saved categories (see AppContainer.regroupCategories); 0: none yet. */
+    suspend fun regroupedBy(): Int = context.dataStore.data.first()[K.regroupedBy] ?: 0
+
+    suspend fun setRegroupedBy(versionCode: Int) {
+        context.dataStore.edit { it[K.regroupedBy] = versionCode }
     }
 
     private fun formatKey(playlistId: Long) = stringPreferencesKey("$FORMAT_FOR$playlistId")

@@ -34,6 +34,7 @@ import com.biskyt.mytvplayer.container
 import com.biskyt.mytvplayer.data.ChannelFilter
 import com.biskyt.mytvplayer.data.LauncherTarget
 import com.biskyt.mytvplayer.data.Settings
+import com.biskyt.mytvplayer.data.UpdatePriority
 import com.biskyt.mytvplayer.data.VodFilter
 import com.biskyt.mytvplayer.data.db.CAT_MOVIE
 import com.biskyt.mytvplayer.data.db.CAT_SERIES
@@ -93,6 +94,7 @@ import com.biskyt.mytvplayer.ui.vod.PersonScreen
 import com.biskyt.mytvplayer.ui.vod.SeriesDetailsScreen
 import com.biskyt.mytvplayer.ui.vod.TmdbTitleScreen
 import com.biskyt.mytvplayer.ui.vod.VodBrowseScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
@@ -220,6 +222,7 @@ private suspend fun firstScreen(container: AppContainer, s: Settings, safeStart:
     val nav = Navigator(Screen.Home)
     if (playlist.id != s.activePlaylistId) container.settings.update { it.copy(activePlaylistId = playlist.id) }
     if (safeStart) return nav
+    container.appScope.launch(Dispatchers.IO + UpdatePriority) { container.regroupCategories() }
     when {
         // Its guides only if out of date: a large guide is read only every few days (see EpgRepository.isOutOfDate).
         playlist.isStale() -> container.sync.refreshAll()

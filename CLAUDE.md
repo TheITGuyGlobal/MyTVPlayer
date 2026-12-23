@@ -134,6 +134,14 @@ See also:
   (`industryWords`): "FILME BOLLYWOOD [DE]" is German.
   Since 1.65.0 (the owner's provider, 2026-12-23), a code for the kind of list in front of a name ("SRS |" for series,
   "VOD |" for films) is left out before the name is read, and is not shown (`withoutKind`, in `categoryLabel`).
+  Since 1.66.1 (the owner, 2026-12-23): once the user ticked or unticked any category of a type (`CategoryStore.userChose`,
+  from `sync_choice`), `staleGroup` changes no tick of that type. 1.64.2 to 1.66.0 unticked every section of a playlist
+  whose sections all had no group, English too, when 1.65.0 found their languages. With no choice made, they are ticked
+  as in a new playlist. A restored backup's ticks count as chosen (`ChoiceKinds.RESTORED`). The first start of each app version groups the saved categories again, with no download
+  (`AppContainer.regroupCategories`): a change to the detector needs no other step.
+  Since 1.66.1 (the owner, 2026-12-23), French Canadian has a group of its own, `QUEBEC` ("QC"), not English Canada's
+  "CA": a Canadian or French name that says Quebec, or both Canada and French ("CA| FRENCH"). It is not in `groups`,
+  which make M3U ids. A French Canadian device starts with it.
   New words and codes go only in the newer rules: the old ones (`detectAsBefore`) make M3U category ids.
 - **Category columns are in A to Z order** of the names shown (`distinctLabels`), after the fixed entries (the owner,
   2026-11-03).

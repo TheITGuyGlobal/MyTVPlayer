@@ -17,7 +17,7 @@ class CategoryLanguageDetectorTest {
     @Test
     fun `more country codes and languages are known`() {
         val cases = mapOf(
-            "CAN: LOCALS [1080p]" to "CA", "QC: FILMS [1080p]" to "CA", "NZ: SKY SPORT  [1080p]" to "NZ",
+            "CAN: LOCALS [1080p]" to "CA", "QC: FILMS [1080p]" to "QC", "NZ: SKY SPORT  [1080p]" to "NZ",
             "CZ: NOVA [1080p]" to "CZ", "AT: JOYN [1080p]" to "AT", "CH: DAZN [PPV EVENTS] [1080p]" to "CH",
             "HU: SOROZAT [1080p]" to "HU", "PH: DRAMA [1080p]" to "PH", "ID: VIDIO [1080p]" to "ID",
             "CY: ΑΘΛΗΤΙΣΜΟΣ/SPORTS [1080p]" to "CY", "HK: HONGKONG SPORTS [1080p]" to "HK", "ISR: HEBREW [1080p]" to "IL",
@@ -38,7 +38,7 @@ class CategoryLanguageDetectorTest {
             "GLOBAL: EU SPAIN DOCUMENTARY [1080p]" to "ES",
             "EU: UK GENERAL [1080p]" to "UK", "EU: SE: TV4 PLAY [1080p]" to "SE", "EU: TURK SINEMA [1080p]" to "TR",
             "EU: FRANCE GENERALE [1080p]" to "FR", "AM: USA SPORTS [1080p]" to "US", "AM: LATINO [1080p]" to "LAT",
-            "AM: CANADA FRANÇAIS [1080p]" to "CA", "AS: INDIA TAMIL [1080p]" to "IN",
+            "AM: CANADA FRANÇAIS [1080p]" to "QC", "AS: INDIA TAMIL [1080p]" to "IN",
             // Nothing more: the region's own group, if it has one.
             "GLOBAL: [MULTI-LANG] DRAMA [1080p]" to "GLOBAL", "GLOBAL: [KU] KURDISH SERIES (SORANI) [1080p]" to "Kurdish",
             "GLOBAL: [MULTI-LANG] TURKISH SERIES [1080p]" to "GLOBAL",
@@ -78,7 +78,7 @@ class CategoryLanguageDetectorTest {
             "SVENSKA 2020 & GAMMAL" to "SE", "SVENSK SERIE" to "SE", "DANSKE FILM" to "DK", "DANSK SERIE" to "DK",
             "NORSK FILM" to "NO", "POLSKA SERIA" to "PL", "ESPAÑA NETFLIX" to "ES", "HINDI WEB SERIES" to "IN",
             "INDIAN DAILY SOAP" to "IN", "|SO| SOMALI MOVIES" to "SO", "BG - БЪЛГАРИЯ ФИЛМ" to "BG", "EX - MOVIES" to "EXYU",
-            "|SCA| MULTISUB SERIES" to "NORDIC", "KU - SORANI" to "Kurdish", "NORGE FILM" to "NO", "QUÉBEC SERIES" to "CA",
+            "|SCA| MULTISUB SERIES" to "NORDIC", "KU - SORANI" to "Kurdish", "NORGE FILM" to "NO", "QUÉBEC SERIES" to "QC",
             "LATINO SERIE" to "LAT", "ROMANIAN VOYO SERIES" to "RO", "AFRICA SERIES" to "AF", "RUSSIAN MOVIES" to "RU",
         )
         cases.forEach { (name, group) -> assertEquals(name, group, CategoryLanguageDetector.detect(name)) }
@@ -163,6 +163,23 @@ class CategoryLanguageDetectorTest {
         assertEquals("VOD |", CategoryLanguageDetector.withoutKind("VOD |"))
         // M3U ids stay as they were.
         assertNull(CategoryLanguageDetector.detectAsBefore("SRS | EN | DRAMA"))
+    }
+
+    @Test
+    fun `French Canadian sections are apart from English Canadian ones`() {
+        // The owner's providers (2026-12-23).
+        listOf(
+            "QC - NETFLIX", "|QC| FILMS", "NOËL [QC]", "QUÉBEC SERIES", "SRS | CA - QUEBECOIS", "AM | CA | QUÉBEC", "CA| FRENCH",
+            "FR | QUÉBEC", "CA-FR: CINÉMA", "FR-CA: CINÉMA", "FRENCH CANADIAN MOVIES",
+            "SÉRIES QUÉBÉCOISES", "FR | SÉRIE QUÉBÉCOISE", "CA | SÉRIES QUÉBÉCOISES"
+        ).forEach { assertEquals(it, CategoryLanguageDetector.QUEBEC, CategoryLanguageDetector.detect(it)) }
+        listOf("CA| ENGLISH", "CA| QMJHL PPV", "CA| FRENCH OPEN", "AM | CA | GENERAL", "CANADA SPORTS")
+            .forEach { assertEquals(it, "CA", CategoryLanguageDetector.detect(it)) }
+        listOf("FR| CINEMA", "FRENCH MOVIES", "FR| CAN 2025", "FR | ÇA TOURNE").forEach {
+            assertEquals(it, "FR", CategoryLanguageDetector.detect(it))
+        }
+        // M3U ids stay as they were.
+        assertNull(CategoryLanguageDetector.detectAsBefore("QC - NETFLIX"))
     }
 
     @Test

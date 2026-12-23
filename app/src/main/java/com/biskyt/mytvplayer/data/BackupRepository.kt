@@ -15,6 +15,7 @@ import com.biskyt.mytvplayer.data.db.EpgSourceEntity
 import com.biskyt.mytvplayer.data.db.FavouriteEntity
 import com.biskyt.mytvplayer.data.db.PlaylistEntity
 import com.biskyt.mytvplayer.data.db.PlaylistEpgSourceEntity
+import com.biskyt.mytvplayer.data.db.SyncChoiceEntity
 import com.biskyt.mytvplayer.data.db.VodFavouriteEntity
 import com.biskyt.mytvplayer.data.db.WatchProgressEntity
 import java.io.ByteArrayOutputStream
@@ -177,6 +178,7 @@ class BackupRepository(
                 backup.guideChoices,
                 backup.progress
             )
+            db.choices().upsert(backup.playlists.map { SyncChoiceEntity(0, ChoiceKinds.RESTORED, it.id.toString(), ChoiceKinds.ON, 0) })
         }
         val ids = backup.playlists.map { it.id }
         val active = backup.settings.activePlaylistId.takeIf { it in ids } ?: ids.firstOrNull() ?: 0

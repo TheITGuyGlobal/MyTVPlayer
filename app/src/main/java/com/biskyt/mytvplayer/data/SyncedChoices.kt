@@ -61,7 +61,7 @@ class SyncedChoices(
     }
 
     private suspend fun seedAll() {
-        dao.seedIncluded(ChoiceKinds.INCLUDED, ChoiceKinds.flag(true), ChoiceKinds.flag(false))
+        dao.seedIncluded(ChoiceKinds.INCLUDED, ChoiceKinds.flag(true), ChoiceKinds.flag(false), ChoiceKinds.SEEDED_AT)
         dao.seedFavourites(ChoiceKinds.FAVOURITE)
         dao.seedVodFavourites(ChoiceKinds.VOD_FAVOURITE)
         dao.seedRecent(ChoiceKinds.RECENT, ChoiceKinds.ON)

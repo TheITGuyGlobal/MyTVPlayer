@@ -354,7 +354,7 @@ class PlaylistRepository(
             }
             // Included: existing groups as the user chose (entries in none as "Other" was, before 1.1.0); new groups by the
             // rule categoryStore.store applies when it records them below, from the same saved choices.
-            val includesNew = categoryStore.includesNew(known, groupByName = true)
+            val includesNew = categoryStore.includesNew(p.id, CAT_LIVE, known, groupByName = true)
             val chosen = known.associate { it.categoryId to it.included }
             val include = HashMap(chosen)
             val groups = LinkedHashSet<String>()
