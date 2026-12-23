@@ -1,5 +1,6 @@
 package com.biskyt.mytvplayer
 
+import android.os.ParcelFileDescriptor
 import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -90,6 +91,7 @@ class SmokeTest {
         waitFor(playback)
         compose.onNode(playback).performSemanticsAction(SemanticsActions.RequestFocus)
         waitFor(isFocused() and hasText("Playback", substring = true))
+        waitForWindowFocus()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
         waitFor(hasText("Skip back", substring = true)) { "OK on Playback did not open it. ${screen()}" }
@@ -100,6 +102,27 @@ class SmokeTest {
         waitFor(isFocused() and hasText("Playback", substring = true) and hasClickAction(), FOCUS_MS) {
             "Back in Settings, focus is on: ${compose.onAllNodes(isFocused()).fetchSemanticsNodes().map { it.config }}"
         }
+    }
+
+    /**
+     * The app's window has the device's focus. Until it does, a key goes to the window that had it before (the launcher's),
+     * and Android refuses that: "Injecting to another application requires INJECT_EVENTS permission" (2026-12-23, on
+     * Android TV 7.1). An item's own focus does not tell: Compose gives it with or without the window's.
+     */
+    private fun waitForWindowFocus() = try {
+        android.util.Log.i("PROBE", "window focus at first check: ${compose.activity.hasWindowFocus()}")
+        val from = android.os.SystemClock.uptimeMillis()
+        compose.waitUntil(WAIT_MS) { compose.activity.hasWindowFocus() }
+        android.util.Log.i("PROBE", "window focus after ${android.os.SystemClock.uptimeMillis() - from} ms")
+    } catch (e: ComposeTimeoutException) {
+        throw AssertionError("The app's window has no focus. ${focusedWindow()}", e)
+    }
+
+    /** The window that has the focus, for a failure to name it. */
+    private fun focusedWindow(): String {
+        val dump = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("dumpsys window windows")
+        return ParcelFileDescriptor.AutoCloseInputStream(dump).bufferedReader()
+            .useLines { lines -> lines.filter { "mCurrentFocus" in it || "mFocusedApp" in it }.joinToString { it.trim() } }
     }
 
     /** The channel once the playlist's channels are stored (they download in the background, after set-up). */
