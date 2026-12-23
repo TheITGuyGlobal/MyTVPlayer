@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.66.2
+
+- Channels in the search results show their full names, with the category in smaller text under them.
+
 ## 1.66.1
 
 - Categories that you ticked stay ticked when the app finds their language.

@@ -270,7 +270,7 @@ fun SearchScreen(initialQuery: String = "") {
                             { picked = Picked.Channel(it.streamId, it.shownName) },
                             returnFocus(key),
                             favourite = it.streamId in favouriteChannels,
-                            detail = results.channelCategories[it.categoryId]
+                            category = results.channelCategories[it.categoryId].orEmpty()
                         ) {
                             open(key, Screen.Player(pid, it.streamId, ChannelFilter.All))
                         }

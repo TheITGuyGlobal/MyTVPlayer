@@ -1,10 +1,12 @@
 package com.biskyt.mytvplayer.ui
 
+import android.content.pm.PackageManager
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mytvplayer.data.ChannelFilter
@@ -13,22 +15,26 @@ import com.biskyt.mytvplayer.testutil.Navigators
 import com.biskyt.mytvplayer.testutil.TestApp
 import com.biskyt.mytvplayer.testutil.addHomeTv
 import com.biskyt.mytvplayer.testutil.createUiComposeRule
+import com.biskyt.mytvplayer.testutil.waitAdvancingClock
 import com.biskyt.mytvplayer.testutil.waitForText
 import com.biskyt.mytvplayer.ui.theme.MyTvTheme
+import com.biskyt.mytvplayer.ui.theme.autoFindsTv
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
  * A long channel name takes two lines (then is cut off): in the TV guide, the channel list and Home's cards. On Search's
- * cards it takes one, and its category the second (the owner, 2026-11-26).
+ * cards it takes three over its category, and scrolls with focus if it is longer still (the owner, 2026-12-23).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestApp::class, qualifiers = "+w960dp-h540dp-tvdpi")
@@ -58,8 +64,17 @@ class ChannelNameLinesUiTest {
         compose.waitForText(LONG, stepMs = 50)
     }
 
-    /** The name's own text (not, say, the guide's line above the grid that also names the channel): [lines], no more. */
+    private fun cardHeight(name: String) = compose.onAllNodes(hasText(name, substring = true) and hasClickAction()).fetchSemanticsNodes()
+        .single().boundsInRoot.height
+
     private fun assertFullLines(lines: Int = 2) {
+        val name = nameLayout()
+        assertEquals(lines, name.lineCount)
+        assertTrue("cut off after $lines lines", name.hasVisualOverflow)
+    }
+
+    /** The name's own text (not, say, the guide's line above the grid that also names the channel). */
+    private fun nameLayout(): TextLayoutResult {
         // Unmerged: a card's texts are merged into it for accessibility, each keeping its own layout here.
         val layouts = compose.onAllNodes(hasText(LONG, substring = true), useUnmergedTree = true).fetchSemanticsNodes().flatMap { node ->
             val result = mutableListOf<TextLayoutResult>()
@@ -67,11 +82,9 @@ class ChannelNameLinesUiTest {
             result
         }
         // The narrowest: in the guide the line above the grid shows the name too, across the screen.
-        val name = checkNotNull(layouts.filter { it.layoutInput.text.text == LONG }.minByOrNull { it.size.width }) {
+        return checkNotNull(layouts.filter { it.layoutInput.text.text == LONG }.minByOrNull { it.size.width }) {
             "No text of its own: ${layouts.map { it.layoutInput.text.text to it.lineCount }}"
         }
-        assertEquals(lines, name.lineCount)
-        assertTrue("cut off after $lines lines", name.hasVisualOverflow)
     }
 
     @Test
@@ -91,20 +104,37 @@ class ChannelNameLinesUiTest {
         show(Screen.Home)
         compose.waitForText("KITE KIDZ", stepMs = 50)
         assertFullLines()
-        fun height(name: String) = compose.onAllNodes(hasText(name, substring = true) and hasClickAction()).fetchSemanticsNodes()
-            .single().boundsInRoot.height
-        assertEquals(height(LONG), height("KITE KIDZ"), 0.5f)
+        assertEquals(cardHeight(LONG), cardHeight("KITE KIDZ"), 0.5f)
     }
 
     @Test
-    fun `on Search's cards, one line, with the category on the second`() {
+    fun `on Search's cards, three lines over the category, and a longer name scrolls with focus`() {
+        // In both names: "KITE" and "Detroit".
+        show(Screen.Search("it"))
+        compose.waitForText("KITE KIDZ", stepMs = 50)
+        compose.waitForText("UK | ENTERTAINMENT", stepMs = 50)
+        assertFullLines(lines = 3)
+        val height = cardHeight(LONG)
+        assertEquals("one height, whatever the name", height, cardHeight("KITE KIDZ"), 0.5f)
+
+        compose.onNode(hasText(LONG, substring = true) and hasClickAction()).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.waitAdvancingClock(stepMs = 50) { nameLayout().lineCount == 1 }
+        assertFalse("the whole name is there to scroll", nameLayout().isLineEllipsized(0))
+        assertEquals(height, cardHeight(LONG), 0.5f)
+    }
+
+    @Test
+    @Config(qualifiers = "+w390dp-h844dp-xxhdpi")
+    fun `on a phone's Search, the whole name`() {
+        shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_TOUCHSCREEN, true)
+        autoFindsTv = { false } // the phone layout (TestApp sets the TV's)
         show(Screen.Search("Northbridge"))
         compose.waitForText("UK | ENTERTAINMENT", stepMs = 50)
-        assertFullLines(lines = 1)
+        assertFalse(nameLayout().hasVisualOverflow)
     }
 
     private companion object {
-        // Longer than two lines anywhere (whatever the test's fonts measure), so all three show two lines of it.
+        // Longer than two lines anywhere (whatever the test's fonts measure), so each shows all its lines of it.
         const val LONG = "US: Northbridge News 4 (WNBN) Detroit HD East Coast Feed with Local Weather and Traffic (backup stream)"
     }
 }

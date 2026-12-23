@@ -351,6 +351,9 @@ These are built in already. Keep them when changing the areas they cover.
     finds "Sky Sports Tennis", and "rob romesh" finds "Rob and Romesh Vs".
   - A film or series search tests every title (LIKE cannot use an index): about 90 ms for 200,000 films on a PC,
     whatever the text. It reads them from an index that has the title and the category, not from the table.
+  - A channel's name shows in full (1.66.2, the owner, 2026-12-23): bold, over its category, which is smaller and
+    dimmer. On a TV it has three lines (60 letters: 9 of 10 names in the owner's lists), and a longer name scrolls while
+    its card has focus (`FoundName` in ChannelCard.kt). On a phone it takes the lines that it needs.
 - **Order of the Movies and Series grids** (1.65.0, the owner, 2026-12-23; `VodSort`, `sortedCards` in Daos.kt): a
   button over the grid goes through Default (the provider's order), A to Z, highest rated and lowest rated. It applies
   to All and to a category, not to Favourites or the newest, and is kept while the app is open.
@@ -414,6 +417,11 @@ These are built in already. Keep them when changing the areas they cover.
   x86/x86_64 ABI only with `-PemulatorAbi=<arch>` (any build type, because the benchmark builds come from release;
   `release.yml` does not use it). `.github/scripts/start-emulator.sh` boots the emulator itself:
   Google TV 16 drops off adb for a second or two after boot, which the usual runner action doesn't wait out.
+  - A remote key in a smoke test goes through `press` (SmokeTest.kt), which waits until the app's window has the
+    device's focus. On Android TV 7.1, a key was refused once in about 90 runs, because another app's window had the
+    focus ("Injecting to another application requires INJECT_EVENTS permission", 2026-12-23). The cause was not found:
+    83 more runs with the focus recorded did not show it. A failure now names the window that has the focus, and a
+    failed run saves the device's log (`logcat.txt` in its report).
 - **Baseline profile** (1.49.0, the owner's choice, 2026-12-03): `app/src/release/generated/baselineProfiles/` is
   committed, and release builds include it. The **Benchmarks** workflow (`benchmark.yml`, started by hand only) makes
   it again with `:baselineprofile` on an emulator, and measures start-up, the TV guide and channel changes. If the

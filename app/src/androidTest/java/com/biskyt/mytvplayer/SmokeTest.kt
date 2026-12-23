@@ -1,5 +1,6 @@
 package com.biskyt.mytvplayer
 
+import android.os.ParcelFileDescriptor
 import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -90,10 +91,9 @@ class SmokeTest {
         waitFor(playback)
         compose.onNode(playback).performSemanticsAction(SemanticsActions.RequestFocus)
         waitFor(isFocused() and hasText("Playback", substring = true))
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitFor(hasText("Skip back", substring = true)) { "OK on Playback did not open it. ${screen()}" }
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        press(KeyEvent.KEYCODE_BACK)
         // The Playback screen gone, Settings shown again.
         compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Skip back", substring = true)).fetchSemanticsNodes().isEmpty() }
         waitFor(playback)
@@ -101,6 +101,30 @@ class SmokeTest {
             "Back in Settings, focus is on: ${compose.onAllNodes(isFocused()).fetchSemanticsNodes().map { it.config }}"
         }
     }
+
+    /**
+     * Presses [key] on the remote, once the app's window has the device's focus. Android gives a key to the window that
+     * has the focus, and refuses a test's key to another app's window: "Injecting to another application requires
+     * INJECT_EVENTS permission" (Android TV 7.1 in CI, 2026-12-23, one run in about 90). An item's own focus does not
+     * tell: Compose gives it with or without the window's. A failure names the window that has the focus.
+     */
+    private fun press(key: Int) = try {
+        compose.waitUntil(WAIT_MS) { compose.activity.hasWindowFocus() }
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(key)
+    } catch (e: ComposeTimeoutException) {
+        throw AssertionError("The app's window did not get the focus. ${focusedWindow()}", e)
+    } catch (e: SecurityException) {
+        throw AssertionError("Another app's window took the key. ${focusedWindow()}", e)
+    }
+
+    /** The window that has the device's focus, from Android's own list (a short note if that cannot be read). */
+    private fun focusedWindow(): String = runCatching {
+        // All of "dumpsys window": the focus lines are in its "windows" part up to Android 9, and in "displays" after.
+        val dump = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("dumpsys window")
+        ParcelFileDescriptor.AutoCloseInputStream(dump).bufferedReader()
+            .useLines { lines -> lines.filter { "mCurrentFocus" in it || "mFocusedApp" in it }.joinToString { it.trim() } }
+            .ifEmpty { "Android's list names no window with the focus." }
+    }.getOrElse { "The windows could not be read: $it" }
 
     /** The channel once the playlist's channels are stored (they download in the background, after set-up). */
     private fun waitForChannel(name: String): ChannelEntity {
@@ -125,7 +149,13 @@ class SmokeTest {
         val words = compose.onAllNodes(hasAnyText()).fetchSemanticsNodes().flatMap {
             it.config.getOrNull(SemanticsProperties.Text).orEmpty()
         }
-        "Focus on: $focused. Words: ${words.joinToString(" | ").take(SHORT)}. Tree: " + compose.onAllNodes(isRoot()).printToString()
+        val typed = compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().map {
+            it.config.getOrNull(SemanticsProperties.EditableText)?.text
+        }
+        val all = words.joinToString(" | ")
+        // Both ends: a form's message is after its long help text.
+        val short = if (all.length > SHORT) all.take(SHORT / 2) + " … " + all.takeLast(SHORT / 2) else all
+        "Focus on: $focused. Typed: $typed. Words: $short. Tree: " + compose.onAllNodes(isRoot()).printToString()
     }.getOrElse { "The screen could not be read: $it" }
 
     private fun hasAnyText() = SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)
@@ -149,7 +179,7 @@ class SmokeTest {
 
     private companion object {
         /** How much of the screen's words a failure says first. */
-        const val SHORT = 600
+        const val SHORT = 1_000
 
         /** Generous: an emulator on a shared CI runner can be slow. */
         const val WAIT_MS = 30_000L
