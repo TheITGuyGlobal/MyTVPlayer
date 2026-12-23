@@ -46,7 +46,8 @@ class LastUpdateUiTest {
     private fun openLastUpdate() {
         val navigator = navigators.new(Screen.MiscSettings)
         compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
-        compose.waitForText("Last update")
+        // The page's last row: below the rows in view, so the list is scrolled to it.
+        compose.waitForText("Layout")
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Last update"))
         compose.onNode(hasText("Last update") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
     }

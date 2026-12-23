@@ -580,7 +580,7 @@ class RepositoriesTest {
         assertEquals(listOf(id), playlists.allIds())
 
         playlists.delete(id)
-        settings.update { Settings(layout = LayoutMode.TOUCH) }
+        settings.update { Settings(layout = LayoutMode.TOUCH, trailerApp = TrailerApp.SMARTTUBE_BETA) }
         assertTrue(import(file))
 
         assertEquals(id, settings.current().activePlaylistId)
@@ -588,6 +588,8 @@ class RepositoriesTest {
         assertTrue(settings.current().largeText)
         // This device's layout stays: a backup made on a TV does not give a phone the TV's layout.
         assertEquals(LayoutMode.TOUCH, settings.current().layout)
+        // The app that plays trailers here stays too: another device has other apps.
+        assertEquals(TrailerApp.SMARTTUBE_BETA, settings.current().trailerApp)
         // And whether it is full screen (a phone's own choice).
         assertFalse(settings.current().fullScreen)
         assertEquals("secret", playlists.get(id)!!.password)

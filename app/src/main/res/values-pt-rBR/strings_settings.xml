@@ -18,6 +18,10 @@
     <string name="settings_layout_auto">Automático</string>
     <string name="settings_layout_tv">TV</string>
     <string name="settings_layout_touch">Celular e tablet</string>
+    <!-- Settings, Misc: which app plays YouTube trailers. "System" is the device's own choice of app. -->
+    <string name="settings_trailer_app">Reproduzir trailers com</string>
+    <string name="settings_trailer_app_help">Os trailers do YouTube abrem neste app. O SmartTube os reproduz fora do seu histórico do YouTube.</string>
+    <string name="settings_trailer_app_system">Sistema</string>
     <string name="settings_backup_title">Backup e restauração</string>
     <string name="settings_backup_help">Salve suas playlists e escolhas em um arquivo ou no Google Drive, ou restaure-as</string>
     <string name="settings_about_title">Sobre</string>

@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.66.0
+
+- Settings › Misc has "Play trailers with": System, YouTube, SmartTube or SmartTube beta.
+- SmartTube plays a trailer outside your YouTube history, and closes at its end.
+
 ## 1.65.0
 
 - Search shows the closest matches first, such as "NCIS" before "NCIS Sydney".

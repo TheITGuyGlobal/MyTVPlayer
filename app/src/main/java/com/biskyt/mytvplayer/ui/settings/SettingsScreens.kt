@@ -53,6 +53,7 @@ import com.biskyt.mytvplayer.data.LayoutMode
 import com.biskyt.mytvplayer.data.RadioMode
 import com.biskyt.mytvplayer.data.Settings
 import com.biskyt.mytvplayer.data.StreamFormat
+import com.biskyt.mytvplayer.data.TrailerApp
 import com.biskyt.mytvplayer.data.accentName
 import com.biskyt.mytvplayer.launcher.TvLauncher
 import com.biskyt.mytvplayer.player.Ac3Encoder
@@ -360,6 +361,21 @@ fun MiscSettingsScreen() {
         }
         item { DownloadsRow(s.downloads) { on -> vm.update { it.copy(downloads = on) } } }
         item { LayoutRow() }
+        item {
+            // The app that plays YouTube trailers (the owner, 2026-12-23). The apps' names are their own, in every language.
+            val label = when (s.trailerApp) {
+                TrailerApp.SYSTEM -> stringResource(R.string.settings_trailer_app_system)
+                TrailerApp.YOUTUBE -> "YouTube"
+                TrailerApp.SMARTTUBE -> "SmartTube"
+                TrailerApp.SMARTTUBE_BETA -> "SmartTube beta"
+            }
+            CycleSettingRow(
+                stringResource(R.string.settings_trailer_app),
+                stringResource(R.string.settings_trailer_app_help),
+                label,
+                { d -> vm.update { it.copy(trailerApp = TrailerApp.entries.cycle(it.trailerApp, d)) } }
+            )
+        }
         item { LauncherRow(homeRows) }
         item { NetworkWarningRows() }
         item {
