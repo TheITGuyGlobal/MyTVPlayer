@@ -115,6 +115,22 @@ class ChannelMatchingTest {
     }
 
     @Test
+    fun `a guide id match is the first suggestion, from the guide ranked first, whatever the names say`() {
+        fun c(source: Long, id: String, name: String) = EpgCandidate(source, id, name, ChannelNames.normalize(name))
+        // The id is in two guides, under another name. Guide 3 has the channel's exact name under another id.
+        val all = listOf(c(1, "bbc1.uk", "First"), c(2, "BBC1.uk", "Premier"), c(3, "other", "BBC One"))
+        for (first in 1L..3L) {
+            val m = ChannelMatcher(all) { if (it == first) 0 else it.toInt() }
+            val match = m.autoMatch("BBC One", "bbc1.UK")!!
+            assertEquals(m.suggestions("BBC One", "bbc1.UK").first(), match)
+            assertEquals(if (first == 2L) 2L else 1L, match.candidate.sourceId)
+            assertEquals(1.0, match.score, 0.0)
+            // An id that no guide has: the name decides, as before.
+            assertEquals(3L, m.autoMatch("BBC One", "nothing")!!.candidate.sourceId)
+        }
+    }
+
+    @Test
     fun `exact normalized name auto-matches`() {
         assertEquals("arena1.uk", matcher.autoMatch("UK: ARENA SPORTS 1 FHD", null)!!.candidate.xmlId)
         assertEquals("docplanet1.uk", matcher.autoMatch("UK| DOC PLANET+1", null)!!.candidate.xmlId)

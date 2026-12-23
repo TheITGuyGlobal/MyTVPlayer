@@ -178,6 +178,18 @@ See also:
   - **Images on two threads at once abort the test JVM** (exit 134, "JniConstants … Class not found: java/nio/…"):
     Robolectric's native graphics set themselves up unsafely. `TestApp` and `PlainApp` call `lookUpNioClasses()`
     (testutil/NativeGraphics.kt) first, so a new test application class must call it too.
+- **SQLite chooses the wrong index or table order** for some queries on large playlists (1.64.5, measured with 45,000
+  channels and 300,000 programmes): the favourite channels read every channel, and programme search read a guide
+  channel's programmes again for each channel that shares it (1.3 s, now 0.08 s). `CROSS JOIN` fixes the order of the
+  tables, and a `+` in front of a column (`+hidden = 0`) keeps an index from being chosen for it. `QueryPlansTest` checks
+  these plans: add a case there for a query changed this way. Measure a new order with the other shapes of data too:
+  programme search read from all the programmes was slower with past days kept for catch-up, and for a small playlist
+  in a large guide, so it starts from the guide channels in use.
+- **A guide download asks for gzip itself** (1.64.5, `GuideFiles.download`): OkHttp then does not unpack what the server
+  packed on the way, so it is saved as it came, and its size is known for the progress. A `.gz` file that the server
+  packs again is unpacked once. Nothing checks the packed data as it downloads. So when the programme read fails, the
+  file's version tags are deleted (`EpgRepository`), and the next update downloads it again: before, a file cut short
+  stayed as "not changed".
 - **Detekt limits:**
   - `AppUiTest` is near `LargeClass` (600 lines), so put new UI tests in their own class.
   - Composables near the complexity limit: `CategoryColumn`, `GuideGrid`, `AppRoot`.

@@ -86,6 +86,10 @@ class ChannelMatcher(candidates: List<EpgCandidate>, private val rank: (sourceId
      * from the guide ranked first ([rank]). It is the first of [suggestions].
      */
     fun autoMatch(channelName: String, providerEpgId: String?, threshold: Double = AUTO_THRESHOLD): EpgMatch? {
+        // The provider's own guide id scores the most, and no name scores as much (an equal name is EXACT_NAME_SCORE, and
+        // another is less than 1.0). So the guide ranked first that has the id is the match, with no search of the names.
+        val named = byId(providerEpgId).minByOrNull { rank(it.candidate.sourceId) }
+        if (named != null && threshold <= ID_SCORE) return EpgMatch(named.candidate, ID_SCORE)
         // A candidate below the threshold cannot be the match, so the search leaves it out early. One pass, no sort: this
         // runs for every channel of a playlist.
         var best: Map.Entry<EpgCandidate, Double>? = null
@@ -105,11 +109,14 @@ class ChannelMatcher(candidates: List<EpgCandidate>, private val rank: (sourceId
     /** Whether any guide is a country's (see [EpgCandidate.country]): if none, a name's country is not looked for. */
     private val anyCountry = candidates.any { it.country != null }
 
+    /** The guide channels with the provider's guide id for a channel, in every guide. */
+    private fun byId(providerEpgId: String?) = providerEpgId?.lowercase()?.let { byXmlId[it] }.orEmpty()
+
     /** The candidates that score at least [floor] (in the order found), with their scores. */
     private fun scored(channelName: String, providerEpgId: String?, floor: Double): Map<EpgCandidate, Double> {
         val results = LinkedHashMap<EpgCandidate, Double>()
-        val byId = providerEpgId?.lowercase()?.let { byXmlId[it] }.orEmpty()
-        byId.forEach { results[it.candidate] = 1.0 }
+        val byId = byId(providerEpgId)
+        byId.forEach { results[it.candidate] = ID_SCORE }
 
         val norm = ChannelNames.normalize(channelName)
         if (norm.isNotEmpty()) {
@@ -252,6 +259,9 @@ class ChannelMatcher(candidates: List<EpgCandidate>, private val rank: (sourceId
 
         /** "Match channels without a guide": only near-certain matches. */
         const val MISSING_THRESHOLD = 0.90
+
+        /** The provider's own guide id: more than any name can score (see [autoMatch]). */
+        private const val ID_SCORE = 1.0
         private const val EXACT_NAME_SCORE = 0.97
 
         /** What a guide of another country than the name's prefix keeps of its score. */

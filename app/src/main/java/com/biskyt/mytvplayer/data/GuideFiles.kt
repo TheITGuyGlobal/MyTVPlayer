@@ -6,6 +6,7 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection
+import java.util.concurrent.CancellationException
 import java.util.zip.Deflater
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
@@ -23,6 +24,10 @@ internal class GuideFiles(private val cacheDir: File) {
      * Downloads a source's file, saved gzipped (compressing it if the server sent plain XML). Returns the server's
      * version tags for it (for [meta]), or null when the server says it hasn't changed since the last download (then
      * the copy kept is used). [onProgress] gets the percentage done when the server gives the size.
+     *
+     * The request asks for gzip itself. OkHttp then gives the bytes as the server sent them, with their size: XML that
+     * the server packs on the way is saved as it came. Without this, OkHttp unpacked it, with no size, and it was
+     * packed again here.
      */
     fun download(s: EpgSourceEntity, client: OkHttpClient, onProgress: (Int) -> Unit): String? {
         val target = source(s.id)
@@ -33,7 +38,7 @@ internal class GuideFiles(private val cacheDir: File) {
         val lines = meta.takeIf { target.exists() && it.exists() }?.readLines().orEmpty()
         val (etag, modified) = lines.takeIf { it.firstOrNull() == s.url }.orEmpty()
             .map { it.ifEmpty { null } }.let { it.getOrNull(1) to it.getOrNull(2) }
-        val request = Request.Builder().url(s.url).apply {
+        val request = Request.Builder().url(s.url).header("Accept-Encoding", "gzip").apply {
             etag?.let { header("If-None-Match", it) }
             modified?.let { header("If-Modified-Since", it) }
         }.build()
@@ -42,13 +47,13 @@ internal class GuideFiles(private val cacheDir: File) {
             if (!response.isSuccessful) throw GuideError.server(response.code)
             val length = response.body!!.contentLength()
             val counted = CountingInputStream(response.body!!.byteStream(), length, onProgress)
-            val body = BufferedInputStream(counted)
-            body.mark(2)
-            val gz = body.read() == 0x1f && body.read() == 0x8b
-            body.reset()
+            val body = BufferedInputStream(counted, PEEK)
+            val gz = body.startsGzip()
+            // A packed file that the server packed again on the way: unpacked once, as OkHttp did.
+            val twice = gz && response.header("Content-Encoding").equals("gzip", ignoreCase = true) && body.holdsGzip()
             tmp.outputStream().use { out ->
                 if (gz) {
-                    body.copyTo(out)
+                    (if (twice) GZIPInputStream(body, 64 * 1024) else body).copyTo(out)
                 } else {
                     object : GZIPOutputStream(out, 64 * 1024) {
                         init {
@@ -72,6 +77,34 @@ internal class GuideFiles(private val cacheDir: File) {
         return ReadAhead(GZIPInputStream(raw.buffered(64 * 1024), 64 * 1024), name = "guide-unpack-$sourceId") { UpdatePriority.lower() }
     }
 
+    /**
+     * Runs [read], which reads the source's file to its end. If it fails (the file is cut short, or damaged), the file is
+     * not kept as the server's version: the next update downloads it again. Its channels, at its start, read well, so
+     * its tags were saved. Nothing checks the packed data as it downloads.
+     */
+    inline fun <T> forgetIfBad(sourceId: Long, read: () -> T): T =
+        runCatching(read).onFailure { if (it !is CancellationException) meta(sourceId).delete() }.getOrThrow()
+
+    private fun InputStream.gzipMagic() = read() == 0x1f && read() == 0x8b
+
+    private fun InputStream.startsGzip(): Boolean {
+        mark(2)
+        return gzipMagic().also { reset() }
+    }
+
+    /** Whether this gzip stream's content also starts as gzip. It reads no more than the buffer keeps ([PEEK]). */
+    private fun BufferedInputStream.holdsGzip(): Boolean {
+        mark(PEEK)
+        // A small buffer, so that the unpacking reads little more than the gzip header, which the mark keeps.
+        return runCatching { GZIPInputStream(this, 512).gzipMagic() }.getOrDefault(false)
+            .also { reset() }
+    }
+
     /** The address, then the server's version tags (ETag, Last-Modified), of the downloaded file: to ask next time whether it changed. */
     fun meta(id: Long) = File(cacheDir, "epg/source-$id.meta")
+
+    private companion object {
+        /** The start of a download kept to look at, in bytes. */
+        const val PEEK = 64 * 1024
+    }
 }

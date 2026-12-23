@@ -876,18 +876,22 @@ class EpgRepository(
         val savingMs = ProgrammeWriter(db, batch, stored = epg.hasProgrammes(sourceId)).write({
             files.open(sourceId, onProgress)
         }, allAtEnd = mode == ImportMode.CHOICES) { input, add ->
-            parser.parse(input, wantProgrammes = {
-                job?.ensureActive()
-                it in xmlIds
-            }, onChannel = onChannel, onProgramme = { p ->
-                if (kept(p)) {
-                    add(
-                        ProgrammeEntity(
-                            sourceId, p.channelId, p.startMs, p.stopMs, p.title, p.subtitle, p.description, now, p.kind, p.season, p.episode
+            // A file that cannot be read to its end is downloaded again at the next update.
+            files.forgetIfBad(sourceId) {
+                parser.parse(input, wantProgrammes = {
+                    job?.ensureActive()
+                    it in xmlIds
+                }, onChannel = onChannel, onProgramme = { p ->
+                    if (kept(p)) {
+                        add(
+                            ProgrammeEntity(
+                                sourceId, p.channelId, p.startMs, p.stopMs, p.title, p.subtitle, p.description, now, p.kind, p.season,
+                                p.episode
+                            )
                         )
-                    )
-                }
-            })
+                    }
+                })
+            }
         }
         // When its matched channels' programmes end ("Programmes up to" on the guide sources screen), with the clean-up.
         val until = parser.latestEndMs ?: 0

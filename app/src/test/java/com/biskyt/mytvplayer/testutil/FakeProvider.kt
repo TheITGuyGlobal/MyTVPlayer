@@ -84,6 +84,9 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
     /** The next this many guide downloads fail with a server error, as a provider does with too many connections. */
     val guideFailures = java.util.concurrent.atomic.AtomicInteger()
 
+    /** The next this many guide downloads end just before the end of the packed file, with no error from the server. */
+    val guideCuts = java.util.concurrent.atomic.AtomicInteger()
+
     /** Runs on the server's thread before the guide is sent (or refused: [guideFailures]): a test can count or hold the guide downloads. */
     @Volatile var onGuide: () -> Unit = {}
 
@@ -223,7 +226,9 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
                 if (request.getHeader("If-None-Match") == tag) {
                     MockResponse().setResponseCode(304)
                 } else {
-                    MockResponse().setHeader("ETag", tag).setBody(Buffer().write(gzip(guide)))
+                    val packed = gzip(guide)
+                    val cut = guideCuts.getAndUpdate { maxOf(it - 1, 0) } > 0
+                    MockResponse().setHeader("ETag", tag).setBody(Buffer().write(packed, 0, if (cut) packed.size - 4 else packed.size))
                 }
             }
             url.encodedPath.endsWith("get.php") -> MockResponse().setBody(m3u)
