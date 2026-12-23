@@ -221,8 +221,10 @@ private const val CHANNEL_SEARCHABLE = "NOT ($P_SEARCH AND $CHANNEL_RESTRICTED)"
 private const val C_RECENT_OPEN = "NOT ($P_RECENT AND $C_RESTRICTED)"
 
 // The favourite channels of :pid (c the channel, f the favourite), and their order: the user's, else channel numbers.
+// From the favourites (a few rows), in this order (CROSS JOIN): SQLite otherwise reads each of the playlist's channels
+// to look for its favourite.
 private const val CHANNEL_FAVOURITE_JOIN =
-    "FROM channel c JOIN favourite f ON f.playlistId = c.playlistId AND f.streamId = c.streamId WHERE c.playlistId = :pid"
+    "FROM favourite f CROSS JOIN channel c ON c.playlistId = f.playlistId AND c.streamId = f.streamId WHERE f.playlistId = :pid"
 private const val CHANNEL_FAVOURITES = "$CHANNEL_FAVOURITE_JOIN AND $C_OPEN"
 private const val CHANNEL_FAVOURITE_ORDER = "ORDER BY f.position, c.position, c.name"
 
@@ -299,15 +301,16 @@ interface ChannelDao {
     )
     suspend fun idsCatchup(pid: Long, kinds: List<Boolean>): List<Long>
 
+    // "+archiveDays": not a term for an index, so that SQLite uses the category's index, which is in the list's order.
     @Query(
-        """SELECT * FROM channel WHERE playlistId = :pid AND categoryId = :cat AND hidden = 0 AND $CHANNEL_OPEN AND archiveDays > 0 AND $KIND
+        """SELECT * FROM channel WHERE playlistId = :pid AND categoryId = :cat AND hidden = 0 AND $CHANNEL_OPEN AND +archiveDays > 0 AND $KIND
            AND (:q = '' OR $CHANNEL_MATCH)
            ORDER BY position, name"""
     )
     fun pageCatchupCategory(pid: Long, cat: String, q: String, kinds: List<Boolean>): PagingSource<Int, ChannelEntity>
 
     @Query(
-        """SELECT streamId FROM channel WHERE playlistId = :pid AND categoryId = :cat AND hidden = 0 AND $CHANNEL_OPEN AND archiveDays > 0 AND $KIND
+        """SELECT streamId FROM channel WHERE playlistId = :pid AND categoryId = :cat AND hidden = 0 AND $CHANNEL_OPEN AND +archiveDays > 0 AND $KIND
            ORDER BY position, name"""
     )
     suspend fun idsCatchupCategory(pid: Long, cat: String, kinds: List<Boolean>): List<Long>
@@ -357,7 +360,8 @@ interface ChannelDao {
     @Query("SELECT * FROM channel WHERE playlistId = :pid AND streamId = :id AND $CHANNEL_OPEN")
     suspend fun getOpen(pid: Long, id: Long): ChannelEntity?
 
-    @Query("SELECT * FROM channel WHERE playlistId = :pid AND number = :number AND hidden = 0 AND $CHANNEL_OPEN AND $KIND LIMIT 1")
+    // "+hidden": not a term for an index, so that SQLite uses the one on the number.
+    @Query("SELECT * FROM channel WHERE playlistId = :pid AND number = :number AND +hidden = 0 AND $CHANNEL_OPEN AND $KIND LIMIT 1")
     suspend fun byNumber(pid: Long, number: Int, kinds: List<Boolean>): ChannelEntity?
 
     @Query("SELECT COUNT(*) FROM channel WHERE playlistId = :pid AND hidden = 0 AND $CHANNEL_OPEN AND $KIND")
@@ -741,15 +745,23 @@ interface EpgDao {
 
     /**
      * Search: programmes on now or later whose title matches, on visible channels that use the guide, soonest first.
-     * Scans every stored programme (only guide channels in use, for a few days), so search asks for 3+ letters.
+     * Scans the programmes from now of each guide channel that the playlist uses, so search asks for 3+ letters. The
+     * tables are read in this order (CROSS JOIN): the guide channels in use, each one time (g), their programmes from
+     * now (by the key), then for a title that matches, the channels that use it. From the channels, SQLite reads a guide
+     * channel's programmes again for each channel that shares it (HD, FHD and 4K copies). From the programmes, it also
+     * reads the past days kept for catch-up, and the guide channels that only another playlist uses.
      */
     @Query(
         """SELECT m.streamId, COALESCE(c.shortName, c.name) AS channelName, c.logoUrl, p.startMs + m.offsetMinutes * 60000 AS startMs,
                   p.stopMs + m.offsetMinutes * 60000 AS stopMs, p.title, p.subtitle
-           FROM programme p JOIN channel_epg_mapping m ON m.sourceId = p.sourceId AND m.xmlId = p.xmlId
-           JOIN channel c ON c.playlistId = m.playlistId AND c.streamId = m.streamId
-           JOIN playlist_epg_source l ON l.playlistId = m.playlistId AND l.sourceId = m.sourceId
-           WHERE m.playlistId = :pid AND c.hidden = 0 AND NOT ($P_SEARCH AND $C_RESTRICTED)
+           FROM (SELECT x.sourceId, x.xmlId, MAX(x.offsetMinutes) AS latest FROM channel_epg_mapping x
+                 JOIN playlist_epg_source l ON l.playlistId = x.playlistId AND l.sourceId = x.sourceId
+                 WHERE x.playlistId = :pid GROUP BY x.sourceId, x.xmlId) g
+           CROSS JOIN programme p ON p.sourceId = g.sourceId AND p.xmlId = g.xmlId
+             AND p.startMs > :from - g.latest * 60000 - $MAX_PROGRAMME_MS
+           CROSS JOIN channel_epg_mapping m ON m.sourceId = p.sourceId AND m.xmlId = p.xmlId AND +m.playlistId = :pid
+           CROSS JOIN channel c ON c.playlistId = m.playlistId AND c.streamId = m.streamId
+           WHERE c.hidden = 0 AND NOT ($P_SEARCH AND $C_RESTRICTED)
              AND p.startMs > :from - m.offsetMinutes * 60000 - $MAX_PROGRAMME_MS
              AND p.stopMs > :from - m.offsetMinutes * 60000
              AND p.title $LIKE_Q

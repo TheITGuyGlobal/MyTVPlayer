@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -98,6 +99,26 @@ class GuideDownloadsTest {
         c.epg.importAll(listOf(id))
 
         assertEquals(listOf(null), c.db.epg().sourcesFor(listOf(id)).map { it.lastError })
+    }
+
+    @Test
+    fun `a guide file that is cut short is downloaded again at the next update, not kept as unchanged`() = runBlocking {
+        val c = app.container
+        val server = servers[0]
+        val id = c.addHomeTv(server) // with the provider's own guide, not read yet
+        // A large guide, as real ones are: its channels are read well before the cut at its end.
+        val words = java.util.Random(1).let { r -> buildString { repeat(600_000) { append(r.nextInt(1_000_000)).append(' ') } } }
+        server.nowProgramme = mapOf(server.guideChannels.first().first to "<title>Long</title><desc>$words</desc>")
+        server.guideCuts.set(1)
+        c.epg.importAll(listOf(id))
+        val source = c.db.epg().sourcesFor(listOf(id)).single()
+        assertTrue(source.lastError != null)
+
+        // The server has the same guide, whole this time: the cut copy's version tag was not kept.
+        c.epg.importAll(listOf(id))
+
+        assertEquals(null, c.db.epg().sourcesFor(listOf(id)).single().lastError)
+        assertTrue(c.db.epg().hasProgrammes(source.id))
     }
 
     private companion object {

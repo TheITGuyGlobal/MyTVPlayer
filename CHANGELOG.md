@@ -3,6 +3,13 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.64.5
+
+- Programme search is much faster on large playlists.
+- Favourite channels, a typed channel number and Catch-up categories load faster on large playlists.
+- A guide that its server sends packed downloads faster, and shows how far the download is.
+- A guide file that arrives cut short downloads again at the next update.
+
 ## 1.64.4
 
 - A Bollywood category with a language code at the end of its name, such as "[DE]", is filed under that language.
