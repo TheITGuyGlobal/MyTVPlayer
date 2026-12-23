@@ -693,11 +693,15 @@ interface EpgDao {
     @Query("DELETE FROM programme WHERE sourceId = :sourceId")
     suspend fun clearProgrammes(sourceId: Long)
 
-    @Query("DELETE FROM programme WHERE sourceId = :sourceId AND stamp != :stamp")
-    suspend fun deleteOlderProgrammes(sourceId: Long, stamp: Long)
+    /** The guide channels that have stored programmes, and the rows that an update did not write (see ProgrammeWriter.deleteOthers). */
+    @Query("SELECT DISTINCT xmlId FROM programme WHERE sourceId = :sourceId")
+    suspend fun programmeXmlIds(sourceId: Long): List<String>
 
-    @Query("DELETE FROM programme WHERE sourceId = :sourceId AND xmlId IN (:xmlIds) AND stamp != :stamp")
-    suspend fun deleteOlderProgrammes(sourceId: Long, xmlIds: List<String>, stamp: Long)
+    @Query("SELECT rowid FROM programme WHERE sourceId = :sourceId AND xmlId IN (:xmlIds) AND stamp != :stamp")
+    suspend fun olderProgrammeRowIds(sourceId: Long, xmlIds: List<String>, stamp: Long): List<Long>
+
+    @Query("DELETE FROM programme WHERE rowid IN (:rowIds)")
+    suspend fun deleteProgrammeRows(rowIds: List<Long>)
 
     /** What is on at [at] on guide channels [xmlIds] of guide [sourceId] (a guide channel's choice, see GuideMatching). */
     @Query(
@@ -821,6 +825,10 @@ interface EpgDao {
 
     @Query("SELECT * FROM channel_epg_mapping WHERE playlistId = :pid AND streamId = :id")
     suspend fun mapping(pid: Long, id: Long): ChannelEpgMappingEntity?
+
+    /** The channels tried before with no match (see EpgRepository.autoMatch). */
+    @Query("SELECT streamId FROM channel_epg_mapping WHERE playlistId = :pid AND manual = 0 AND sourceId IS NULL")
+    suspend fun unmatchedStreamIds(pid: Long): List<Long>
 
     @Upsert
     suspend fun upsertMappings(items: List<ChannelEpgMappingEntity>)

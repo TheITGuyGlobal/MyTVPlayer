@@ -190,6 +190,13 @@ See also:
   packs again is unpacked once. Nothing checks the packed data as it downloads. So when the programme read fails, the
   file's version tags are deleted (`EpgRepository`), and the next update downloads it again: before, a file cut short
   stayed as "not changed".
+- **A guide update reads the programmes that did not change, and writes only the others** (1.64.6, `ProgrammeWriter`).
+  Up to 1.64.5, each unchanged programme got the update's stamp, which wrote its whole row again: 49 MB for 300,000
+  programmes with nothing new. Now only new and changed rows carry the update's stamp. `deleteOthers` deletes the rows
+  with an older stamp that the file no longer has (it knows the rows found by their rowid). Do not ask an insert for
+  its rowids (`@Insert` that returns a list): Room then asks SQLite after each row, and a first load took 6 times as
+  long. A retry of the guide matching writes no row for a channel that still has no match (`unmatchedStreamIds`):
+  68,708 statements and 4 s for 34,000 channels before, 0.65 s now.
 - **Detekt limits:**
   - `AppUiTest` is near `LargeClass` (600 lines), so put new UI tests in their own class.
   - Composables near the complexity limit: `CategoryColumn`, `GuideGrid`, `AppRoot`.

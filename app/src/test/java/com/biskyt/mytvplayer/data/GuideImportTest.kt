@@ -94,11 +94,12 @@ class GuideImportTest {
         val after = storedRows()
 
         assertEquals(before.keys, after.keys)
-        // A row written again gets a new rowid: those unchanged keep theirs, with only the new stamp.
+        // A row written again gets a new rowid: those unchanged keep theirs, and are not written at all.
         val rewritten = after.filter { (key, row) -> row.first != before.getValue(key).first }.keys
         val next = after.keys.single { (xmlId, startMs) -> xmlId == "one.uk" && after.getValue(xmlId to startMs).second == "Changed" }
         assertEquals(setOf(next), rewritten)
-        assertEquals(1, after.values.map { it.third }.distinct().size) // one stamp: none is removed by the clean-up
+        // Only the changed one has the update's stamp. The others keep theirs, and the clean-up removes none.
+        assertEquals(setOf(next), after.filter { (key, row) -> row.third != before.getValue(key).third }.keys)
     }
 
     /** Each stored programme, by guide channel and start: its rowid, title and stamp. */

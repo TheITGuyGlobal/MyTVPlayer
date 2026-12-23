@@ -624,7 +624,10 @@ class EpgRepository(
         onProgress(GuideStep.Matching(channels.size, channels.size))
         db.withTransaction {
             if (scope == MatchScope.ALL) epg.clearAutoMappings(playlistId)
-            rows.chunked(BATCH).forEach { epg.upsertMappings(it) }
+            // A channel tried before with no match, and with none now, is stored as it is: it is not written again. One
+            // new guide channel otherwise wrote a row for each of the playlist's channels without a guide.
+            val tried = if (scope == MatchScope.RETRY) epg.unmatchedStreamIds(playlistId).toHashSet() else emptySet()
+            rows.filter { it.sourceId != null || it.streamId !in tried }.chunked(BATCH).forEach { epg.upsertMappings(it) }
         }
         rows
     }
@@ -704,6 +707,19 @@ class EpgRepository(
 
     /** One reading of guide files at a time: an update, and the reads for a choice (see readOnNow), wait for each other. */
     private val reading = Mutex()
+
+    /** The reads of programmes that run now (see [compact]). */
+    private val programmeImports = AtomicInteger()
+    private val compacting = Mutex()
+
+    /**
+     * Gives the database's free space back (see AppDatabase.compactIfWorthwhile), unless programmes are being read: it
+     * gives the stored programmes new rowids, by which a read knows the rows that it found (see ProgrammeWriter). A
+     * read that starts meanwhile waits for it.
+     */
+    suspend fun compact() = compacting.withLock {
+        if (programmeImports.get() == 0) withContext(Dispatchers.IO) { db.compactIfWorthwhile() }
+    }
 
     /** By guide, its channels with no programmes in its file (see readOnNow): forgotten when guides are updated. */
     private val noProgrammes = HashMap<Long, MutableSet<String>>()
@@ -832,8 +848,9 @@ class EpgRepository(
     }
 
     /**
-     * Stores programmes for [xmlIds] within the keep window, in batches as they are read. Rows are replaced in place
-     * and older rows removed at the end, so screens never see a half-empty guide during an import.
+     * Stores programmes for [xmlIds] within the keep window, in batches as they are read. New and changed rows are
+     * written, the others are left as they are, and the rows that the file no longer has are removed at the end, so
+     * screens never see a half-empty guide during an import.
      * A [mode] other than ALL limits the clean-up to [xmlIds] (used when one channel is re-mapped).
      */
     private suspend fun importProgrammes(
@@ -842,6 +859,23 @@ class EpgRepository(
         mode: ImportMode = ImportMode.ALL,
         batch: Int = programmeReads(false).batch,
         onProgress: ((Int) -> Unit)? = null
+    ): Imported {
+        // Counted before the wait, so that a compact that has not started yet leaves this read's rows as they are.
+        programmeImports.incrementAndGet()
+        try {
+            compacting.withLock { }
+            return readProgrammes(sourceId, xmlIds, mode, batch, onProgress)
+        } finally {
+            programmeImports.decrementAndGet()
+        }
+    }
+
+    private suspend fun readProgrammes(
+        sourceId: Long,
+        xmlIds: Set<String>,
+        mode: ImportMode,
+        batch: Int,
+        onProgress: ((Int) -> Unit)?
     ): Imported {
         val onlyThese = mode == ImportMode.THESE || mode == ImportMode.CHOICES
         val late = ArrayList<EpgChannelEntity>()
@@ -873,7 +907,8 @@ class EpgRepository(
         val job = if (mode == ImportMode.CHOICES) currentCoroutineContext()[Job] else null
         // A choice's few channels are written at the end, all or nothing: stopped part-way, it leaves none, so they
         // are not taken as stored (see readOnNow, applyMapping).
-        val savingMs = ProgrammeWriter(db, batch, stored = epg.hasProgrammes(sourceId)).write({
+        val writer = ProgrammeWriter(db, batch, stored = epg.hasProgrammes(sourceId))
+        val savingMs = writer.write({
             files.open(sourceId, onProgress)
         }, allAtEnd = mode == ImportMode.CHOICES) { input, add ->
             // A file that cannot be read to its end is downloaded again at the next update.
@@ -897,10 +932,10 @@ class EpgRepository(
         val until = parser.latestEndMs ?: 0
         db.withTransaction {
             if (onlyThese) {
-                xmlIds.chunked(MAX_SQL_ARGS).forEach { epg.deleteOlderProgrammes(sourceId, it, now) }
+                writer.deleteOthers(sourceId, now, xmlIds.toList())
                 if (mode == ImportMode.THESE) epg.raiseProgrammesUntil(sourceId, until)
             } else {
-                epg.deleteOlderProgrammes(sourceId, now)
+                writer.deleteOthers(sourceId, now)
                 epg.setProgrammesUntil(sourceId, until)
             }
         }

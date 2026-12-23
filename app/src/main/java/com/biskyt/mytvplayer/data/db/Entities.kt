@@ -373,7 +373,10 @@ data class ProgrammeEntity(
     val title: String,
     val subtitle: String?,
     val description: String?,
-    /** Import run that last wrote this row; rows from older runs are deleted once an import finishes. */
+    /**
+     * The update that wrote this row. A later update leaves a row that did not change as it is, with this stamp, and
+     * deletes the rows with an older stamp that its file no longer has (see ProgrammeWriter).
+     */
     @ColumnInfo(defaultValue = "0") val stamp: Long = 0,
     /** Series, film or neither (a ProgrammeKind constant), for "Find series" / "Find in Movies". */
     @ColumnInfo(defaultValue = "0") val kind: Int = 0,

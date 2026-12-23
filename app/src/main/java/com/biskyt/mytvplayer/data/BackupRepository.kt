@@ -123,7 +123,7 @@ class BackupRepository(
                 // The old lists and guides are gone: give their space back before downloading again (optional, so
                 // a failure here mustn't fail the restore).
                 try {
-                    db.compactIfWorthwhile()
+                    epg.compact()
                 } catch (e: SQLException) {
                     Log.w("Backup", "Couldn't compact the database", e)
                 }
