@@ -6,8 +6,10 @@ import com.biskyt.mytvplayer.core.epg.CategoryLanguageDetector.GLOBAL
 import com.biskyt.mytvplayer.core.xtream.XtreamCategory
 import com.biskyt.mytvplayer.data.db.AppDatabase
 import com.biskyt.mytvplayer.data.db.CAT_LIVE
+import com.biskyt.mytvplayer.data.db.CAT_MOVIE
 import com.biskyt.mytvplayer.data.db.CategoryEntity
 import com.biskyt.mytvplayer.data.db.MAX_SQL_ARGS
+import com.biskyt.mytvplayer.data.db.VOD_TYPES
 import java.util.Locale
 
 /**
@@ -67,56 +69,105 @@ class CategoryStore(
      *
      * Returns true when it wrote a category: one was new, changed or deleted.
      */
-    suspend fun store(playlistId: Long, type: String, remote: List<XtreamCategory>, groupByName: Boolean = false): Boolean {
+    suspend fun store(playlistId: Long, type: String, remote: List<XtreamCategory>, groupByName: Boolean = false): Boolean =
+        // One transaction: a tick that the user or another TV changes meanwhile is not written over.
+        db.withTransaction { merge(playlistId, type, remote, groupByName) }
+
+    private suspend fun merge(playlistId: Long, type: String, remote: List<XtreamCategory>, groupByName: Boolean): Boolean {
         val vod = type != CAT_LIVE
         val existing = categories.all(playlistId, type).associateBy { it.categoryId }
         val switchedOff = vod && existing.isNotEmpty() && existing.values.none { it.included }
         val detected = remote.map(::detectedGroup)
         val langs = remote.mapIndexed { i, c -> detected[i] ?: genreGroup(c, groupByName) }
+        val first = firstChoice(langs, detected)
+        val userChose = userChose(playlistId, type)
         val isNew: (Int) -> Boolean = if (existing.isEmpty()) {
-            firstChoice(langs, detected)
+            first
         } else {
-            val includes = includesNew(existing.values, groupByName)
+            val includes = includesNew(existing.values, groupByName, userChose)
             fun(i: Int) = includes(remote[i])
         }
         val remoteIds = remote.mapTo(HashSet()) { it.id }
         val items = remote.mapIndexed { i, c ->
             val old = existing[c.id] ?: M3uCategories.inherited(existing, c.id)
             // A Global category, or one with no group, that is now in a language is included as a new one in that
-            // language would be.
-            val chosen = old?.takeUnless { staleGroup(it, groupByName) && it.categoryId == c.id }
+            // language would be, or as in a new playlist: with no language ticked yet, the TV's own is not lost.
+            val stale = old != null && old.categoryId == c.id && staleGroup(old, groupByName, userChose)
+            val chosen = old.takeUnless { stale }
             CategoryEntity(
                 playlistId = playlistId,
                 categoryId = c.id,
                 name = c.name,
                 lang = langs[i],
-                included = included(chosen, langs[i], !switchedOff && (isNew(i) || (vod && langs[i] == null))),
-                // An inherited place only once the old category has gone, so the two don't share it.
-                sortOrder = old?.takeIf { it.categoryId == c.id || it.categoryId !in remoteIds }?.sortOrder ?: (existing.size + i),
+                included = included(chosen, langs[i], !switchedOff && (isNew(i) || (stale && first(i)) || (vod && langs[i] == null))),
+                sortOrder = place(old, c.id, remoteIds) ?: (existing.size + i),
                 channelCount = old?.channelCount ?: 0,
                 type = type,
                 restricted = restricted(old, langs[i])
             )
         }
-        // Those the provider no longer has go.
-        val gone = if (remote.isEmpty()) emptyList() else existing.keys.filter { it !in remoteIds }
-        // Only the new or changed ones are written: writes are slow on a TV, and each makes the open lists read again.
+        // Those the provider no longer has go (but not all of them, for an empty answer).
+        val gone = if (remote.isEmpty()) emptySet() else existing.keys - remoteIds
+        return write(playlistId, type, existing, items, gone)
+    }
+
+    /** Only the new or changed ones are written: writes are slow on a TV, and each makes the open lists read again. */
+    private suspend fun write(
+        playlistId: Long,
+        type: String,
+        existing: Map<String, CategoryEntity>,
+        items: List<CategoryEntity>,
+        gone: Set<String>
+    ): Boolean {
         val changed = items.filter { it != existing[it.categoryId] }
         if (changed.isEmpty() && gone.isEmpty()) return false
-        db.withTransaction {
-            categories.upsert(changed)
-            gone.chunked(MAX_SQL_ARGS).forEach { categories.delete(playlistId, type, it) }
-        }
+        categories.upsert(changed)
+        gone.chunked(MAX_SQL_ARGS).forEach { categories.delete(playlistId, type, it) }
+        if (changed.any { c -> existing[c.categoryId]?.let { it.lang != c.lang } == true }) updateSavedLangs(playlistId, type)
         return true
     }
+
+    private suspend fun updateSavedLangs(playlistId: Long, type: String) = when (type) {
+        CAT_LIVE -> db.favourites().updateSavedLangs(playlistId)
+        CAT_MOVIE -> db.vod().updateMovieLangs(playlistId)
+        else -> db.vod().updateSeriesLangs(playlistId)
+    }
+
+    /** The place of [old] for the category [id], if any: an inherited one only once the old category has gone, so the two don't share it. */
+    private fun place(old: CategoryEntity?, id: String, remoteIds: Set<String>): Int? =
+        old?.takeIf { it.categoryId == id || it.categoryId !in remoteIds }?.sortOrder
+
+    /**
+     * Works out the groups of a playlist's saved categories again, from their names, with no download: this version can
+     * know more names than the one that saved them, and the playlist's next update can be 12 hours away. Ticks stay as
+     * [store] keeps them. Returns the types in which a tick changed.
+     */
+    suspend fun regroup(playlistId: Long, isM3u: Boolean): Set<String> = (listOf(CAT_LIVE) + VOD_TYPES).filterTo(HashSet()) { type ->
+        db.withTransaction {
+            val saved = categories.all(playlistId, type)
+            suspend fun ticked() = categories.included(playlistId, type).mapTo(HashSet()) { it.categoryId }
+            val before = ticked()
+            store(playlistId, type, saved.map { it.xtream }, groupByName = isM3u && type == CAT_LIVE)
+            before != ticked()
+        }
+    }
+
+    /**
+     * Whether the user ticked or unticked any category of this [type] themselves. Then every tick is their choice, also
+     * those that they left as they were: a category that gets another group keeps its tick (the owner, 2026-12-23). So
+     * are the ticks of a restored backup, which does not hold who made them.
+     */
+    private suspend fun userChose(playlistId: Long, type: String) =
+        db.choices().chosen(playlistId, ChoiceKinds.included(type), ChoiceKinds.SEEDED_AT, ChoiceKinds.RESTORED)
 
     /**
      * Groups the user includes: a new category in one of these is included automatically. Worked out from the names
      * rather than the stored groups, so it still matches after an update improves language detection.
      */
-    private fun includedLangs(existing: Collection<CategoryEntity>, groupByName: Boolean) = existing.filter {
-        it.included
-    }.mapNotNullTo(HashSet()) { if (staleGroup(it, groupByName)) it.lang else langOf(it.xtream, groupByName) }
+    private fun includedLangs(existing: Collection<CategoryEntity>, groupByName: Boolean, userChose: Boolean) =
+        existing.filter { it.included }.mapNotNullTo(HashSet()) {
+            if (staleGroup(it, groupByName, userChose)) it.lang else langOf(it.xtream, groupByName)
+        }
 
     /**
      * Saved under a group that held its place until its language was known, but now in a language: as Global (since
@@ -124,10 +175,11 @@ class CategoryStore(
      * (since 1.64.2: "مسلسلات مصريه", "POLSKA SERIA"), or a film or series section filed by a film industry's word
      * (up to 1.64.3: "FILME BOLLYWOOD [DE]" as India). Such a section was included for that group (see firstChoice; a
      * film or series section with no group is taken as the provider's main language), so its tick does not count as the
-     * user's choice of its language. A live TV section with no group was never chosen by default, and a section with no
-     * group that the user unticked keeps their choice.
+     * user's choice of its language, unless they chose some of the sections themselves ([userChose]). A live TV section
+     * with no group was never chosen by default, and a section with no group that the user unticked keeps their choice.
      */
-    private fun staleGroup(c: CategoryEntity, groupByName: Boolean): Boolean {
+    private fun staleGroup(c: CategoryEntity, groupByName: Boolean, userChose: Boolean): Boolean {
+        if (userChose) return false
         val placeholder = c.lang == GLOBAL ||
             (c.type != CAT_LIVE && c.included && (c.lang == null || c.lang == genreGroup(c.xtream, groupByName))) ||
             (c.type != CAT_LIVE && CategoryLanguageDetector.namesIndustry(c.name))
@@ -143,8 +195,11 @@ class CategoryStore(
      * or names no country while every known one that names none is included (as everything is to start with in a
      * playlist of genres, so a genre added later is too).
      */
-    fun includesNew(known: Collection<CategoryEntity>, groupByName: Boolean): (XtreamCategory) -> Boolean {
-        val wanted = includedLangs(known, groupByName)
+    suspend fun includesNew(playlistId: Long, type: String, known: Collection<CategoryEntity>, groupByName: Boolean) =
+        includesNew(known, groupByName, userChose(playlistId, type))
+
+    private fun includesNew(known: Collection<CategoryEntity>, groupByName: Boolean, userChose: Boolean): (XtreamCategory) -> Boolean {
+        val wanted = includedLangs(known, groupByName, userChose)
         val undetected = known.filter { detectedGroup(XtreamCategory(it.categoryId, it.name)) == null }
         val allUndetected = undetected.isNotEmpty() && undetected.all { it.included }
         return { c ->
@@ -194,7 +249,9 @@ class CategoryStore(
      */
     fun defaultGroups(available: Set<String>): Set<String> {
         val l = locale()
-        val country = CategoryLanguageDetector.groupForCountry(l.country)
+        // Canada has a group for each of its languages.
+        val frenchCanada = l.country == "CA" && l.language == "fr" && CategoryLanguageDetector.QUEBEC in available
+        val country = if (frenchCanada) CategoryLanguageDetector.QUEBEC else CategoryLanguageDetector.groupForCountry(l.country)
         if (country in available) return setOf(country)
         return CategoryLanguageDetector.languageGroups[l.language].orEmpty().intersect(available)
     }

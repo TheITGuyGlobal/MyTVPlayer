@@ -75,6 +75,7 @@ internal val groupLabels: Map<String, Int> = mapOf(
     "DK" to R.string.data_lang_dk, "FI" to R.string.data_lang_fi, "RU" to R.string.data_lang_ru,
     "LAT" to R.string.data_lang_lat, "MX" to R.string.data_lang_mx, "AF" to R.string.data_lang_af,
     "CN" to R.string.data_lang_cn, "KR" to R.string.data_lang_kr, "JP" to R.string.data_lang_jp,
+    CategoryLanguageDetector.QUEBEC to R.string.data_lang_qc,
     CategoryLanguageDetector.GLOBAL to R.string.data_lang_global, CategoryLanguageDetector.NORDIC to R.string.data_lang_nordic,
     CategoryLanguageDetector.ADULT to R.string.data_lang_adult,
 )

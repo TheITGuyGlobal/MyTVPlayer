@@ -517,6 +517,20 @@ interface FavouriteDao {
     )
     suspend fun fillSavedNames(pid: Long, all: Boolean = false)
 
+    /**
+     * After categories got other language groups: each favourite whose channel still has its saved name takes its
+     * category's group now, so that a re-match looks for it there.
+     */
+    @Query(
+        """UPDATE favourite SET
+             savedLang = (SELECT g.lang FROM channel t JOIN category g ON g.playlistId = t.playlistId AND g.type = '$CAT_LIVE'
+                          AND g.categoryId = t.categoryId WHERE t.playlistId = favourite.playlistId AND t.streamId = favourite.streamId)
+           WHERE playlistId = :pid
+             AND EXISTS (SELECT 1 FROM channel t WHERE t.playlistId = favourite.playlistId AND t.streamId = favourite.streamId
+                         AND t.name = favourite.savedName)"""
+    )
+    suspend fun updateSavedLangs(pid: Long)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun add(f: FavouriteEntity)
 
@@ -1086,6 +1100,28 @@ interface VodDao {
     )
     suspend fun fillSeriesNames(pid: Long, all: Boolean)
 
+    // As FavouriteDao.updateSavedLangs, for the favourite movies and series.
+
+    @Query(
+        """UPDATE vod_favourite SET
+             savedLang = (SELECT g.lang FROM movie t JOIN category g ON g.playlistId = t.playlistId AND g.type = '$CAT_MOVIE'
+                          AND g.categoryId = t.categoryId WHERE t.playlistId = vod_favourite.playlistId AND t.streamId = vod_favourite.itemId)
+           WHERE playlistId = :pid AND kind = '$CAT_MOVIE'
+             AND EXISTS (SELECT 1 FROM movie t WHERE t.playlistId = vod_favourite.playlistId AND t.streamId = vod_favourite.itemId
+                         AND t.title = vod_favourite.savedName)"""
+    )
+    suspend fun updateMovieLangs(pid: Long)
+
+    @Query(
+        """UPDATE vod_favourite SET
+             savedLang = (SELECT g.lang FROM series t JOIN category g ON g.playlistId = t.playlistId AND g.type = '$CAT_SERIES'
+                          AND g.categoryId = t.categoryId WHERE t.playlistId = vod_favourite.playlistId AND t.seriesId = vod_favourite.itemId)
+           WHERE playlistId = :pid AND kind = '$CAT_SERIES'
+             AND EXISTS (SELECT 1 FROM series t WHERE t.playlistId = vod_favourite.playlistId AND t.seriesId = vod_favourite.itemId
+                         AND t.title = vod_favourite.savedName)"""
+    )
+    suspend fun updateSeriesLangs(pid: Long)
+
     @Transaction
     suspend fun fillSavedNames(pid: Long, all: Boolean = false) {
         fillMovieNames(pid, all)
@@ -1393,6 +1429,16 @@ interface SyncChoiceDao {
     @Query("SELECT * FROM sync_choice WHERE playlistId = :pid AND kind = :kind AND itemId IN (:ids)")
     suspend fun get(pid: Long, kind: String, ids: List<String>): List<SyncChoiceEntity>
 
+    /**
+     * Whether the user made any choice of [kind] in a playlist, later than [after], or the playlist has a row of the kind
+     * [restored] (see CategoryStore.userChose).
+     */
+    @Query(
+        "SELECT EXISTS (SELECT 1 FROM sync_choice WHERE playlistId = :pid AND kind = :kind AND at > :after) " +
+            "OR EXISTS (SELECT 1 FROM sync_choice WHERE playlistId = 0 AND kind = :restored AND itemId = CAST(:pid AS TEXT))"
+    )
+    suspend fun chosen(pid: Long, kind: String, after: Long, restored: String): Boolean
+
     @Query("DELETE FROM sync_choice WHERE playlistId = :pid")
     suspend fun deletePlaylist(pid: Long)
 
@@ -1428,9 +1474,9 @@ interface SyncChoiceDao {
     /** Every category's tick: a TV that loads its categories later takes these. */
     @Query(
         "INSERT OR IGNORE INTO sync_choice SELECT playlistId, :prefix || type, categoryId, " +
-            "CASE included WHEN 1 THEN :on ELSE :off END, 1 FROM category"
+            "CASE included WHEN 1 THEN :on ELSE :off END, :at FROM category"
     )
-    suspend fun seedIncluded(prefix: String, on: String, off: String)
+    suspend fun seedIncluded(prefix: String, on: String, off: String, at: Long)
 
     /** Only categories restricted (or not) other than as they start: [adult] ones start restricted. */
     @Query(

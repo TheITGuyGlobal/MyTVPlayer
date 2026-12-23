@@ -1,5 +1,6 @@
 package com.biskyt.mytvplayer.core.vod
 
+import com.biskyt.mytvplayer.core.epg.CategoryLanguageDetector
 import com.biskyt.mytvplayer.core.epg.ChannelNames
 
 /**
@@ -56,7 +57,10 @@ object LibraryMatch {
 
     /** A channel's country ("UK: BBC One" → gb, else its category's) and its name without prefix or quality tags. */
     private fun channelKey(c: Channel): Pair<String?, String> =
-        (ChannelNames.country(c.name) ?: c.group?.let(ChannelNames::codeCountry)) to ChannelNames.normalize(c.name)
+        (ChannelNames.country(c.name) ?: c.group?.let(::countryOf)) to ChannelNames.normalize(c.name)
+
+    /** The country of a category's language group: both of Canada's groups are one country. */
+    private fun countryOf(group: String) = ChannelNames.codeCountry(if (group == CategoryLanguageDetector.QUEBEC) "CA" else group)
 
     /** Of channels with the same name, the one with the best picture ("[1080p]" before "[720p]"), else the first. */
     private fun best(channels: List<Channel>): Channel? = channels.minByOrNull(::qualityRank)

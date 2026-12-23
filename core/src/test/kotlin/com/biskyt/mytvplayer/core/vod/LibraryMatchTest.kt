@@ -50,6 +50,12 @@ class LibraryMatchTest {
     }
 
     @Test
+    fun `both of Canada's groups are one country for a channel`() {
+        val to = listOf(Channel(10, "TVA", null, "CA"), Channel(11, "TVA", null, "FR"))
+        assertEquals(mapOf(1L to 10L), LibraryMatch.channels(listOf(Channel(1, "TVA", null, "QC")), to))
+    }
+
+    @Test
     fun `a channel matches by country and name, with the best picture, and its guide id only helps`() {
         val to = listOf(
             Channel(10, "UK: SKY SPORTS TENNIS [720p]", "skysportstennis.uk", "UK"),

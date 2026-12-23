@@ -43,6 +43,15 @@ object ChoiceKinds {
     /** A row (playlist 0, never sent) that says the choices from before this version have a row: see SyncedChoices. */
     const val SEEDED = "seeded"
 
+    /**
+     * A row (playlist 0, never sent) for a playlist that came from a backup, its id as the item: its ticks are the
+     * user's, although the backup does not say which of them they chose (see CategoryStore).
+     */
+    const val RESTORED = "restored"
+
+    /** The time of a category's tick that has a row only from the seed: any choice that the user made is later. */
+    const val SEEDED_AT = 1L
+
     const val ON = "1"
     private const val OFF = "0"
 
