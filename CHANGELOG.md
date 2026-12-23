@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.66.4
+
+- Channel names show without a country in front, such as "US - ", when their category names that country.
+
 ## 1.66.3
 
 - Movie and series posters load faster, because the app asks for them at the size that it shows.

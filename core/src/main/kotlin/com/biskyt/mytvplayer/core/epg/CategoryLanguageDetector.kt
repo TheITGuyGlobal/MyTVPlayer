@@ -50,6 +50,31 @@ object CategoryLanguageDetector {
      */
     private val continents = setOf("EU", "AM", "AS")
 
+    /** Whether [code] is a continent's ("EU", "AM", "AS"): a category's country then comes after it ("AM | USA | NEWS"). */
+    fun isContinent(code: String): Boolean = code.uppercase() in continents
+
+    /**
+     * Whether [code] is for more than one country: a continent's, or Africa's, Arabic's or Latin America's ("AF | SOUTH
+     * AFRICA", "AR | EGYPT", "LAT | MEXICO"). A category's country then comes after it.
+     */
+    fun isRegion(code: String): Boolean = code.uppercase().let { it in continents || it in wideGroups }
+
+    /**
+     * The country that a category's [name] says, as ChannelNames.providerCountry gives it, or null. A group of more
+     * than one country is none ("AF" is Africa, not Afghanistan), unless the name has the word of the country whose
+     * code that group has.
+     */
+    fun countryOf(name: String): String? {
+        val group = detect(name) ?: return null
+        if (group !in wideGroups) return ChannelNames.providerCountry(group)
+        return padded(name).let { words -> sameCode.firstOrNull { words.contains(it.first) }?.second }
+    }
+
+    private val wideGroups = setOf("AF", "AR", "LAT")
+
+    // The countries whose code is a wide group's: the word "Argentina" gives the group "AR", which is Arabic.
+    private val sameCode by lazy { listOf("Argentina" to "ar", "Afghanistan" to "af").map { (word, code) -> padded(word) to code } }
+
     // Kurdish has no country: its group is its English name, as an M3U entry's tvg-language gives it (see groupFor).
     private val KURDISH = Locale.forLanguageTag("ku").getDisplayLanguage(Locale.ENGLISH)
 

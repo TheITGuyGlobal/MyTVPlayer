@@ -124,6 +124,14 @@ See also:
       `ChannelEntity.shortName` when a list is read; screens show `shownName`. The guide matching uses the provider's
       `name`, so a change to these rules does not match channels again. When the rules change, bump
       `ShortChannelNames.RULES`: it is in the key of the channel lists only, so films and series are not read again.
+      Since 1.66.4 (the owner, 2026-12-23: "The country prefixes are not needed in the channel names"), a code of 2 to
+      4 letters before " - " goes too, but only when it is the category's own code or its country ("US - COMEDY
+      CENTRAL HD" in "AM | USA | ENTERTAINMENT"): a dash is often part of a channel's own name. A category's country
+      is that of its code, of the code after a region's code (`inner`; a region is a continent, or "AF", "AR" and
+      "LAT"), or the one that the rest of its name says in words ("TR" for "AS | TURKISH", from
+      `CategoryLanguageDetector.detect`). A prefix that says more stays ("LAT - " in a USA category, "RS - " in
+      "EU | EXYU", "EN - " in a UK one). Measured on the owner's five provider lists: 22,464 of one list's 29,038
+      names and 1,716 of another's 45,785 got a short name, and no name lost or changed the one that it had.
 - **Categories named in their own language or script** (1.64.2, the owner's providers, 2026-12-21): `CategoryLanguageDetector`'s
   newer rules (`more`) also read the languages' own words ("SVENSKA", "POLSKA", "ESPAÑA"), more codes ("SCA", "EX",
   "KU", "BG", "SO") and a name in Arabic, Greek or Hebrew letters (`scriptGroup`). A film or series category with no
