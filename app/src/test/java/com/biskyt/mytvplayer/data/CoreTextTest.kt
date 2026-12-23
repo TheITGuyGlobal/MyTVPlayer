@@ -36,6 +36,10 @@ class CoreTextTest {
     fun `adult categories are all named with XXX first, in place of the provider's section code`() {
         val adult = CategoryLanguageDetector.ADULT
         assertEquals("XXX: FOR ADULTS", categoryLabel("18: FOR ADULTS", adult))
+        // A code for the kind of list in front is not shown.
+        assertEquals("EN | DRAMA", categoryLabel("SRS | EN | DRAMA", "UK"))
+        assertEquals("ACTION", categoryLabel("VOD | ACTION", null))
+        assertEquals("XXX: ADULTS", categoryLabel("VOD | ADULTS", adult))
         assertEquals("XXX MOVIES", categoryLabel("GLOBAL: XXX MOVIES", adult))
         assertEquals("XXX: ADULT MOVIES", categoryLabel("GLOBAL | ADULT MOVIES", adult))
         assertEquals("XXX", categoryLabel("UK | XXX", adult))

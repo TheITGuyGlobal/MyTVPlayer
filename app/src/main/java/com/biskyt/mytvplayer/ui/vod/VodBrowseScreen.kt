@@ -34,6 +34,7 @@ import androidx.paging.map
 import com.biskyt.mytvplayer.AppContainer
 import com.biskyt.mytvplayer.R
 import com.biskyt.mytvplayer.data.VodFilter
+import com.biskyt.mytvplayer.data.VodSort
 import com.biskyt.mytvplayer.data.db.CAT_MOVIE
 import com.biskyt.mytvplayer.data.db.CategoryEntity
 import com.biskyt.mytvplayer.data.db.PlaylistEntity
@@ -138,11 +139,23 @@ class VodBrowseViewModel(
     /** The favourites among the titles, marked on their posters. */
     val favouriteIds = c.favourites.of(type)
 
+    /** The order of the titles, for the lists that it applies to (see [VodSort]). */
+    val sort = MutableStateFlow(picked.vodSort[type] ?: VodSort.DEFAULT)
+
+    /** Chooses the next order: the provider's, by title, by rating with the highest first, then the lowest first. */
+    fun nextSort() {
+        val next = VodSort.entries[(sort.value.ordinal + 1) % VodSort.entries.size]
+        picked.vodSort[type] = next
+        sort.value = next
+    }
+
     val items: Flow<PagingData<VodCard>> =
-        combine(activePlaylist, filters.value, query.debounce(250)) { pid, f, q -> Triple(pid, f, q) }
+        combine(activePlaylist, filters.value, query.debounce(250), sort) { pid, f, q, order -> Shown(pid, f, q, order) }
             .distinctUntilChanged()
-            .flatMapLatest { (pid, f, q) -> c.vod.pageCards(type, pid, f, q) }
+            .flatMapLatest { c.vod.pageCards(type, it.playlistId, it.filter, it.query, it.sort) }
             .cachedIn(viewModelScope)
+
+    private data class Shown(val playlistId: Long, val filter: VodFilter, val query: String, val sort: VodSort)
 
     /** The tab this screen comes under. */
     val tab: Tab get() = if (isMovies) Tab.MOVIES else Tab.SERIES
@@ -287,7 +300,22 @@ private fun Header(vm: VodBrowseViewModel, entry: CategoryEntry<VodFilter>?) {
     val total by vm.total.collectAsState()
     val query by vm.query.collectAsState()
     val count = entry?.count ?: total.takeIf { entry?.filter == VodFilter.All }
-    ListHeader(entry?.label.orEmpty(), count, query, { vm.query.value = it }, stringResource(R.string.vod_filter_hint))
+    ListHeader(entry?.label.orEmpty(), count, query, { vm.query.value = it }, stringResource(R.string.vod_filter_hint)) {
+        if (entry?.filter?.sorts == true) SortButton(vm)
+    }
+}
+
+/** Shows the order of the titles, and chooses the next one (see [VodBrowseViewModel.nextSort]). */
+@Composable
+internal fun SortButton(vm: VodBrowseViewModel, modifier: Modifier = Modifier) {
+    val sort by vm.sort.collectAsState()
+    val label = when (sort) {
+        VodSort.DEFAULT -> R.string.vod_sort_default
+        VodSort.TITLE -> R.string.vod_sort_title
+        VodSort.RATING_HIGH -> R.string.vod_sort_rating_high
+        VodSort.RATING_LOW -> R.string.vod_sort_rating_low
+    }
+    PillButton(stringResource(label), vm::nextSort, modifier, compact = true)
 }
 
 @Composable

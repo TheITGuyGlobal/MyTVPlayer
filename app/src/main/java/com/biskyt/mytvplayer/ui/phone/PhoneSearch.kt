@@ -33,6 +33,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.biskyt.mytvplayer.R
 import com.biskyt.mytvplayer.data.ChannelFilter
+import com.biskyt.mytvplayer.data.SearchKind
 import com.biskyt.mytvplayer.data.categoryLabel
 import com.biskyt.mytvplayer.data.db.CAT_MOVIE
 import com.biskyt.mytvplayer.data.db.CAT_SERIES
@@ -53,6 +54,7 @@ import com.biskyt.mytvplayer.ui.common.formatDayTime
 import com.biskyt.mytvplayer.ui.common.isLive
 import com.biskyt.mytvplayer.ui.common.rememberMinuteClock
 import com.biskyt.mytvplayer.ui.common.vodDetails
+import com.biskyt.mytvplayer.ui.search.MoreResults
 import com.biskyt.mytvplayer.ui.search.Picked
 import com.biskyt.mytvplayer.ui.search.ResultOptions
 import com.biskyt.mytvplayer.ui.search.SearchViewModel
@@ -113,6 +115,14 @@ internal fun PhoneSearch(vm: SearchViewModel) {
                 item { Muted(stringResource(message, found.query), Modifier.padding(horizontal = PhoneGutter, vertical = 12.dp)) }
             }
             if (results == null || found.failed) return@LazyColumn
+
+            /** "More results" under the [kind] that has more. */
+            fun more(kind: SearchKind) {
+                if (kind !in results.more) return
+                item(key = "more-$kind") {
+                    MoreResults(Modifier.padding(horizontal = PhoneGutter)) { vm.showMore(kind) }
+                }
+            }
             // Channels, series, films, then TV programmes, as on a TV.
             if (results.channels.isNotEmpty()) {
                 item { PhoneSectionTitle(stringResource(R.string.common_channels)) }
@@ -125,14 +135,18 @@ internal fun PhoneSearch(vm: SearchViewModel) {
                     favouriteChannels,
                     { results.channelCategories[it.categoryId] }
                 ) { play(it.streamId) }
+                more(SearchKind.CHANNELS)
             }
             vodResults(R.string.common_tab_series, CAT_SERIES, results.series, favouriteSeries, pid) { picked = it }
+            more(SearchKind.SERIES)
             vodResults(R.string.common_tab_movies, CAT_MOVIE, results.movies, favouriteMovies, pid) { picked = it }
+            more(SearchKind.MOVIES)
             if (results.programmes.isNotEmpty()) {
                 item { PhoneSectionTitle(stringResource(R.string.search_on_tv)) }
                 items(results.programmes, key = { "p${it.streamId}:${it.startMs}" }) { p ->
                     ProgrammeRow(p, now, { picked = Picked.Channel(p.streamId, p.channelName) }) { play(p.streamId) }
                 }
+                more(SearchKind.PROGRAMMES)
             }
         }
     }

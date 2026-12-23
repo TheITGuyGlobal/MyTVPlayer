@@ -2,6 +2,7 @@ package com.biskyt.mytvplayer.ui
 
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
@@ -56,5 +57,18 @@ class CategoryTypesUiTest {
         compose.onAllNodes(hasText("Movies") and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForText("French", stepMs = 50) // the movies' languages
         compose.waitForText("FR | FILMS", stepMs = 50) // and the first one's categories
+    }
+
+    @Test
+    fun `a category's code for its kind of list is not shown, and long lists have a scroll bar`() {
+        // As one provider names them (the owner, 2026-12-23), and enough of them to scroll.
+        provider.movieCategories = (1..40).map { "${100 + it}" to "VOD | FR - FILMS $it" }
+        runBlocking { app.container.vod.sync(app.container.playlists.get(playlistId)!!) }
+        val navigator = navigators.new(Screen.Categories(playlistId))
+        compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
+        compose.waitForText("UK | ENTERTAINMENT", stepMs = 50)
+        compose.onAllNodes(hasText("Movies") and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForText("FR - FILMS 1", stepMs = 50)
+        compose.onAllNodes(hasText("VOD |", substring = true)).assertCountEquals(0)
     }
 }

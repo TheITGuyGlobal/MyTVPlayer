@@ -9,6 +9,11 @@
     <string name="vod_live_only">This playlist only has live channels. To add movies and series, give its movie or series playlist address in Settings › Playlists.</string>
     <!-- Placeholder of the filter box above the posters. -->
     <string name="vod_filter_hint">Filter by title</string>
+    <!-- A button over the grid of movies or series: it shows their order, and a press chooses the next one. "Default" is the provider's own order. -->
+    <string name="vod_sort_default">Order: default</string>
+    <string name="vod_sort_title">Order: A to Z</string>
+    <string name="vod_sort_rating_high">Order: highest rated</string>
+    <string name="vod_sort_rating_low">Order: lowest rated</string>
     <!-- "Add to favourites" is the name of the button on a movie's or series' page: keep it the same as there. -->
     <string name="vod_no_favourites">No favourites yet. Open a title and choose “Add to favourites”.</string>
     <!-- When no movies or series have been loaded; the two buttons below it follow. Up to 2 lines. -->

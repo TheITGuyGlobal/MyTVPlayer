@@ -19,6 +19,7 @@ import com.biskyt.mytvplayer.container
 import com.biskyt.mytvplayer.data.ChannelFilter
 import com.biskyt.mytvplayer.data.ChannelKinds
 import com.biskyt.mytvplayer.data.VodFilter
+import com.biskyt.mytvplayer.data.VodSort
 import com.biskyt.mytvplayer.ui.common.FocusVisit
 import com.biskyt.mytvplayer.ui.common.KeepsFocus
 import com.biskyt.mytvplayer.ui.common.LocalFocusVisit
@@ -145,6 +146,9 @@ class PickedLists {
     /** The Radio section's list, apart from Live TV's. */
     var radio: ChannelFilter? = null
     val vod = HashMap<String, VodFilter>()
+
+    /** The order chosen for the films' grid and for the series' (by type), while the app is open. */
+    val vodSort = HashMap<String, VodSort>()
 }
 
 /** A tiny back stack: enough for a TV app and much lighter than a navigation library. */

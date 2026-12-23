@@ -135,6 +135,37 @@ class CategoryLanguageDetectorTest {
     }
 
     @Test
+    fun `a code for the kind of list in front is left out, and the rest gives the language`() {
+        mapOf(
+            "SRS | EN | DRAMA" to "UK",
+            "VOD | FR | ACTION" to "FR",
+            "VOD | NETFLIX [DE]" to "DE",
+            "srs - TURKISH" to "TR",
+            "VOD | XXX" to CategoryLanguageDetector.ADULT,
+        ).forEach { (name, group) -> assertEquals(name, group, CategoryLanguageDetector.detect(name)) }
+        // More names of the same provider.
+        mapOf(
+            "SRS | DEUTSCH" to "DE",
+            "VOD | NETHERLAND" to "NL",
+            "SRS | EXYU" to "EXYU",
+            "SRS | RAMADAN KHALIJI 24" to "AR",
+            "AS | KURDISTAN" to "Kurdish",
+            "EU | HUNGARIA" to "HU",
+            "EU | UKRAIN" to "UA",
+            "EU | SWISS | NEWS" to "CH",
+            "VOD | DE - BOLLYWOOD" to "DE",
+        ).forEach { (name, group) -> assertEquals(name, group, CategoryLanguageDetector.detect(name)) }
+        assertNull(CategoryLanguageDetector.detect("VOD | ACTION"))
+        assertEquals("EN | DRAMA", CategoryLanguageDetector.withoutKind("SRS | EN | DRAMA"))
+        assertEquals("ACTION", CategoryLanguageDetector.withoutKind("VOD|ACTION"))
+        // Not a code: a word, or the whole name.
+        assertEquals("VODAFONE TV", CategoryLanguageDetector.withoutKind("VODAFONE TV"))
+        assertEquals("VOD |", CategoryLanguageDetector.withoutKind("VOD |"))
+        // M3U ids stay as they were.
+        assertNull(CategoryLanguageDetector.detectAsBefore("SRS | EN | DRAMA"))
+    }
+
+    @Test
     fun `codes with two meanings, and genres, stay unknown`() {
         // IR is Ireland and Iran, IS Israel and Iceland, LV Latin and Latvia, KO Kosovo and Korean; HR, MU and SPT are
         // horse racing, music and sport.

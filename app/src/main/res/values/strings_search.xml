@@ -10,6 +10,8 @@
 
     <!-- Headings of the result rows. -->
     <string name="search_on_tv">On TV</string>
+    <!-- A button after the last result of a kind: shows the next ones. -->
+    <string name="search_more">More results</string>
 
     <!-- Options for a result (hold OK on it). -->
     <string name="search_open_movie">Open movie</string>

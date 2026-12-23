@@ -3,6 +3,7 @@ package com.biskyt.mytvplayer.data
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mytvplayer.data.db.AppDatabase
+import com.biskyt.mytvplayer.data.db.sortedCards
 import com.biskyt.mytvplayer.testutil.PlainApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -82,5 +83,33 @@ class QueryPlansTest {
         assertTrue(steps.toString(), steps[p].contains("sourceId=? AND xmlId=? AND startMs>?"))
         // The channels that use a guide channel, by the index on it.
         assertTrue(steps.toString(), steps[m].contains("index_channel_epg_mapping_sourceId_xmlId"))
+    }
+
+    @Test
+    fun `film and series search tests the titles in an index that has them, not in the table`() {
+        for (steps in listOf(plan { db.vod().searchMovies(1, "ncis", 31) }, plan { db.vod().searchSeries(1, "ncis", 31) })) {
+            val scan = steps.first { it.contains("playlistId=?") && (it.contains("TABLE movie") || it.contains("TABLE series")) }
+            // Either of the indexes with the title and the category: both are much smaller than the table.
+            assertTrue(steps.toString(), scan.contains("COVERING INDEX") && scan.contains("title_categoryId"))
+        }
+    }
+
+    @Test
+    fun `a grid of all the films or series in a sorted order is read in an index's order, with no sort`() {
+        for (movies in listOf(true, false)) {
+            val orders = mapOf(
+                VodSort.TITLE to "_playlistId_title_categoryId",
+                VodSort.RATING_HIGH to "_playlistId_rating_title_categoryId",
+                VodSort.RATING_LOW to "_playlistId_rating_title_categoryId",
+            )
+            for ((sort, index) in orders) {
+                val query = sortedCards(movies, 1, null, "", sort)
+                val steps = db.openHelper.readableDatabase.query("EXPLAIN QUERY PLAN ${query.sql}").use { c ->
+                    buildList { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("detail"))) }
+                }
+                assertTrue("$sort $steps", steps.first().contains(index))
+                assertFalse("$sort $steps", steps.any { it.contains("ORDER BY") })
+            }
+        }
     }
 }

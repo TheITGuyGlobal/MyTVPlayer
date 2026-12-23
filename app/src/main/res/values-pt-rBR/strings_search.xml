@@ -6,6 +6,8 @@
     <string name="search_nothing_found">Nada encontrado para “%1$s”.</string>
 
     <string name="search_on_tv">Na TV</string>
+    <!-- A button after the last result of a kind: shows the next ones. -->
+    <string name="search_more">Mais resultados</string>
 
     <string name="search_open_movie">Abrir filme</string>
     <string name="search_open_series">Abrir série</string>

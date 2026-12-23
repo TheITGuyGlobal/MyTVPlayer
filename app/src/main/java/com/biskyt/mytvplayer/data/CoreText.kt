@@ -99,12 +99,13 @@ fun programmeTitle(title: String): String = title.ifBlank { appString(R.string.c
 
 /**
  * A category's name as the playlist gives it, or the app's "No category" (in its language) for entries in none. An adult
- * category ([lang] is [CategoryLanguageDetector.ADULT]) is named [adultLabel], so they all start with "XXX".
+ * category ([lang] is [CategoryLanguageDetector.ADULT]) is named [adultLabel], so they all start with "XXX". A code for
+ * the kind of list in front ("SRS |", "VOD |") is left out: the tab says it (the owner, 2026-12-23).
  */
 fun categoryLabel(name: String, lang: String?): String = when {
     name.isEmpty() -> appString(R.string.data_ungrouped)
-    lang == CategoryLanguageDetector.ADULT -> adultLabel(name)
-    else -> name
+    lang == CategoryLanguageDetector.ADULT -> adultLabel(CategoryLanguageDetector.withoutKind(name))
+    else -> CategoryLanguageDetector.withoutKind(name)
 }
 
 /**

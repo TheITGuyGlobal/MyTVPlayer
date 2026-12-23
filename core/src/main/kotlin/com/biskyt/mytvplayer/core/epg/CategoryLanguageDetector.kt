@@ -100,8 +100,16 @@ object CategoryLanguageDetector {
     /** Whether [code] is a language/country code providers put in front of names ("EN", "UK", "FRA"…). */
     fun isLanguageCode(code: String): Boolean = code.uppercase().let { it in aliases || it in groups }
 
+    // A code for the kind of list in front of a name, which the list's own tab says already: "SRS | EN | DRAMA",
+    // "VOD | ACTION" (the owner's provider, 2026-12-23).
+    private val kindCode = Regex("""^\s*(?:SRS|VOD)\s*[|:\-]\s*""", RegexOption.IGNORE_CASE)
+
+    /** [categoryName] without a code for its kind of list in front ("SRS |" for series, "VOD |" for films): for display. */
+    fun withoutKind(categoryName: String): String = categoryName.replaceFirst(kindCode, "").ifBlank { categoryName }
+
     /** The category's group: [ADULT] for adult sections, whatever their language, else its language or country. */
-    fun detect(categoryName: String): String? {
+    fun detect(name: String): String? {
+        val categoryName = withoutKind(name)
         if (adult.containsMatchIn(categoryName)) return ADULT
         val lead = leading.find(categoryName)
         val code = lead?.groupValues?.get(1)?.uppercase()
@@ -209,6 +217,11 @@ object CategoryLanguageDetector {
         "Polski" to "PL", "Polskie" to "PL", "Espana" to "ES", "Hindi" to "IN", "Indian" to "IN", "Somali" to "SO",
         "Kurdish" to KURDISH, "Norge" to "NO", "Quebec" to "CA", "Latino" to "LAT", "Romanian" to "RO", "Russian" to "RU",
         "Africa" to "AF",
+        // Since 1.65.0 (the owner's provider, 2026-12-23): "SRS | DEUTSCH", "VOD | NETHERLAND", "SRS | EXYU", "SRS |
+        // RAMADAN 2022" (series for Ramadan are Arabic), "AS | KURDISTAN", "EU | HUNGARIA", "EU | UKRAIN", "EU | SWISS |
+        // NEWS".
+        "Deutsch" to "DE", "Netherland" to "NL", "Exyu" to "EXYU", "Ramadan" to "AR", "Kurdistan" to KURDISH,
+        "Hungaria" to "HU", "Ukrain" to "UA", "Swiss" to "CH",
     ).map { (name, code) -> padded(name) to code }
 
     /**

@@ -132,6 +132,8 @@ See also:
   Since 1.64.3, a code in brackets at the end of a name ("MOVIES 2021 [EN]") counts when the rest of the name gives no
   group. Since 1.64.4 (the owner, 2026-12-22), it comes before "Bollywood", a film industry and not a language
   (`industryWords`): "FILME BOLLYWOOD [DE]" is German.
+  Since 1.65.0 (the owner's provider, 2026-12-23), a code for the kind of list in front of a name ("SRS |" for series,
+  "VOD |" for films) is left out before the name is read, and is not shown (`withoutKind`, in `categoryLabel`).
   New words and codes go only in the newer rules: the old ones (`detectAsBefore`) make M3U category ids.
 - **Category columns are in A to Z order** of the names shown (`distinctLabels`), after the fixed entries (the owner,
   2026-11-03).
@@ -330,6 +332,27 @@ These are built in already. Keep them when changing the areas they cover.
   beside it), so the TV keeps a box changed there since; a box emptied on the phone empties the form's. What the page sends only fills in
   the form: the user checks it and saves on the TV (`PlaylistPhone.kt`). The TMDB key's page stays empty, and ignores a
   blank key. Tests serve the page on the loopback address (`AppContainer.phoneAddress`).
+- **Search** (1.65.0, the owner, 2026-12-23; `data/SearchRepository.kt`):
+  - Each kind (channels, series, movies, TV programmes) shows 30 results (`SearchLimits.STEP`). A kind with more has
+    "More results" after its last one, which shows 30 more. The first new result then takes the focus.
+  - The closest matches come first (`CHANNEL_CLOSENESS`, `TITLE_CLOSENESS` in Daos.kt): the whole name, then a name
+    that starts with the text, then a later word that starts with it, then the rest, each in the list's order. "NCIS"
+    comes before "NCIS Sydney". A channel is ranked by the name shown, and the channel with a typed number comes first.
+    TV programmes stay in order of time.
+  - Each word typed must be in the name, in the order typed, with anything between them (`searchArg`): "sky tennis"
+    finds "Sky Sports Tennis", and "rob romesh" finds "Rob and Romesh Vs".
+  - A film or series search tests every title (LIKE cannot use an index): about 90 ms for 200,000 films on a PC,
+    whatever the text. It reads them from an index that has the title and the category, not from the table.
+- **Order of the Movies and Series grids** (1.65.0, the owner, 2026-12-23; `VodSort`, `sortedCards` in Daos.kt): a
+  button over the grid goes through Default (the provider's order), A to Z, highest rated and lowest rated. It applies
+  to All and to a category, not to Favourites or the newest, and is kept while the app is open.
+  - All the titles are read in the order of an index (database version 21: `playlistId, title, categoryId` and
+    `playlistId, rating DESC, title, categoryId`), so no page sorts 200,000 films. The category is in the indexes so
+    that the rows a page skips are not read from the table. A category's titles are read from its own index and sorted.
+  - "Lowest rated" leaves out the titles with no rating, which would all come first, and equal ratings are from Z to A
+    there (the index read from its end). `QueryPlansTest` checks these plans.
+- **Scroll bars** (1.65.0, the owner, 2026-12-23): the lists of Settings › Categories have one (`ui/common/ScrollBar.kt`,
+  `Modifier.scrollBar`), always there while the list does not fit, to show how long the list is.
 - **Text fields are built for a TV remote:**
   - Server addresses get no autocorrect or capitals.
   - Passwords are shown, not hidden.
