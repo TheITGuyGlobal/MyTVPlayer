@@ -423,7 +423,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         c.sync.refreshAllNow()
         // Storage housekeeping: everything else (logos, programmes, recents) is size- or age-limited as it is written.
         c.epg.deleteOrphanFiles()
-        c.db.compactIfWorthwhile()
+        c.epg.compact()
         return Result.success()
     }
 }

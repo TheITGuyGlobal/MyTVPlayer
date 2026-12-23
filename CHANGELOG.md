@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.64.6
+
+- A guide update writes only the programmes that are new or changed.
+- A guide update with a changed channel list matches the channels much faster.
+
 ## 1.64.5
 
 - Programme search is much faster on large playlists.
