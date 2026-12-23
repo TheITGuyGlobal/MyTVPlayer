@@ -77,6 +77,9 @@ fun TvCanvas(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDensity provides rememberCanvasDensity(), LocalFormFactor provides FormFactor.TV, content = content)
 }
 
+/** How many pixels one unit of the 1280-unit canvas takes, in a window [widthPx] wide. */
+internal fun canvasScale(widthPx: Int): Float = widthPx / DESIGN_WIDTH
+
 /**
  * The density that makes the 1280-unit canvas span the window's width (see MyTvTheme), or the screen's own density when
  * [canvas] is false or the window has no width yet.
@@ -86,6 +89,6 @@ internal fun rememberCanvasDensity(canvas: Boolean = true): Density {
     val density = LocalDensity.current
     val widthPx = LocalWindowInfo.current.containerSize.width
     return remember(density, widthPx, canvas) {
-        if (canvas && widthPx > 0) Density(widthPx / DESIGN_WIDTH, density.fontScale) else density
+        if (canvas && widthPx > 0) Density(canvasScale(widthPx), density.fontScale) else density
     }
 }

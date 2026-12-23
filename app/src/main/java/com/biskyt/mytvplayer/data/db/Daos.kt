@@ -254,6 +254,13 @@ private const val CHANNEL_CLOSENESS =
     "CASE WHEN $SHOWN_NAME $IS_Q THEN 0 WHEN $SHOWN_NAME $STARTS_Q THEN 1 WHEN $SHOWN_NAME $WORD_Q THEN 2 ELSE 3 END"
 private const val TITLE_CLOSENESS = "CASE WHEN title $IS_Q THEN 0 WHEN title $STARTS_Q THEN 1 WHEN title $WORD_Q THEN 2 ELSE 3 END"
 
+/**
+ * Not a section title. Providers put titles among a list's channels ("##### ENTERTAINMENT #####": 1,222 of the 29,038
+ * channels of the owner's provider, 2026-12-23). They stay in the channel lists, where they divide a long list, and
+ * are left out of the search results.
+ */
+private const val NOT_A_TITLE = "TRIM(name) NOT LIKE '##%##'"
+
 /** A channel matches a typed filter by name, or by the start of its number. Shared by the lists and search. */
 private const val CHANNEL_MATCH = "(name $LIKE_Q OR $NUMBER_MATCH)"
 
@@ -298,14 +305,15 @@ interface ChannelDao {
      */
     @Query(
         """SELECT * FROM channel WHERE playlistId = :pid AND hidden = 0 AND $CHANNEL_SEARCHABLE AND $KIND
-           AND $CHANNEL_MATCH
+           AND $CHANNEL_MATCH AND $NOT_A_TITLE
            ORDER BY CASE WHEN number > 0 AND CAST(number AS TEXT) = :q THEN 0 ELSE 1 END, $CHANNEL_CLOSENESS, position, name
            LIMIT :limit"""
     )
     suspend fun search(pid: Long, q: String, limit: Int, kinds: List<Boolean>): List<ChannelEntity>
 
     @Query(
-        "SELECT * FROM channel WHERE playlistId = :pid AND hidden = 0 AND $CHANNEL_SEARCHABLE AND $KIND AND $NUMBER_MATCH ORDER BY number LIMIT :limit"
+        """SELECT * FROM channel WHERE playlistId = :pid AND hidden = 0 AND $CHANNEL_SEARCHABLE AND $KIND AND $NUMBER_MATCH
+           AND $NOT_A_TITLE ORDER BY number LIMIT :limit"""
     )
     suspend fun searchNumber(pid: Long, q: String, limit: Int, kinds: List<Boolean>): List<ChannelEntity>
 

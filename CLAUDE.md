@@ -142,6 +142,8 @@ See also:
   Since 1.66.1 (the owner, 2026-12-23), French Canadian has a group of its own, `QUEBEC` ("QC"), not English Canada's
   "CA": a Canadian or French name that says Quebec, or both Canada and French ("CA| FRENCH"). It is not in `groups`,
   which make M3U ids. A French Canadian device starts with it.
+  Since 1.66.3 (the owner's provider, 2026-12-23), `detect` takes a no-break space in a name as a space (`oddSpaces`:
+  the JVM's regex does not, Android's does), and "IS" after "EU" is Iceland (`inContinent`).
   New words and codes go only in the newer rules: the old ones (`detectAsBefore`) make M3U category ids.
 - **Category columns are in A to Z order** of the names shown (`distinctLabels`), after the fixed entries (the owner,
   2026-11-03).
@@ -200,6 +202,21 @@ See also:
   packs again is unpacked once. Nothing checks the packed data as it downloads. So when the programme read fails, the
   file's version tags are deleted (`EpgRepository`), and the next update downloads it again: before, a file cut short
   stayed as "not changed".
+- **A guide that ends soon** (1.66.3, the owner's provider, 2026-12-23: a new file each day at 12:00 UTC, which ends
+  24 hours later): an update of the guides that are out of date also asks for a guide whose stored programmes end
+  within the hour (`EpgRepository.endsSoon`), 2 hours after its last read, and after the last time that it was asked
+  for, at the earliest. Before, such a guide was empty from its end until 20 hours after its last read. Only a guide
+  whose server gave a version tag (`GuideFiles.hasVersion`): that server can say "not changed", which costs one small
+  request, and nothing is read again then. A server without one sends the whole file each time, so its guide keeps the
+  daily read, as does a guide that had nothing ahead when it was read. The app also asks as it opens
+  (`SyncManager.updateGuidesThatEndSoon`, from `firstScreen`), because its other updates start only 12 hours after the
+  last one. While the app stays open, the daily update is the next time.
+- **Posters from TMDB at the size shown** (1.66.3): a provider's poster address asks TMDB for 600 by 900 (188 KB for
+  one poster, and 70 KB at 342 wide). `PictureSize.fitted` (core) changes that size in the address to the smallest of
+  TMDB's widths that is large enough. Only "w600_and_h900_bestv2", which is a poster by its name: another size can be
+  a wide picture, which needs its height to fill a poster's box. `ImageWithInitials` uses it. The background of the
+  card with focus (`shownPicture`) and the launcher's pictures (`LauncherImages.open`) must read the same address, or
+  they download the picture again at another size. The title pages use the address as the provider gives it.
 - **A guide update reads the programmes that did not change, and writes only the others** (1.64.6, `ProgrammeWriter`).
   Up to 1.64.5, each unchanged programme got the update's stamp, which wrote its whole row again: 49 MB for 300,000
   programmes with nothing new. Now only new and changed rows carry the update's stamp. `deleteOthers` deletes the rows
@@ -351,6 +368,9 @@ These are built in already. Keep them when changing the areas they cover.
     finds "Sky Sports Tennis", and "rob romesh" finds "Rob and Romesh Vs".
   - A film or series search tests every title (LIKE cannot use an index): about 90 ms for 200,000 films on a PC,
     whatever the text. It reads them from an index that has the title and the category, not from the table.
+  - Section titles among the channels ("##### ENTERTAINMENT #####", in four of the owner's five provider lists) are
+    left out of the search results, also for a typed number (1.66.3, `NOT_A_TITLE` in Daos.kt). They stay in the
+    channel lists, where they divide a long list.
   - A channel's name shows in full (1.66.2, the owner, 2026-12-23): bold, over its category, which is smaller and
     dimmer. On a TV it has three lines (60 letters: 9 of 10 names in the owner's lists), and a longer name scrolls while
     its card has focus (`FoundName` in ChannelCard.kt). On a phone it takes the lines that it needs.

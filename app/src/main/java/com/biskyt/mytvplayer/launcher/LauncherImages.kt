@@ -13,9 +13,13 @@ import coil3.SingletonImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import com.biskyt.mytvplayer.core.net.PictureSize
+import com.biskyt.mytvplayer.ui.common.POSTER_WIDTH
+import com.biskyt.mytvplayer.ui.theme.canvasScale
 import java.io.File
 import java.io.FileNotFoundException
 import java.security.MessageDigest
+import kotlin.math.roundToInt
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -69,7 +73,10 @@ object LauncherImages {
 
     /** The picture for [key], read only; null if the key is not a card's, or the picture can't be had. */
     internal fun open(context: Context, key: String): ParcelFileDescriptor? {
-        val url = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null) ?: return null
+        val given = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null) ?: return null
+        // A poster at the size that Home shows it at on a TV (see PictureSize): Home's copy is then in the cache already.
+        val homeWidth = (POSTER_WIDTH.value * canvasScale(context.resources.displayMetrics.widthPixels)).roundToInt()
+        val url = PictureSize.fitted(given, homeWidth)
         val loader = SingletonImageLoader.get(context)
         return cached(loader, url) ?: run {
             // The cache's key is the address, as for the app's screens.

@@ -249,6 +249,14 @@ class SyncManager(
         }
 
     /**
+     * Asks for [playlistId]'s guides that end soon (see EpgRepository.endsSoon), if it has any. The app does this as
+     * it opens: its other updates start only 12 hours after the last one, and such a guide can be empty before then.
+     */
+    fun updateGuidesThatEndSoon(playlistId: Long): Job = scope.launch {
+        if (epg.endsSoon(playlistId)) updateOutOfDateGuides(playlistId)
+    }
+
+    /**
      * After the ticked categories of [types] changed: the channels when live TV's did (see [refreshChannels]), and movies
      * and series when theirs did. With [guides] (a guide switched on), the guides that are out of date too. With
      * [rematch] (the guides' order changed), the channels are matched to them again.

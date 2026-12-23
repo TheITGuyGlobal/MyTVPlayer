@@ -71,6 +71,28 @@ class GuideRefreshTest {
     }
 
     @Test
+    fun `a guide whose programmes end within the hour is asked for again, 2 hours after its last read at the earliest`() {
+        // Its server gave a version tag for the file kept: it can say "not changed".
+        val files = GuideFiles(context.cacheDir.resolve("refresh-epg"))
+        files.source(0).apply { parentFile!!.mkdirs() }.writeText("")
+        files.meta(0).writeText("http://guide\n\"tag\"\n\n")
+        // The owner's provider, 2026-12-23: read in the evening, its file ends at 12:00 the next day.
+        assertFalse(epg.endsSoon(guide(readAgo = 12 * HOUR, ahead = 16 * HOUR)))
+        assertTrue(epg.endsSoon(guide(readAgo = 15 * HOUR + HOUR / 2, ahead = 16 * HOUR)))
+        assertTrue(epg.endsSoon(guide(readAgo = 18 * HOUR, ahead = 16 * HOUR)))
+        // Read half an hour before its end: not asked for again at once.
+        assertFalse(epg.endsSoon(guide(readAgo = HOUR, ahead = HOUR / 2)))
+        assertTrue(epg.endsSoon(guide(readAgo = 2 * HOUR + 1, ahead = HOUR / 2)))
+        // A guide that had nothing ahead when it was read (an old file, or no programmes) keeps the daily read.
+        assertFalse(epg.endsSoon(guide(readAgo = 3 * HOUR, ahead = -HOUR)))
+        assertFalse(epg.endsSoon(guide(readAgo = 3 * HOUR, ahead = 0).copy(programmesUntil = 0)))
+        assertFalse(epg.endsSoon(EpgSourceEntity(name = "Guide", url = "http://guide")))
+        // A server that gave no tag sends the whole file each time: its guide keeps the daily read.
+        files.meta(0).writeText("http://guide\n\n\n")
+        assertFalse(epg.endsSoon(guide(readAgo = 18 * HOUR, ahead = 16 * HOUR)))
+    }
+
+    @Test
     fun `a guide whose channels have no programmes is read daily`() {
         assertFalse(epg.isOutOfDate(guide(readAgo = 12 * HOUR, ahead = 0).copy(programmesUntil = 0)))
         assertTrue(epg.isOutOfDate(guide(readAgo = 21 * HOUR, ahead = 0).copy(programmesUntil = 0)))

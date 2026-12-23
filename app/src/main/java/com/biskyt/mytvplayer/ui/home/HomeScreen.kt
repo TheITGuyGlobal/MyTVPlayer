@@ -90,6 +90,7 @@ import com.biskyt.mytvplayer.ui.common.onAnyTouch
 import com.biskyt.mytvplayer.ui.common.raiseOnFocus
 import com.biskyt.mytvplayer.ui.common.rememberMinuteClock
 import com.biskyt.mytvplayer.ui.common.settleFor
+import com.biskyt.mytvplayer.ui.common.shownPicture
 import com.biskyt.mytvplayer.ui.common.sidewaysOnly
 import com.biskyt.mytvplayer.ui.common.titledRow
 import com.biskyt.mytvplayer.ui.common.vodActions
@@ -630,7 +631,7 @@ private fun CarryOnCard(p: WatchProgressEntity, modifier: Modifier, onLongClick:
         onLongClick,
         modifier,
         listOf(p.title, left),
-        ambient = AmbientSource.picture(p.imageUrl),
+        ambient = AmbientSource.picture(shownPicture(p.imageUrl)),
         poster = {
             Box {
                 // (Its initials, shown until the picture loads, are not read: the card's texts are.)

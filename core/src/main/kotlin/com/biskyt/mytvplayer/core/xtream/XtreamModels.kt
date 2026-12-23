@@ -41,6 +41,12 @@ internal fun JsonObject.str(key: String): String? = when (val v = this[key]) {
     else -> null
 }
 
+/**
+ * A picture's address, without spaces around it: a few addresses of the owner's provider start with one (2026-12-23),
+ * and the picture does not load with it.
+ */
+internal fun JsonObject.address(key: String): String? = str(key)?.trim()
+
 internal fun JsonObject.long(key: String): Long? = str(key)?.let { it.toLongOrNull() ?: it.toDoubleOrNull()?.toLong() }
 
 internal fun JsonObject.int(key: String): Int? = long(key)?.toInt()
@@ -66,7 +72,7 @@ internal fun JsonElement.toLiveStream(): XtreamLiveStream? {
         // None: its number as the list shows it (or its id), which needs no translating.
         name = o.str("name")?.trim() ?: "#${number.takeIf { it > 0 } ?: id}",
         categoryId = o.str("category_id") ?: "",
-        logoUrl = o.str("stream_icon"),
+        logoUrl = o.address("stream_icon"),
         epgChannelId = o.str("epg_channel_id"),
         archiveDays = archiveDays(o),
         radio = o.str("stream_type") == "radio_streams"

@@ -3,6 +3,14 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.66.3
+
+- Movie and series posters load faster, because the app asks for them at the size that it shows.
+- The TV guide looks for a newer file when its programmes end within the hour.
+- Search results leave out the section titles that some providers put among the channels.
+- Category names with no-break spaces get their language.
+- Picture addresses lose the spaces around them.
+
 ## 1.66.2
 
 - Channels in the search results show their full names, with the category in smaller text under them.

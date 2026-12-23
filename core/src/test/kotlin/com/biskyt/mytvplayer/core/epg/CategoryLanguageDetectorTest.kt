@@ -183,6 +183,18 @@ class CategoryLanguageDetectorTest {
     }
 
     @Test
+    fun `no-break spaces in a name count as spaces, and a code with two meanings has one after its continent`() {
+        // The owner's provider, 2026-12-23.
+        assertEquals("ES", CategoryLanguageDetector.detect("EU\u00A0|\u00A0ES\u00A0|\u00A0RADIO"))
+        assertEquals("PT", CategoryLanguageDetector.detect("EU\u00A0|\u00A0PT\u00A0|\u00A0ESPORTES"))
+        assertEquals("CA", CategoryLanguageDetector.detect("AM | CA\u00A0|\u00A0NHL PPV"))
+        assertEquals("IS", CategoryLanguageDetector.detect("EU | IS | VIAPLAY PPV"))
+        assertEquals("IS", CategoryLanguageDetector.detect("EU | IS | ICELAND"))
+        // Not without the continent.
+        assertNull(CategoryLanguageDetector.detect("IS | SPORT"))
+    }
+
+    @Test
     fun `codes with two meanings, and genres, stay unknown`() {
         // IR is Ireland and Iran, IS Israel and Iceland, LV Latin and Latvia, KO Kosovo and Korean; HR, MU and SPT are
         // horse racing, music and sport.
