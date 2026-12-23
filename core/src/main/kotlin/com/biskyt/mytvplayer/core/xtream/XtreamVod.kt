@@ -72,8 +72,8 @@ private fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject
 
 /** The first URL of a field that panels send either as a string or as an array of strings. */
 private fun JsonObject.firstUrl(key: String): String? = when (val v = this[key]) {
-    is JsonArray -> (v.firstOrNull() as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
-    else -> str(key)
+    is JsonArray -> (v.firstOrNull() as? JsonPrimitive)?.content?.trim()?.takeIf { it.isNotEmpty() }
+    else -> address(key)
 }
 
 private val yearPattern = Regex("""(19|20)\d{2}""")
@@ -110,7 +110,7 @@ internal fun JsonElement.toMovie(): XtreamMovie? {
         number = o.int("num") ?: 0,
         name = o.str("name")?.trim() ?: "#$id", // none: its number, which needs no translating
         categoryId = o.str("category_id") ?: "",
-        posterUrl = o.str("stream_icon"),
+        posterUrl = o.address("stream_icon"),
         rating = o.double("rating"),
         added = o.long("added") ?: 0,
         extension = o.str("container_extension") ?: "mp4"
@@ -125,7 +125,7 @@ internal fun JsonElement.toSeries(): XtreamSeries? {
         number = o.int("num") ?: 0,
         name = o.str("name")?.trim() ?: "#$id",
         categoryId = o.str("category_id") ?: "",
-        coverUrl = o.str("cover"),
+        coverUrl = o.address("cover"),
         rating = o.double("rating"),
         year = yearOf(o.str("releaseDate") ?: o.str("release_date")),
         lastModified = o.long("last_modified") ?: 0
@@ -143,7 +143,7 @@ private fun JsonObject?.toDetails(): VodDetails {
         year = yearOf(o.str("releasedate") ?: o.str("releaseDate") ?: o.str("release_date")),
         durationSec = o.int("duration_secs") ?: o.int("episode_run_time")?.times(60),
         backdropUrl = o.firstUrl("backdrop_path"),
-        posterUrl = o.str("movie_image") ?: o.str("cover"),
+        posterUrl = o.address("movie_image") ?: o.address("cover"),
         rating = o.double("rating"),
         tmdbId = (o.int("tmdb_id") ?: o.int("tmdb"))?.takeIf { it > 0 },
         trailer = youTubeId(o.str("youtube_trailer"))
@@ -184,7 +184,7 @@ internal fun JsonElement.toSeriesDetails(): SeriesDetails? {
             extension = e.str("container_extension") ?: "mp4",
             plot = info?.str("plot"),
             durationSec = info?.int("duration_secs"),
-            imageUrl = info?.str("movie_image"),
+            imageUrl = info?.address("movie_image"),
             airDate = dateOf(info?.str("air_date")) ?: dateOf(info?.str("releasedate"))
         )
     }.sortedWith(compareBy({ it.season }, { it.number }))

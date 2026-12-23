@@ -109,7 +109,9 @@ object CategoryLanguageDetector {
 
     /** The category's group: [ADULT] for adult sections, whatever their language, else its language or country. */
     fun detect(name: String): String? {
-        val categoryName = withoutKind(name)
+        // A provider's name can have no-break spaces (the owner's providers, 2026-12-23, in "EU | ES | RADIO"), which
+        // the rules take as part of a word. Android's regex takes them as spaces, the JVM's does not.
+        val categoryName = withoutKind(name.replace(oddSpaces, " "))
         if (adult.containsMatchIn(categoryName)) return ADULT
         return frenchCanadian(categoryName, detectLanguage(categoryName))
     }
@@ -127,6 +129,9 @@ object CategoryLanguageDetector {
         val both = if (group == "CA") names(frenchWords) else names(canadaWords) || frCa.containsMatchIn(categoryName)
         return if (both || names(quebecWords)) QUEBEC else group
     }
+
+    // Spaces that are not the plain one: no-break, thin and wide ones.
+    private val oddSpaces = Regex("""[\u00A0\u2000-\u200A\u202F\u3000]""")
 
     private val frCa = Regex("""\bFR[-_/]CA\b""", RegexOption.IGNORE_CASE)
 
@@ -150,8 +155,15 @@ object CategoryLanguageDetector {
         if (region !in continents && rest.trimStart().startsWith('[') && code in bracketCodes) {
             return detectIn(rest, more = true, code = null, end = bracketCodes[code])
         }
-        return GLOBAL.takeIf { moreAliases[code] == GLOBAL } ?: detectIn(rest, more = true, code, end) ?: moreAliases[region]
+        return GLOBAL.takeIf { moreAliases[code] == GLOBAL }
+            ?: inContinent[region]?.get(code)
+            ?: detectIn(rest, more = true, code, end)
+            ?: moreAliases[region]
     }
+
+    // A code with two meanings has one after its continent (the owner's provider, 2026-12-23): "EU | IS | VIAPLAY PPV"
+    // is Iceland, not Israel.
+    private val inContinent = mapOf("EU" to mapOf("IS" to "IS"))
 
     // A code's group by the rules up to 1.8.14, and by those since.
     private fun oldCode(code: String) = aliases[code] ?: code.takeIf { it in groups }

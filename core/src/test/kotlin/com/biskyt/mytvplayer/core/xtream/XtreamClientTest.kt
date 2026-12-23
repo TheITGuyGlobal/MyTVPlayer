@@ -123,7 +123,7 @@ class XtreamClientTest {
             MockResponse().setBody(
                 """[
                   {"num":1,"name":"UK: ARENA 1 HD","stream_id":"101","stream_icon":"","epg_channel_id":null,"category_id":"5","tv_archive":1,"tv_archive_duration":"7"},
-                  {"num":"2","name":" Kite Kids ","stream_id":102,"stream_icon":"http://x/logo.png","epg_channel_id":"kite.uk","category_id":5,"tv_archive":"0"},
+                  {"num":"2","name":" Kite Kids ","stream_id":102,"stream_icon":" http://x/logo.png ","epg_channel_id":"kite.uk","category_id":5,"tv_archive":"0"},
                   {"num":3,"name":"US: NBC","stream_id":103,"category_id":5,"tv_archive":1,"tv_archive_duration":""},
                   {"num":4,"name":"  ","stream_id":104,"category_id":5,"stream_type":"radio_streams"},
                   {"name":"broken, no id"}
@@ -219,7 +219,7 @@ class XtreamClientTest {
     fun `movies and series lists stream with tolerant types`() = runTest {
         server.enqueue(
             MockResponse().setBody(
-                """[{"num":1,"name":"EN - Dune (2021)","stream_id":"501","stream_icon":"http://p/d.jpg","rating":"8.1",
+                """[{"num":1,"name":"EN - Dune (2021)","stream_id":"501","stream_icon":" http://p/d.jpg","rating":"8.1",
                    "added":"1700000000","category_id":"10","container_extension":"mkv"},
                    {"name":"broken, no id"},
                    {"num":2,"name":"Up","stream_id":502,"rating":"","added":null,"category_id":10}]"""

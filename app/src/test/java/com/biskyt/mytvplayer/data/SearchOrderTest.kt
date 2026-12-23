@@ -84,6 +84,20 @@ class SearchOrderTest {
     }
 
     @Test
+    fun `a section title among the channels is not a search result`() = runBlocking {
+        fun channel(id: Long, name: String) = ChannelEntity(1, id, id.toInt(), name, "1", null, null, 0)
+        // The owner's providers, 2026-12-23: a title has "#" signs around it, and sometimes a space after them.
+        db.channels().upsert(
+            listOf(channel(1, "##### NEWS #####"), channel(2, "### US - NEWS ### "), channel(3, "News #1"), channel(4, "## News"))
+        )
+        assertEquals(listOf("News #1", "## News"), search.search(1, "news")!!.channels.map { it.name })
+        // Nor for a typed channel number: 1 and 2 are titles.
+        db.channels().upsert(listOf(ChannelEntity(1, 10, 10, "Ten", "1", null, null, 0)))
+        assertEquals(listOf("Ten"), search.search(1, "1")!!.channels.map { it.name })
+        assertEquals(emptyList<String>(), search.search(1, "2")!!.channels.map { it.name })
+    }
+
+    @Test
     fun `each word must be in the name, in the order typed, with anything between them`() = runBlocking {
         db.vod().insertSeries(
             listOf(

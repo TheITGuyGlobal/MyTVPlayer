@@ -48,6 +48,7 @@ import com.biskyt.mytvplayer.ui.common.ProgressLine
 import com.biskyt.mytvplayer.ui.common.RatingBadge
 import com.biskyt.mytvplayer.ui.common.Tab
 import com.biskyt.mytvplayer.ui.common.rememberMinuteClock
+import com.biskyt.mytvplayer.ui.common.shownPicture
 import com.biskyt.mytvplayer.ui.common.vodDetails
 import com.biskyt.mytvplayer.ui.home.HomeTile
 import com.biskyt.mytvplayer.ui.home.HomeViewModel
@@ -76,7 +77,7 @@ fun PhoneHome(vm: HomeViewModel) {
     val wide = LocalFormFactor.current == FormFactor.UNFOLDED
     // A touch moves no focus: the background follows the first card shown until a card is touched.
     val ambience = LocalAmbience.current
-    val firstPicture = carryOn.firstOrNull()?.imageUrl
+    val firstPicture = shownPicture(carryOn.firstOrNull()?.imageUrl, PHONE_POSTER_WIDTH)
     LaunchedEffect(firstPicture) { if (ambience != null && ambience.source == null) ambience.source = AmbientSource.picture(firstPicture) }
     PhoneScaffold(Tab.HOME, stringResource(R.string.app_name), actions = {
         // The rail has Settings of its own.
@@ -184,10 +185,9 @@ internal fun PhonePoster(
     onLongClick: () -> Unit,
     onClick: () -> Unit
 ) {
+    val ambient = AmbientSource.picture(shownPicture(imageUrl, width))
     Column(
-        Modifier.width(
-            width
-        ).clip(RoundedCornerShape(10.dp)).touchCard(LocalAmbience.current, AmbientSource.picture(imageUrl), onLongClick, onClick),
+        Modifier.width(width).clip(RoundedCornerShape(10.dp)).touchCard(LocalAmbience.current, ambient, onLongClick, onClick),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Box {

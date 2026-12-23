@@ -21,6 +21,7 @@ import com.biskyt.mytvplayer.ui.common.glowRoom
 import com.biskyt.mytvplayer.ui.common.glowRoomPadding
 import com.biskyt.mytvplayer.ui.common.raiseOnFocus
 import com.biskyt.mytvplayer.ui.common.rememberFirstFocus
+import com.biskyt.mytvplayer.ui.common.shownPicture
 import com.biskyt.mytvplayer.ui.theme.BoardStyle
 import com.biskyt.mytvplayer.ui.theme.MEDIUM
 import com.biskyt.mytvplayer.ui.theme.Palette
@@ -57,7 +58,7 @@ internal fun TitleCard(title: String, imageUrl: String?, line: String?, modifier
         modifier,
         listOfNotNull(title, line),
         width = POSTER,
-        ambient = AmbientSource.picture(imageUrl),
+        ambient = AmbientSource.picture(shownPicture(imageUrl, POSTER)),
         // (Its initials, shown until the picture loads, are not read: the card's texts are.)
         poster = { Poster(imageUrl, title, POSTER, Modifier.clearAndSetSemantics {}) }
     ) { focused ->

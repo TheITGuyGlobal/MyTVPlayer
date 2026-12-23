@@ -228,6 +228,8 @@ private suspend fun firstScreen(container: AppContainer, s: Settings, safeStart:
         playlist.isStale() -> container.sync.refreshAll()
         needsVod(container, playlist) -> container.sync.refreshVod(playlist.id)
     }
+    // A guide that ends within the hour, also when the playlist is not due an update (see EpgRepository.endsSoon).
+    if (!playlist.isStale()) container.sync.updateGuidesThatEndSoon(playlist.id)
     // Not when opened with a backup file, from a card on the TV's home screen, or for the TV guide or Search: that's what
     // to show (see MainActivity).
     val opened = container.openedFile.value != null ||

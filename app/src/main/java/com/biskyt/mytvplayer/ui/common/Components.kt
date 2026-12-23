@@ -80,6 +80,7 @@ import coil3.request.transformations
 import com.biskyt.mytvplayer.AppText
 import com.biskyt.mytvplayer.R
 import com.biskyt.mytvplayer.appString
+import com.biskyt.mytvplayer.core.net.PictureSize
 import com.biskyt.mytvplayer.data.db.ChannelEntity
 import com.biskyt.mytvplayer.data.db.VodCard
 import com.biskyt.mytvplayer.ui.theme.LocalAccent
@@ -348,6 +349,16 @@ private const val MAX_RATING = 10.0
 @Composable
 fun StateFlow<Set<Long>?>.collectIds(): Set<Long> = collectAsState().value.orEmpty()
 
+/**
+ * The address that a picture [width] wide loads [url] from (see PictureSize). The background of the card with focus
+ * reads the one of its [Poster], so that it comes from the cache and is not downloaded again at another size.
+ */
+@Composable
+fun shownPicture(url: String?, width: Dp = POSTER_WIDTH): String? {
+    val px = with(LocalDensity.current) { width.roundToPx() }
+    return remember(url, px) { url?.let { PictureSize.fitted(it, px) } }
+}
+
 /** A movie or series poster (2:3). Posters are opaque, so they're decoded at half the memory of logos. */
 @Composable
 fun Poster(url: String?, title: String, width: Dp, modifier: Modifier = Modifier, radius: Dp = POSTER_RADIUS) = ImageWithInitials(
@@ -452,7 +463,7 @@ fun PosterCard(
     onLongClick,
     modifier,
     listOfNotNull(card.title, card.year?.toString(), detail),
-    ambient = AmbientSource.picture(card.imageUrl),
+    ambient = AmbientSource.picture(shownPicture(card.imageUrl)),
     // (Its initials, shown until the picture loads, are not read: the card's texts are.)
     poster = {
         FavouriteBadge(favourite, inside = true) {
@@ -510,12 +521,14 @@ private fun ImageWithInitials(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val request = remember(url) {
-        url?.let {
+    // A logo at twice the size: once its transparent border is cut off (see LogoTrim), it is scaled up to fill the
+    // tile, and would look soft from a small decode.
+    val scale = if (logo) 2 else 1
+    // A poster from TMDB at the size shown: a provider's address asks for a much larger one (see PictureSize).
+    val address = shownPicture(url, width * scale)
+    val request = remember(address) {
+        address?.let {
             with(density) {
-                // A logo at twice the size: once its transparent border is cut off (see LogoTrim), it is scaled up
-                // to fill the tile, and would look soft from a small decode.
-                val scale = if (logo) 2 else 1
                 ImageRequest.Builder(context).data(it).size(width.roundToPx() * scale, height.roundToPx() * scale).apply {
                     if (opaque) allowRgb565(true)
                     if (logo) transformations(LogoTrim)

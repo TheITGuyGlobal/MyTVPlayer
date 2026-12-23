@@ -34,10 +34,7 @@ internal class GuideFiles(private val cacheDir: File) {
         target.parentFile?.mkdirs()
         val tmp = File(target.path + ".part")
         val meta = meta(s.id)
-        // The server's version tags for the copy kept, if it sent any (and the copy is still here, from this address).
-        val lines = meta.takeIf { target.exists() && it.exists() }?.readLines().orEmpty()
-        val (etag, modified) = lines.takeIf { it.firstOrNull() == s.url }.orEmpty()
-            .map { it.ifEmpty { null } }.let { it.getOrNull(1) to it.getOrNull(2) }
+        val (etag, modified) = versionOf(s)
         val request = Request.Builder().url(s.url).header("Accept-Encoding", "gzip").apply {
             etag?.let { header("If-None-Match", it) }
             modified?.let { header("If-Modified-Since", it) }
@@ -68,6 +65,18 @@ internal class GuideFiles(private val cacheDir: File) {
         if (!tmp.renameTo(target)) throw GuideError.notSaved()
         return tags
     }
+
+    /**
+     * The server's version tags for the copy of [s] kept, an ETag and a Last-Modified time: null for one that it did
+     * not send, and both null when the copy is gone or is from another address.
+     */
+    private fun versionOf(s: EpgSourceEntity): Pair<String?, String?> {
+        val lines = meta(s.id).takeIf { source(s.id).exists() && it.exists() }?.readLines().orEmpty()
+        return lines.takeIf { it.firstOrNull() == s.url }.orEmpty().map { it.ifEmpty { null } }.let { it.getOrNull(1) to it.getOrNull(2) }
+    }
+
+    /** Whether the server gave a version tag for the copy of [s] kept: it can then say that the file has not changed. */
+    fun hasVersion(s: EpgSourceEntity): Boolean = versionOf(s).let { (etag, modified) -> etag != null || modified != null }
 
     /** The source's file, unpacked; [onProgress] (if given) gets the percentage of it read so far. */
     fun open(sourceId: Long, onProgress: ((Int) -> Unit)? = null): InputStream {

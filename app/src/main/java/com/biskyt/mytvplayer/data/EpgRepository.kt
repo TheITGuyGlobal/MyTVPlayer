@@ -24,6 +24,7 @@ import com.biskyt.mytvplayer.data.db.PlaylistEpgSourceEntity
 import com.biskyt.mytvplayer.data.db.ProgrammeEntity
 import com.biskyt.mytvplayer.data.db.proxy
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.CancellationException
@@ -353,7 +354,7 @@ class EpgRepository(
             !files.source(it.id).exists() ||
                 when {
                     only != null -> it.id == only
-                    outOfDate -> isOutOfDate(it)
+                    outOfDate -> isOutOfDate(it) || endsSoon(it)
                     else -> true
                 }
         }
@@ -437,6 +438,31 @@ class EpgRepository(
         val stored = minOf(s.programmesUntil, s.lastImportAt + KEEP_FUTURE_MS)
         return now - s.lastImportAt > REREAD_AFTER_MS && stored - now < SHORT_AHEAD_MS
     }
+
+    /**
+     * Its stored programmes end within [ENDS_SOON_MS], or ended, and they reached past its last read: the provider can
+     * have a newer file. The owner's provider (2026-12-23) makes a new file each day at 12:00 UTC, which ends 24 hours
+     * later, so a guide read in the evening was empty the next afternoon until [REREAD_AFTER_MS] were over. Such a
+     * guide is asked for again [ASK_AGAIN_MS] after its last read, and after its server last said "not changed"
+     * ([askedAt]), at the earliest.
+     *
+     * Only a guide whose server gave a version tag for its file: that server can say "not changed", which costs one
+     * small request, and nothing is read again then. A server without one sends the whole file each time, so its
+     * guide keeps the daily read.
+     */
+    fun endsSoon(s: EpgSourceEntity): Boolean {
+        val now = clock()
+        return s.programmesUntil > s.lastImportAt &&
+            s.programmesUntil - now < ENDS_SOON_MS &&
+            now - maxOf(s.lastImportAt, askedAt[s.id] ?: 0) > ASK_AGAIN_MS &&
+            files.hasVersion(s)
+    }
+
+    /** Whether one of [playlistId]'s guides [endsSoon]. */
+    suspend fun endsSoon(playlistId: Long): Boolean = withContext(Dispatchers.IO) { epg.sourcesFor(listOf(playlistId)).any(::endsSoon) }
+
+    /** When each guide's server last said "not changed", while the app runs: that answer changes no saved time. */
+    private val askedAt = ConcurrentHashMap<Long, Long>()
 
     /**
      * Downloads [sources] and reads their channels, adding each failure to [errors]. Guides download at the same time,
@@ -555,7 +581,10 @@ class EpgRepository(
             val tags = files.download(s, client) { percent -> onProgress(GuideStep.Downloading(s.name, percent / 100f)) }
             val downloaded = System.currentTimeMillis()
             time(s.id) { it.copy(download = downloaded - started) }
-            if (tags == null) return@runCatching null
+            if (tags == null) {
+                askedAt[s.id] = clock()
+                return@runCatching null
+            }
             // Shown while it waits for another guide's read too: otherwise its full download bar looks stuck.
             onProgress(GuideStep.Reading(s.name))
             channelReads.withLock {
@@ -952,6 +981,10 @@ class EpgRepository(
 
         /** A guide is read in full again at most this often, so a guide with only a day or two is read daily. */
         const val REREAD_AFTER_MS = 20 * 3_600_000L
+
+        /** A guide whose programmes end within this is asked for again (see [endsSoon]), this long after its last read. */
+        const val ENDS_SOON_MS = 3_600_000L
+        const val ASK_AGAIN_MS = 2 * 3_600_000L
 
         /** A guide is read in full again when its stored programmes reach less than this far ahead. */
         const val SHORT_AHEAD_MS = 3 * DAY_MS
