@@ -127,7 +127,15 @@ data class ParentalEntity(
             "categoryId",
             "position",
             "title"
-        ), Index("playlistId", "position", "title"), Index("playlistId", "added")
+        ), Index("playlistId", "position", "title"), Index("playlistId", "added"),
+        // For the grid's sorts of all the titles (see VodSort): by title, and by rating with the highest first. The
+        // category is in them, so that the rows that a page skips are not read to see whether they are restricted.
+        // Search reads the titles from the first one (see VodDao.searchMovies).
+        Index("playlistId", "title", "categoryId"),
+        Index(
+            value = ["playlistId", "rating", "title", "categoryId"],
+            orders = [Index.Order.ASC, Index.Order.DESC, Index.Order.ASC, Index.Order.ASC]
+        )
     ]
 )
 data class MovieEntity(
@@ -152,7 +160,12 @@ data class MovieEntity(
     indices = [
         Index("playlistId", "categoryId", "position", "title"),
         Index("playlistId", "position", "title"),
-        Index("playlistId", "lastModified")
+        Index("playlistId", "lastModified"),
+        Index("playlistId", "title", "categoryId"),
+        Index(
+            value = ["playlistId", "rating", "title", "categoryId"],
+            orders = [Index.Order.ASC, Index.Order.DESC, Index.Order.ASC, Index.Order.ASC]
+        )
     ]
 )
 data class SeriesEntity(

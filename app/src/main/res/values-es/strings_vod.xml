@@ -6,6 +6,11 @@
     <string name="vod_all_series">Todas las series</string>
     <string name="vod_live_only">Esta lista solo tiene canales en vivo. Para agregar películas y series, indica la dirección de su lista de películas o series en Configuración › Listas de reproducción.</string>
     <string name="vod_filter_hint">Filtrar por título</string>
+    <!-- A button over the grid of movies or series: it shows their order, and a press chooses the next one. "Default" is the provider's own order. -->
+    <string name="vod_sort_default">Orden: predeterminado</string>
+    <string name="vod_sort_title">Orden: A a Z</string>
+    <string name="vod_sort_rating_high">Orden: mejor valoradas</string>
+    <string name="vod_sort_rating_low">Orden: peor valoradas</string>
     <string name="vod_no_favourites">Aún no hay favoritos. Abre un título y elige “Agregar a favoritos”.</string>
     <string name="vod_nothing_here">Aún no hay nada aquí. Cárgalas ahora o elige qué categorías cargar.</string>
     <string name="vod_load_now">Cargar ahora</string>

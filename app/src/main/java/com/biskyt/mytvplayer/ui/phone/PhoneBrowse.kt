@@ -38,6 +38,7 @@ import com.biskyt.mytvplayer.ui.common.isLockedCategory
 import com.biskyt.mytvplayer.ui.theme.FormFactor
 import com.biskyt.mytvplayer.ui.theme.LocalFormFactor
 import com.biskyt.mytvplayer.ui.vod.PosterOptions
+import com.biskyt.mytvplayer.ui.vod.SortButton
 import com.biskyt.mytvplayer.ui.vod.VodBrowseViewModel
 import com.biskyt.mytvplayer.ui.vod.emptyTitles
 import com.biskyt.mytvplayer.ui.vod.vodEntries
@@ -61,6 +62,7 @@ fun PhoneBrowse(vm: VodBrowseViewModel) {
             Modifier.padding(horizontal = PhoneGutter, vertical = 6.dp).fillMaxWidth()
         )
         PhoneCategoryChips(entries, filter, vm.filters::select, vm::hideCategory)
+        if (filter.sorts) SortButton(vm, Modifier.padding(horizontal = PhoneGutter, vertical = 4.dp))
         val p = playlist
         when {
             p != null && !p.hasVod -> Muted(stringResource(R.string.vod_live_only), Modifier.padding(PhoneGutter), maxLines = 3)

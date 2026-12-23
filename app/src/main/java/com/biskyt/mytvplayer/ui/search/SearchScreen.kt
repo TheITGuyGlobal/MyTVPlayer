@@ -32,6 +32,9 @@ import com.biskyt.mytvplayer.AppContainer
 import com.biskyt.mytvplayer.R
 import com.biskyt.mytvplayer.data.ChannelFilter
 import com.biskyt.mytvplayer.data.ChannelKinds
+import com.biskyt.mytvplayer.data.SearchKind
+import com.biskyt.mytvplayer.data.SearchLimits
+import com.biskyt.mytvplayer.data.SearchRepository
 import com.biskyt.mytvplayer.data.SearchResults
 import com.biskyt.mytvplayer.data.categoryLabel
 import com.biskyt.mytvplayer.data.db.CAT_MOVIE
@@ -52,6 +55,7 @@ import com.biskyt.mytvplayer.ui.common.ItemActionsPanel
 import com.biskyt.mytvplayer.ui.common.Muted
 import com.biskyt.mytvplayer.ui.common.OnNowLabel
 import com.biskyt.mytvplayer.ui.common.OneLine
+import com.biskyt.mytvplayer.ui.common.PillButton
 import com.biskyt.mytvplayer.ui.common.PosterCard
 import com.biskyt.mytvplayer.ui.common.SectionTitle
 import com.biskyt.mytvplayer.ui.common.TabScaffold
@@ -90,15 +94,37 @@ class SearchViewModel(private val c: AppContainer, initialQuery: String = "") : 
     val query = MutableStateFlow(initialQuery)
 
     /** What was searched, in which playlist, and what was found (null: too short to search; see [failed]). */
-    data class Found(val playlistId: Long = 0, val query: String = "", val results: SearchResults? = null, val failed: Boolean = false)
+    data class Found(
+        val playlistId: Long = 0,
+        val query: String = "",
+        val results: SearchResults? = null,
+        val failed: Boolean = false,
+        val limits: SearchLimits = SearchLimits()
+    )
+
+    /** The search (playlist and text) that "More results" raised the limits for, with them: another search starts again. */
+    private val raised = MutableStateFlow(Triple(0L, "", SearchLimits()))
+
+    /** The kind that "More results" was last chosen for, and how many it showed then: the first new one takes the focus. */
+    var moreFrom: Pair<SearchKind, Int>? = null
+
+    /** Shows more results of [kind], for the search shown. */
+    fun showMore(kind: SearchKind) {
+        val now = found.value
+        moreFrom = kind to (now.results?.count(kind) ?: return)
+        raised.value = Triple(now.playlistId, now.query, now.limits.more(kind))
+    }
 
     /** Results for the query once typing pauses; the previous results stay up meanwhile. */
     val found: StateFlow<Found> =
-        combine(c.settings.activePlaylistId, query.debounce(300).map { it.trim() }.distinctUntilChanged()) { pid, q -> pid to q }
-            .mapLatest { (pid, q) ->
+        combine(c.settings.activePlaylistId, query.debounce(300).map { it.trim() }.distinctUntilChanged(), raised) { pid, q, more ->
+            Triple(pid, q, more.third.takeIf { more.first == pid && more.second == q } ?: SearchLimits())
+        }
+            .distinctUntilChanged()
+            .mapLatest { (pid, q, limits) ->
                 // A failed search (e.g. the database busy rebuilding) is shown, never allowed to end searching.
                 try {
-                    Found(pid, q, c.search.search(pid, q, ChannelKinds.shown(c.settings.current().radio)))
+                    Found(pid, q, search(pid, q, limits), limits = limits)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -107,6 +133,22 @@ class SearchViewModel(private val c: AppContainer, initialQuery: String = "") : 
                 }
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Found())
+
+    /**
+     * The results for [q]. When only the limit of one kind differs from the results shown ("More results"), only that
+     * kind is read again. Any other search for the same text reads them all again.
+     */
+    private suspend fun search(pid: Long, q: String, limits: SearchLimits): SearchResults? {
+        val kinds = ChannelKinds.shown(c.settings.current().radio)
+        val shown = found.value.takeIf { it.playlistId == pid && it.query == q && !it.failed }
+        val raisedFor = SearchKind.entries.filter { shown != null && limits.of(it) != shown.limits.of(it) }
+        val results = shown?.results
+        return if (results != null && raisedFor.size == 1) {
+            c.search.more(results, raisedFor.single(), SearchRepository.Asked(pid, q, kinds, limits))
+        } else {
+            c.search.search(pid, q, kinds, limits)
+        }
+    }
 
     private val playlistId = c.settings.activePlaylistId.stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
@@ -168,6 +210,17 @@ fun SearchScreen(initialQuery: String = "") {
     val editing = rememberSaveable { mutableStateOf(true) }
     var picked by remember { mutableStateOf<Picked?>(null) }
     LaunchedEffect(Unit) { vm.restoreFocusPending = vm.opened != null }
+    // After "More results", the first of the new results takes the focus, as a result does on the way back to it.
+    LaunchedEffect(results) {
+        val (kind, shown) = vm.moreFrom ?: return@LaunchedEffect
+        vm.moreFrom = null
+        vm.opened = results?.keyAt(kind, shown) ?: return@LaunchedEffect
+        vm.restoreFocusPending = true
+    }
+
+    /** "More results" at the end of the [kind] that has more. */
+    fun more(kind: SearchKind): (@Composable () -> Unit)? =
+        if (results != null && kind in results.more) ({ MoreResults { vm.showMore(kind) } }) else null
 
     /** Back from a result, the focus goes to it again. */
     @Composable
@@ -202,7 +255,13 @@ fun SearchScreen(initialQuery: String = "") {
                 else -> {
                     // Channels, series, films, then TV programmes. Holding OK (or the remote's Menu button) on a result
                     // opens its options.
-                    titledRow(R.string.common_channels, results.channels, { it.streamId }, SECTION_GAP) {
+                    titledRow(
+                        R.string.common_channels,
+                        results.channels,
+                        { it.streamId },
+                        SECTION_GAP,
+                        after = more(SearchKind.CHANNELS)
+                    ) {
                         val key = resultKey("c", it.streamId)
                         ChannelCard(
                             it,
@@ -230,10 +289,22 @@ fun SearchScreen(initialQuery: String = "") {
                             open(key, vodDetails(pid, type, hit.id))
                         }
                     }
-                    titledRow(R.string.common_tab_series, results.series, { it.id }, SECTION_GAP) {
+                    titledRow(
+                        R.string.common_tab_series,
+                        results.series,
+                        { it.id },
+                        SECTION_GAP,
+                        after = more(SearchKind.SERIES)
+                    ) {
                         VodResult(CAT_SERIES, it, favouriteSeries)
                     }
-                    titledRow(R.string.common_tab_movies, results.movies, { it.id }, SECTION_GAP) {
+                    titledRow(
+                        R.string.common_tab_movies,
+                        results.movies,
+                        { it.id },
+                        SECTION_GAP,
+                        after = more(SearchKind.MOVIES)
+                    ) {
                         VodResult(CAT_MOVIE, it, favouriteMovies)
                     }
                     // TV programmes last: often a long list, it would push films and series out of sight.
@@ -245,6 +316,7 @@ fun SearchScreen(initialQuery: String = "") {
                                 open(key, Screen.Player(pid, p.streamId, ChannelFilter.All))
                             }
                         }
+                        more(SearchKind.PROGRAMMES)?.let { item(key = "more-programmes") { it() } }
                     }
                 }
             }
@@ -322,6 +394,19 @@ private val SECTION_GAP = 18.dp
 
 /** Names a result for [SearchViewModel.opened]: its kind (a channel, a series or a film) and its id. */
 private fun resultKey(kind: String, id: Long) = "$kind$id"
+
+/** The key of the result of [kind] at [index] (see [resultKey], [programmeKey]), or null if there is none. */
+private fun SearchResults.keyAt(kind: SearchKind, index: Int): String? = when (kind) {
+    SearchKind.CHANNELS -> channels.getOrNull(index)?.let { resultKey("c", it.streamId) }
+    SearchKind.SERIES -> series.getOrNull(index)?.let { resultKey(CAT_SERIES, it.id) }
+    SearchKind.MOVIES -> movies.getOrNull(index)?.let { resultKey(CAT_MOVIE, it.id) }
+    SearchKind.PROGRAMMES -> programmes.getOrNull(index)?.let(::programmeKey)
+}
+
+/** Shows the next results of a kind (the owner, 2026-12-23), after the last one shown. */
+@Composable
+internal fun MoreResults(modifier: Modifier = Modifier, onClick: () -> Unit) =
+    PillButton(stringResource(R.string.search_more), onClick, modifier.padding(top = 20.dp))
 
 /** A programme's key, in the list and for [SearchViewModel.opened]. */
 private fun programmeKey(p: ProgrammeHit) = "p${p.streamId}:${p.startMs}"

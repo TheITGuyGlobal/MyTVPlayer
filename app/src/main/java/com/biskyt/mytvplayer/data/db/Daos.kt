@@ -5,8 +5,12 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.sqlite.db.SupportSQLiteQuery
+import com.biskyt.mytvplayer.data.VodSort
 import kotlinx.coroutines.flow.Flow
 
 /** The most `IN (…)` arguments passed in one query (Android before 12 allows 999): longer lists go in chunks. */
@@ -234,6 +238,22 @@ private const val NUMBER_MATCH = "(number > 0 AND CAST(number AS TEXT) LIKE :q |
 /** Contains the typed text, taken literally: callers escape it with likeArg (so "%" and "_" aren't wildcards). */
 private const val LIKE_Q = "LIKE '%' || :q || '%' ESCAPE '\\'"
 
+/** The whole text, its start, or the start of a later word in it is the searched text (LIKE: whatever the letters' case). */
+private const val IS_Q = "LIKE :q ESCAPE '\\'"
+private const val STARTS_Q = "LIKE :q || '%' ESCAPE '\\'"
+private const val WORD_Q = "LIKE '% ' || :q || '%' ESCAPE '\\'"
+
+/** The name of a channel as shown (see ChannelEntity.shownName): the search ranks by it. */
+private const val SHOWN_NAME = "COALESCE(shortName, name)"
+
+/**
+ * How close a name is to the searched text (the owner, 2026-12-23: the closest first, "NCIS" before "NCIS Sydney"):
+ * 0 for the whole name, 1 for its start, 2 for the start of a later word, else 3.
+ */
+private const val CHANNEL_CLOSENESS =
+    "CASE WHEN $SHOWN_NAME $IS_Q THEN 0 WHEN $SHOWN_NAME $STARTS_Q THEN 1 WHEN $SHOWN_NAME $WORD_Q THEN 2 ELSE 3 END"
+private const val TITLE_CLOSENESS = "CASE WHEN title $IS_Q THEN 0 WHEN title $STARTS_Q THEN 1 WHEN title $WORD_Q THEN 2 ELSE 3 END"
+
 /** A channel matches a typed filter by name, or by the start of its number. Shared by the lists and search. */
 private const val CHANNEL_MATCH = "(name $LIKE_Q OR $NUMBER_MATCH)"
 
@@ -272,10 +292,15 @@ interface ChannelDao {
     @Query("SELECT streamId FROM channel WHERE playlistId = :pid AND hidden = 0 AND $CHANNEL_OPEN AND $KIND ORDER BY position, name")
     suspend fun idsAll(pid: Long, kinds: List<Boolean>): List<Long>
 
-    /** Search: the same match as the list filter (name, or the number's start), first [limit] in list order. */
+    /**
+     * Search: the same match as the list filter (name, or the number's start). The first [limit]: the channel with
+     * that number, then the closest names first (see closeness), each in list order.
+     */
     @Query(
         """SELECT * FROM channel WHERE playlistId = :pid AND hidden = 0 AND $CHANNEL_SEARCHABLE AND $KIND
-           AND $CHANNEL_MATCH ORDER BY position, name LIMIT :limit"""
+           AND $CHANNEL_MATCH
+           ORDER BY CASE WHEN number > 0 AND CAST(number AS TEXT) = :q THEN 0 ELSE 1 END, $CHANNEL_CLOSENESS, position, name
+           LIMIT :limit"""
     )
     suspend fun search(pid: Long, q: String, limit: Int, kinds: List<Boolean>): List<ChannelEntity>
 
@@ -916,6 +941,33 @@ data class VodHit(
 private const val MOVIE_CARD = "SELECT streamId AS id, title, year, posterUrl AS imageUrl, rating"
 private const val SERIES_CARD = "SELECT seriesId AS id, title, year, coverUrl AS imageUrl, rating"
 
+/**
+ * The films ([movies]) or series of [pid], all or of the category [cat], whose title has [q] (escaped with likeArg), in
+ * the order of [sort]. All the titles are read in the order of an index (see MovieEntity), so a page of 200,000 films
+ * needs no sort. By rating with the lowest first, a title with no rating is left out, and equal ratings are from Z to
+ * A: the index's order, read from its end.
+ */
+internal fun sortedCards(movies: Boolean, pid: Long, cat: String?, q: String, sort: VodSort): SupportSQLiteQuery {
+    val open = (if (movies) MOVIE_OPEN else SERIES_OPEN).replace(":pid", pid.toString())
+    // A category's few titles are read from its own index and sorted: "+" keeps the indexes of all the titles from
+    // being chosen for their order, which would read every title of the playlist to find the category's.
+    val by = if (cat == null) "" else "+"
+    val where = buildString {
+        append("playlistId = $pid AND $open")
+        if (cat != null) append(" AND categoryId = ?")
+        if (q.isNotEmpty()) append(" AND title LIKE '%' || ? || '%' ESCAPE '\\'")
+        if (sort == VodSort.RATING_LOW) append(" AND ${by}rating > 0")
+    }
+    val order = when (sort) {
+        VodSort.DEFAULT -> "position, title"
+        VodSort.TITLE -> "${by}title"
+        VodSort.RATING_HIGH -> "${by}rating DESC, ${by}title"
+        VodSort.RATING_LOW -> "${by}rating, ${by}title DESC"
+    }
+    val sql = "${if (movies) MOVIE_CARD else SERIES_CARD} FROM ${if (movies) "movie" else "series"} WHERE $where ORDER BY $order"
+    return SimpleSQLiteQuery(sql, listOfNotNull(cat, q.ifEmpty { null }).toTypedArray())
+}
+
 // Favourite movies and series of :pid (f is the favourite), and their order: the user's, else newest first.
 private const val MOVIE_FAVOURITE_JOIN =
     "FROM movie m JOIN vod_favourite f ON f.playlistId = m.playlistId AND f.kind = 'movie' AND f.itemId = m.streamId WHERE m.playlistId = :pid"
@@ -928,6 +980,13 @@ private const val FAVOURITE_ORDER = "ORDER BY f.position, f.addedAt DESC"
 /** Movies, series, favourites among them, and how far the user has watched. */
 @Dao
 interface VodDao {
+    /** The films of a list in the order of a [VodSort] (see [sortedCards]). */
+    @RawQuery(observedEntities = [MovieEntity::class, CategoryEntity::class, ParentalEntity::class])
+    fun pageMovieCards(query: SupportSQLiteQuery): PagingSource<Int, VodCard>
+
+    @RawQuery(observedEntities = [SeriesEntity::class, CategoryEntity::class, ParentalEntity::class])
+    fun pageSeriesCards(query: SupportSQLiteQuery): PagingSource<Int, VodCard>
+
     // Lists filter by title as the user types; provider order unless sorted by date.
 
     @Query("$MOVIE_CARD FROM movie WHERE playlistId = :pid AND $MOVIE_OPEN AND (:q = '' OR title $LIKE_Q) ORDER BY position, title")
@@ -1055,22 +1114,27 @@ interface VodDao {
     )
     suspend fun titleCount(pid: Long, type: String): Int
 
-    // The titles first, then the category of each one found: not for every title that matches a short query.
+    // The titles first: every one is tested, and the closest are kept (see TITLE_CLOSENESS), from the index on the
+    // title alone, which is much smaller than the table. Then the film and the category of each one found.
     @Query(
-        """SELECT h.id, h.title, h.year, h.imageUrl, c.name AS category, c.lang AS categoryLang, h.rating FROM (
-             SELECT streamId AS id, title, year, posterUrl AS imageUrl, categoryId, position, rating FROM movie
-             WHERE playlistId = :pid AND NOT ($P_SEARCH AND $MOVIE_RESTRICTED) AND title $LIKE_Q ORDER BY position, title LIMIT :limit
-           ) h LEFT JOIN category c ON c.playlistId = :pid AND c.type = '$CAT_MOVIE' AND c.categoryId = h.categoryId
-           ORDER BY h.position, h.title"""
+        """SELECT m.streamId AS id, m.title, m.year, m.posterUrl AS imageUrl, c.name AS category, c.lang AS categoryLang, m.rating FROM (
+             SELECT rowid AS found, $TITLE_CLOSENESS AS closeness FROM movie
+             WHERE playlistId = :pid AND NOT ($P_SEARCH AND $MOVIE_RESTRICTED) AND title $LIKE_Q
+             ORDER BY closeness, title LIMIT :limit
+           ) h CROSS JOIN movie m ON m.rowid = h.found
+           LEFT JOIN category c ON c.playlistId = :pid AND c.type = '$CAT_MOVIE' AND c.categoryId = m.categoryId
+           ORDER BY h.closeness, m.title"""
     )
     suspend fun searchMovies(pid: Long, q: String, limit: Int): List<VodHit>
 
     @Query(
-        """SELECT h.id, h.title, h.year, h.imageUrl, c.name AS category, c.lang AS categoryLang, h.rating FROM (
-             SELECT seriesId AS id, title, year, coverUrl AS imageUrl, categoryId, position, rating FROM series
-             WHERE playlistId = :pid AND NOT ($P_SEARCH AND $SERIES_RESTRICTED) AND title $LIKE_Q ORDER BY position, title LIMIT :limit
-           ) h LEFT JOIN category c ON c.playlistId = :pid AND c.type = '$CAT_SERIES' AND c.categoryId = h.categoryId
-           ORDER BY h.position, h.title"""
+        """SELECT s.seriesId AS id, s.title, s.year, s.coverUrl AS imageUrl, c.name AS category, c.lang AS categoryLang, s.rating FROM (
+             SELECT rowid AS found, $TITLE_CLOSENESS AS closeness FROM series
+             WHERE playlistId = :pid AND NOT ($P_SEARCH AND $SERIES_RESTRICTED) AND title $LIKE_Q
+             ORDER BY closeness, title LIMIT :limit
+           ) h CROSS JOIN series s ON s.rowid = h.found
+           LEFT JOIN category c ON c.playlistId = :pid AND c.type = '$CAT_SERIES' AND c.categoryId = s.categoryId
+           ORDER BY h.closeness, s.title"""
     )
     suspend fun searchSeries(pid: Long, q: String, limit: Int): List<VodHit>
 

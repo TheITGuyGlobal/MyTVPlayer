@@ -26,6 +26,7 @@ import com.biskyt.mytvplayer.data.db.VOD_MOVIE
 import com.biskyt.mytvplayer.data.db.VodCard
 import com.biskyt.mytvplayer.data.db.VodFavouriteEntity
 import com.biskyt.mytvplayer.data.db.WatchProgressEntity
+import com.biskyt.mytvplayer.data.db.sortedCards
 import java.io.InputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -35,6 +36,19 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 /** Which movies or series a grid shows. */
+/**
+ * The order of the films or series in a grid (the owner, 2026-12-23): the provider's, by title, or by rating. It
+ * applies to all the titles and to a category: Favourites and the newest have their own order.
+ */
+enum class VodSort {
+    DEFAULT,
+    TITLE,
+    RATING_HIGH,
+
+    /** Lowest first, without the titles that have no rating: they would all come first. */
+    RATING_LOW
+}
+
 sealed interface VodFilter {
     data object All : VodFilter
     data object Favourites : VodFilter
@@ -42,6 +56,9 @@ sealed interface VodFilter {
     /** Movies by date added, series by date last updated. */
     data object Newest : VodFilter
     data class Category(val id: String) : VodFilter
+
+    /** Whether a [VodSort] applies to this list. */
+    val sorts: Boolean get() = this == All || this is Category
 }
 
 /** Hears of changes to the watch progress, for the sync between TVs (see ProgressSync). */
@@ -99,10 +116,21 @@ class VodRepository(
     // maxSize drops pages scrolled far away, so browsing tens of thousands of titles doesn't keep them all.
     private val paging = PagingConfig(pageSize = 48, prefetchDistance = 24, initialLoadSize = 72, enablePlaceholders = true, maxSize = 300)
 
-    fun pageCards(type: String, playlistId: Long, filter: VodFilter, query: String): Flow<PagingData<VodCard>> {
+    fun pageCards(
+        type: String,
+        playlistId: Long,
+        filter: VodFilter,
+        query: String,
+        sort: VodSort = VodSort.DEFAULT
+    ): Flow<PagingData<VodCard>> {
         val q = likeArg(query)
         val movies = type == CAT_MOVIE
+        val sorted = sort != VodSort.DEFAULT && filter.sorts
         return Pager(paging) {
+            if (sorted) {
+                val cards = sortedCards(movies, playlistId, (filter as? VodFilter.Category)?.id, q, sort)
+                return@Pager if (movies) vod.pageMovieCards(cards) else vod.pageSeriesCards(cards)
+            }
             when (filter) {
                 VodFilter.All -> if (movies) vod.pageMovies(playlistId, q) else vod.pageSeries(playlistId, q)
                 VodFilter.Favourites -> if (movies) vod.pageMovieFavourites(playlistId, q) else vod.pageSeriesFavourites(playlistId, q)
