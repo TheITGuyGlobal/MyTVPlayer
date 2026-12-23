@@ -353,6 +353,20 @@ These are built in already. Keep them when changing the areas they cover.
     there (the index read from its end). `QueryPlansTest` checks these plans.
 - **Scroll bars** (1.65.0, the owner, 2026-12-23): the lists of Settings › Categories have one (`ui/common/ScrollBar.kt`,
   `Modifier.scrollBar`), always there while the list does not fit, to show how long the list is.
+- **The app that plays trailers** (1.66.0, the owner, 2026-12-23; `ui/common/TrailerApps.kt`): Settings › Misc ›
+  "Play trailers with" is System (the default: any app that opens the YouTube address, and the system asks when there
+  are several), YouTube, SmartTube or SmartTube beta (`Settings.trailerApp`).
+  - A named app gets the trailer directly (`setPackage`). If it is not installed, the system's way is used, then the
+    QR code panel. A Vimeo trailer always goes the system's way. A SmartTube choice tries the version chosen, then the
+    other version (it plays incognito too), before the system's way.
+  - The setting is read before the press (`rememberTrailerOpener`), so the trailer opens at the press. A backup
+    restore keeps this device's choice.
+  - SmartTube (`org.smarttube.stable`, `org.smarttube.beta`) plays incognito, always (the owner: "if the app supports
+    it"): the Boolean extras `INCOGNITO_INTENT` and `finish_on_ended`, and "&t=1s" on the address so that it starts
+    from the beginning. An older SmartTube ignores the extras. The YouTube app (`com.google.android.youtube.tv`, then
+    `com.amazon.firetv.youtube` and `com.google.android.youtube`) has no such extra, so its trailers are in the history.
+  - The address is the https watch page, not "vnd.youtube:" (see `rememberTrailerOpener`). No `<queries>` entry is
+    needed: the app starts each way and catches `ActivityNotFoundException`.
 - **Text fields are built for a TV remote:**
   - Server addresses get no autocorrect or capitals.
   - Passwords are shown, not hidden.
