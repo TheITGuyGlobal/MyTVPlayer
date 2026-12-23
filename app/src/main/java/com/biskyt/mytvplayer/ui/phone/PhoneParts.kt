@@ -269,7 +269,7 @@ internal fun PhoneChannelCard(
     modifier: Modifier = Modifier,
     number: Boolean = false,
     favourite: Boolean = false,
-    /** A line under the name (search's category). */
+    /** A line under the name (search's category). The name then takes the lines that it needs, to show in full. */
     detail: String? = null,
     onClick: () -> Unit
 ) {
@@ -302,7 +302,7 @@ internal fun PhoneChannelCard(
                     color = Palette.text,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
+                    maxLines = if (detail == null) 1 else Int.MAX_VALUE,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
