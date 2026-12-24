@@ -61,7 +61,9 @@ data class EpisodeInfo(
     val durationSec: Int?,
     val imageUrl: String?,
     /** When it was first shown, if the provider says. */
-    val airDate: LocalDate? = null
+    val airDate: LocalDate? = null,
+    /** The picture's size ("1080p", see [PictureQuality]), if the provider says. */
+    val quality: String? = null
 )
 
 data class SeriesDetails(val info: VodDetails, val seasons: List<SeasonInfo>, val episodes: List<EpisodeInfo>)
@@ -185,7 +187,8 @@ internal fun JsonElement.toSeriesDetails(): SeriesDetails? {
             plot = info?.str("plot"),
             durationSec = info?.int("duration_secs"),
             imageUrl = info?.address("movie_image"),
-            airDate = dateOf(info?.str("air_date")) ?: dateOf(info?.str("releasedate"))
+            airDate = dateOf(info?.str("air_date")) ?: dateOf(info?.str("releasedate")),
+            quality = info?.obj("video")?.let { PictureQuality.label(it.int("width"), it.int("height")) }
         )
     }.sortedWith(compareBy({ it.season }, { it.number }))
     // Some panels list no seasons, only episodes: derive them.

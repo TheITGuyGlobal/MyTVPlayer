@@ -2,6 +2,7 @@ package com.biskyt.mytvplayer.data
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.biskyt.mytvplayer.core.epg.SectionTitles
 import com.biskyt.mytvplayer.data.db.AppDatabase
 import com.biskyt.mytvplayer.data.db.CAT_SERIES
 import com.biskyt.mytvplayer.data.db.CategoryEntity
@@ -97,6 +98,31 @@ class SearchOrderTest {
         db.channels().upsert(listOf(ChannelEntity(1, 10, 10, "Ten", "1", null, null, 0)))
         assertEquals(listOf("Ten"), search.search(1, "1")!!.channels.map { it.name })
         assertEquals(emptyList<String>(), search.search(1, "2")!!.channels.map { it.name })
+    }
+
+    @Test
+    fun `a section title with symbols around it is not a search result`() = runBlocking {
+        fun channel(id: Long, name: String) = ChannelEntity(1, id, id.toInt(), name, "1", null, null, 0)
+        // The owner's provider, 2026-12-24. The search and the lists use the same rule (core's SectionTitles).
+        val names = listOf(
+            "✦●✦ SPORT NEWS ✦●✦",
+            "✦●✦NEWS✦●✦.",
+            " ✦●✦ NEWS ●✦ ",
+            "★★ NEWS ★★",
+            "US| NEWS HD ◉",
+            "★ NEWS ★",
+            "★★ NEWS",
+            "NEWS ★★"
+        )
+        db.channels().upsert(names.mapIndexed { i, name -> channel(i + 1L, name) })
+        val found = search.search(1, "news")!!.channels.map { it.name }
+        assertEquals(names.filter { SectionTitles.of(it) == null }.toSet(), found.toSet())
+        assertEquals(setOf("US| NEWS HD ◉", "★ NEWS ★", "★★ NEWS", "NEWS ★★"), found.toSet())
+        // Names too short to be titles, and an empty one, are found by their numbers as before.
+        val short = listOf("★★", "✦●✦", "★", "", "ⓈⓀⓎ ⓃⒺⓌⓈ")
+        db.channels().upsert(short.mapIndexed { i, name -> channel(i + 21L, name) })
+        assertEquals(short, (21..25).map { search.search(1, it.toString())!!.channels.single().name })
+        short.forEach { assertEquals(it, null, SectionTitles.of(it)) }
     }
 
     @Test

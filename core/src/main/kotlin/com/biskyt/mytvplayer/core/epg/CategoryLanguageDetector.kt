@@ -80,6 +80,8 @@ object CategoryLanguageDetector {
 
     // In brackets after GLOBAL, MULTI or INT, a provider's own language codes (the owner, 2026-12-13): "GLOBAL: [GE] SERIES"
     // is German, not Georgian. Used only when the rest of the name names no country or language ("[GE] GEORGIA TV").
+    // Since 1.67.2 (the owner's provider, 2026-12-24), some of them also in brackets at the start of a name ([atStart]):
+    // "[GE] NETFLIX", "[SW] SERIES" (Swedish).
     private val bracketCodes = mapOf(
         "GE" to "DE",
         "SW" to "SE",
@@ -90,6 +92,10 @@ object CategoryLanguageDetector {
         "KO" to "KR",
         "IR" to "IR", "MY" to "MY",
     )
+
+    // The bracket codes that count at the start of a name. Not those with another meaning as a section's own code: "LT"
+    // (Lithuania), "IR" (Ireland), "KO" (Kosovo), "SC" (Scotland), "CH" (Switzerland).
+    private val atStart = setOf("GE", "SW", "KU", "MY")
 
     private val nonLetters = Regex("[^\\p{L}]+")
 
@@ -167,7 +173,11 @@ object CategoryLanguageDetector {
         return if (lead != null && code in regions) {
             inRegion(categoryName.substring(lead.range.last + 1), code!!, end)
         } else {
-            detectIn(categoryName, more = true, code, end) ?: scriptGroup(categoryName).takeIf { lead == null }
+            // A provider's own code in brackets at the start counts as a code at the end does: after what the name
+            // says, and before a film industry's word ("[GE] BOLLYWOOD" is German). A Global code at the end gives way.
+            val own = bracketCodes[code].takeIf { code in atStart && categoryName.trimStart().startsWith('[') }
+            detectIn(categoryName, more = true, code, end?.takeIf { it != GLOBAL } ?: own ?: end)
+                ?: scriptGroup(categoryName).takeIf { lead == null }
         }
     }
 

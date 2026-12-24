@@ -152,6 +152,10 @@ See also:
   which make M3U ids. A French Canadian device starts with it.
   Since 1.66.3 (the owner's provider, 2026-12-23), `detect` takes a no-break space in a name as a space (`oddSpaces`:
   the JVM's regex does not, Android's does), and "IS" after "EU" is Iceland (`inContinent`).
+  Since 1.67.2 (the owner's provider, 2026-12-24), four of a provider's own codes in brackets count at the start of a
+  name too (`atStart`: GE, SW, KU, MY): "[GE] NETFLIX" is German and "[SW] SERIES" Swedish. As a code at the end, it
+  comes after what the name says and before a film industry's word. The other bracket codes have another meaning as
+  a section's own code ("[LT]" is Lithuania).
   New words and codes go only in the newer rules: the old ones (`detectAsBefore`) make M3U category ids.
 - **Category columns are in A to Z order** of the names shown (`distinctLabels`), after the fixed entries (the owner,
   2026-11-03).
@@ -475,7 +479,9 @@ These are built in already. Keep them when changing the areas they cover.
     dimmer. On a TV it has three lines (60 letters: 9 of 10 names in the owner's lists), and a longer name scrolls while
     its card has focus (`FoundName` in ChannelCard.kt). On a phone it takes the lines that it needs.
 - **Section titles** (1.66.6, the owner, 2026-12-24: "draw the section titles as dividers, but only if this doesn't
-  increase load time or use more resources"): a channel whose name has "#" signs around it (core's `SectionTitles`,
+  increase load time or use more resources"): a channel whose name has "#" signs around it, or since 1.67.2 symbols
+  ("✦●✦ UEFA ✦●✦": 810 of the 28,925 channels of the owner's sixth provider; two marks at each end, U+2500 to
+  U+27BF, and the search's `NOT_A_TITLE` has the same rule) (core's `SectionTitles`,
   `ChannelEntity.sectionTitle`) is a divider in the TV's channel list (`SectionTitleRow`) and guide (`GuideTitleRow`)
   and on a phone (`PhoneDivider`). It does not play. Its options (holding OK, or a long press) are only the favourite,
   Move and "Hide channel": a title that was made a favourite before 1.66.6, or one in the way, can so be taken out.
@@ -511,6 +517,12 @@ These are built in already. Keep them when changing the areas they cover.
     that the rows a page skips are not read from the table. A category's titles are read from its own index and sorted.
   - "Lowest rated" leaves out the titles with no rating, which would all come first, and equal ratings are from Z to A
     there (the index read from its end). `QueryPlansTest` checks these plans.
+- **The size of an episode's picture** (1.67.2, the owner, 2026-12-24: "Show resolution in episodes list if it has no
+  cost"): the episode list shows "1080p" after an episode's length (`episodeLength`), from the series' details that the
+  page reads already (`info.video`, core's `PictureQuality`), with no other request and nothing stored. The Xtream API
+  has no choice of quality: a provider can have the same series in another section with other files (one provider's
+  English entry had 640 by 360, and its entry in the German section 1920 by 1080 with an English track). The owner
+  did not want a list of a title's other versions: those sections are unticked.
 - **Scroll bars** (1.65.0, the owner, 2026-12-23): the lists of Settings › Categories have one (`ui/common/ScrollBar.kt`,
   `Modifier.scrollBar`), always there while the list does not fit, to show how long the list is.
 - **The app that plays trailers** (1.66.0, the owner, 2026-12-23; `ui/common/TrailerApps.kt`): Settings › Misc ›
