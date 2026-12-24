@@ -96,8 +96,55 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
     /** A panel that serves M3U playlists but refuses Xtream logins. */
     var loginsRefused = false
 
-    /** A stream's reply set by the options above ([streamsTrickle], [emptyFilms]...), or null for the usual one. */
-    private fun streamReply(path: String): MockResponse? {
+    /**
+     * A catch-up stream's file (see fakeTs), which every catch-up address then gives. As the owner's provider does,
+     * the provider's address only redirects to the file's own address, with a new key each time, and the file's address
+     * gives any part of the file.
+     */
+    var catchupFile: ByteArray? = null
+
+    /**
+     * The provider's address answers one request for each catch-up stream, and refuses a second one (401): as the
+     * owner's provider does for a request that comes soon after another (one connection for each account).
+     */
+    var catchupOnce = false
+
+    /** The catch-up stream (its provider path) whose requests from inside its file fail (500). */
+    @Volatile var catchupFailsInside: String? = null
+
+    /** The catch-up requests, in order: "provider <path> from <byte>" and "file from <byte>". */
+    val catchupAsked: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
+    private val catchupKeys = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun catchupReply(request: RecordedRequest): MockResponse? {
+        val file = catchupFile ?: return null
+        val url = request.requestUrl!!
+        val path = url.encodedPath
+        val from = request.getHeader("Range")?.removePrefix("bytes=")?.substringBefore("-")?.toInt() ?: 0
+        return when {
+            path.startsWith("/timeshift/") -> {
+                catchupAsked += "provider $path from $from"
+                val key = (catchupKeys.size + 1).toString()
+                if (catchupOnce && catchupKeys.containsValue(path)) return MockResponse().setResponseCode(401)
+                catchupKeys[key] = path
+                MockResponse().setResponseCode(302).setHeader("Location", "/catchup-file?key=$key")
+            }
+            path == "/catchup-file" -> {
+                catchupAsked += "file from $from"
+                if (from > 0 && catchupKeys[url.queryParameter("key")] == catchupFailsInside) return MockResponse().setResponseCode(500)
+                val range = request.getHeader("Range") != null
+                MockResponse().setResponseCode(if (range) 206 else 200).setHeader("Content-Type", "video/mp2t")
+                    .apply { if (range) setHeader("Content-Range", "bytes $from-${file.size - 1}/${file.size}") }
+                    .setBody(Buffer().write(file, from, file.size - from))
+            }
+            else -> null
+        }
+    }
+
+    /** A stream's reply set by the options above ([catchupFile], [streamsTrickle], [emptyFilms]...), or null for the usual one. */
+    private fun streamReply(request: RecordedRequest): MockResponse? {
+        catchupReply(request)?.let { return it }
+        val path = request.requestUrl!!.encodedPath
         val live = path.startsWith("/live/")
         if (!live && !path.startsWith("/movie/")) return null
         return when {
@@ -200,7 +247,7 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
     override fun dispatch(request: RecordedRequest): MockResponse {
         val url = request.requestUrl!!
         requests += url.encodedPath + "?" + (url.queryParameter("action") ?: "")
-        streamReply(url.encodedPath)?.let { return it }
+        streamReply(request)?.let { return it }
         val early = when {
             url.encodedPath == "/free.m3u" -> MockResponse().setBody(m3u)
             url.encodedPath == "/not-a-playlist" -> MockResponse().setBody("<html>hello</html>")

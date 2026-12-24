@@ -81,7 +81,7 @@ class HiddenPlaybackTest {
     }
 
     @Test
-    fun `catch-up counts from the start of the minute its address names, so a reconnect plays nothing again`() {
+    fun `a stream that still loads is at the second that it will skip to, so one that fails then opens there again`() {
         // A moment inside a minute, half an hour ago (FakeProvider has catch-up then).
         val minute = 60_000L
         val startMs = System.currentTimeMillis() - 30 * minute
@@ -89,9 +89,11 @@ class HiddenPlaybackTest {
         val vm = CatchupPlayerViewModel(app.container, app, Screen.CatchupPlayer(playlistId, 101, asked))
         try {
             compose.waitAdvancingClock { vm.engine?.player?.playbackState == Player.STATE_BUFFERING }
-            // The stream starts at the minute: where it is now is that minute, not the second asked for (the owner,
-            // 2026-12-02: a reconnect then opened the same minute and played its seconds again).
-            assertEquals(asked - 42_000, vm.position())
+            // The stream starts at its minute, and skips to the second asked for when it is ready (it counts from the
+            // minute's start: the owner, 2026-12-02). Until then, where it is counts as that second: a stream that failed
+            // before it was ready opened again at the minute's start (2026-12-24: a skip of 30 s went back).
+            assertEquals(0L, vm.engine?.player?.currentPosition)
+            assertEquals(asked, vm.position())
         } finally {
             vm.engine?.release()
         }

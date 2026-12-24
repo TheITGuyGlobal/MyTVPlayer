@@ -461,9 +461,10 @@ class PlaylistEditViewModel(private val c: AppContainer, private val id: Long?) 
         }
     }
 
-    /** [onDeleted] is told whether any playlist is left. */
+    /** [onDeleted] is told whether any playlist is left. The playlist's lists and guide go in the background. */
     fun delete(onDeleted: (Boolean) -> Unit) = run {
-        id?.let { c.playlists.delete(it) }
+        id?.let { c.playlists.remove(it) }
+        c.clearPlaylistRemains()
         onDeleted(c.playlists.allIds().isNotEmpty())
     }
 }

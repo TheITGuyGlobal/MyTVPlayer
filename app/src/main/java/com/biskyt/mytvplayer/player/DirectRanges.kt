@@ -97,7 +97,8 @@ internal class FilePart {
 
 /**
  * An HTTP source whose requests from inside a file go straight to where the file's address was redirected to (see
- * [Redirects]). A request from the start of a file, as every request of a live stream is, goes to the address given.
+ * [Redirects]). A request from the start of a file, as every request of a live stream is, goes to the address given,
+ * except a later one for a catch-up file whose length is known (see [openAt]).
  * It also opens a file from a place inside it as a stream of its own (see [FilePart]).
  */
 @UnstableApi
@@ -191,11 +192,20 @@ internal class DirectRanges(
 
     private fun openAt(dataSpec: DataSpec): Long {
         at = dataSpec.position
-        val direct = if (dataSpec.position > 0) redirects.of(dataSpec.uri) else null
+        val start = dataSpec.position == 0L
+        // The start of a catch-up file again, once its first open gave its length: the player asks for the start two
+        // times as it opens such a file (before and after it reads the end for the length). The provider's address
+        // can refuse a request that comes soon after another (error 401, seen with the owner's provider, 2026-12-24:
+        // one connection for each account), and its redirect takes longer than the file's own server.
+        val fileAgain = start && dataSpec.uri == part.stream && part.times != null && part.bytes > 0
+        val direct = if (!start || fileAgain) redirects.of(dataSpec.uri) else null
         if (direct != null) {
-            // Only "this part of the file" counts as the server's yes: anything else can be another file or an error page.
+            // Only "this part of the file" counts as the server's yes (from the start, the file itself too): anything
+            // else can be another file or an error page.
             val length = try {
-                upstream.open(dataSpec.withUri(direct)).takeIf { upstream.responseCode == HttpURLConnection.HTTP_PARTIAL }
+                upstream.open(dataSpec.withUri(direct)).takeIf {
+                    upstream.responseCode == HttpURLConnection.HTTP_PARTIAL || start && upstream.responseCode == HttpURLConnection.HTTP_OK
+                }
             } catch (e: InterruptedIOException) {
                 // A load that the player stopped (a new skip) is not the server's failure.
                 throw e

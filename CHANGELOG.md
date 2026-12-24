@@ -3,6 +3,12 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.67.1
+
+- A skip in catch-up no longer goes back to the place of the skip before it.
+- A catch-up stream starts with one request less to the provider.
+- A deleted playlist goes at once, and its data is deleted in the background.
+
 ## 1.67.0
 
 - A channel with catch-up has "Resume from last played", which plays it from where you stopped watching.

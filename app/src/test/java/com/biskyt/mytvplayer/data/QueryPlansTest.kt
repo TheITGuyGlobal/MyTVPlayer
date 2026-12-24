@@ -8,6 +8,7 @@ import com.biskyt.mytvplayer.testutil.PlainApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,9 +31,12 @@ class QueryPlansTest {
     private val asked = ArrayList<Pair<String, List<Any?>>>()
     private val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
         .allowMainThreadQueries()
-        .setQueryCallback({ sql, args -> if (sql.trimStart().startsWith("SELECT")) asked += sql to args }, Runnable::run)
+        .setQueryCallback({ sql, args -> if (reads.containsMatchIn(sql)) asked += sql to args }, Runnable::run)
         .build()
     private val kinds = ChannelKinds.ALL.values
+
+    /** A query that reads: it starts with SELECT, or with WITH for one that names its parts first. */
+    private val reads = Regex("""^\s*(SELECT|WITH)\b""")
 
     @After
     fun tearDown() = db.close()
@@ -76,6 +80,18 @@ class QueryPlansTest {
             assertTrue(steps.toString(), reads(tables[0], "favourite", "f"))
             assertTrue(steps.toString(), reads(tables[1], "channel", "c") && tables[1].contains("streamId=?"))
             assertSql("FROM favourite f CROSS JOIN channel c")
+        }
+    }
+
+    @Test
+    fun `the deleted playlists that left rows are found in each table's index, not in all its rows`() {
+        val steps = plan { db.playlists().deletedWithRows() }
+        val tables = listOf("channel", "category", "channel_epg_mapping", "movie", "series", "episode")
+        // Every read of a large table is a search in its index (the least id, then the next id over the last).
+        for (table in tables) {
+            val ofTable = steps.filter { Regex("""(SEARCH|SCAN)( TABLE)? $table\b""").containsMatchIn(it) }
+            assertEquals(steps.toString(), 2, ofTable.size)
+            assertTrue(steps.toString(), ofTable.all { it.startsWith("SEARCH") && it.contains("INDEX") })
         }
     }
 

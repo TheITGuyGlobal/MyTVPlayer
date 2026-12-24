@@ -27,6 +27,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioCapabilities
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
@@ -156,10 +157,16 @@ class PlaybackEngine(
      */
     fun byteAt(offsetMs: Long, lengthMs: Long): Long? = fileBytes?.let { filePart.times?.byteAt(offsetMs, it, lengthMs) }
 
+    /**
+     * Whether the server of the file that plays gave a part of it when asked: its redirect's address is known and was
+     * not refused (see DirectRanges.openAt). False for a file whose address is not redirected.
+     */
+    val rangesServed: Boolean get() = current?.let { redirects.of(Uri.parse(it)) != null } == true
+
     /** How far into its file the part that plays (see [play]'s fromByte) really starts, once its first bytes were read. */
     fun partOffsetMs(): Long? = filePart.times?.offsetAt(filePart.from)
 
-    val player: ExoPlayer = ExoPlayer.Builder(context, renderersFactory())
+    val player: ExoPlayer = ExoPlayer.Builder(context, renderersForTests ?: renderersFactory())
         .setTrackSelector(AudioTrackSelector(context))
         .setLoadControl(loadControl(settings.bufferSize))
         .setMediaSourceFactory(
@@ -655,6 +662,12 @@ class PlaybackEngine(
         internal fun started(at: Long) {
             startedAt = at
         }
+
+        /**
+         * A test's renderers, in place of the device's decoders: a JVM test has none, so its streams never play. With
+         * renderers that only take the samples, a test's stream plays, and catch-up's skips can be tested.
+         */
+        @Volatile internal var renderersForTests: RenderersFactory? = null
 
         /** When the last stream started, for a test to put back. */
         internal val startedAtForTests: Long get() = startedAt

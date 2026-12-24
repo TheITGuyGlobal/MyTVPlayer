@@ -331,6 +331,14 @@ These are built in already. Keep them when changing the areas they cover.
   - These are the `.TvGuide` and `.Search` entries, aliases of MainActivity.
   - The screen opens over Home, as the Guide button or the bar's search button there. Back goes back to the launcher.
   - A new screen needs an alias in the manifest and an entry in `MainActivity.ENTRIES`.
+- **A deleted playlist goes at once** (1.67.1, the owner, 2026-12-24: its page said "Please wait" for a long time).
+  `PlaylistRepository.remove` deletes the playlist and what the user made in it (favourites, progress, choices), in
+  one small write. Its channels, categories, guide matches, films, series and episodes, and its own guide, go in the
+  background (`clearRemains`, from `AppContainer.clearPlaylistRemains`), in pieces of 5,000 rows, so that the app's
+  other writes get their turn. The app's start asks too, for what was left when the app closed. The rows to delete are
+  those of playlist ids that have no playlist (`PlaylistDao.deletedWithRows`, read from each table's index one id at a
+  time, see `QueryPlansTest`). A playlist's id is never used again, except by a backup that is restored: each piece
+  deletes only while its playlist is not there. `delete` does both parts and waits (tests).
 - **Favourites and watch status between playlists** (1.62.0, the owner, 2026-12-13; `data/PlaylistCopy.kt`, core's
   `LibraryMatch`):
   - A playlist's Favourites button copies them from another playlist, or matches them again in the same playlist after
@@ -414,9 +422,31 @@ These are built in already. Keep them when changing the areas they cover.
   - Only a stream's first request, from its start, goes to the provider's address. Requests from inside the file go
     straight to the address that the redirect gave (`player/DirectRanges.kt`, for films and episodes too). If that
     fails (a key for one request, a server that stopped), it goes through the provider, and so do the stream's later ones.
-    A request from the start always goes through the provider: a live stream opened again needs a new key.
-  - The tests have no real stream, so `DirectRangesTest` and `CatchupSkipTest` test the parts. The counts above came
-    from a temporary test with a real sample, which is the provider's and is not in the repository.
+    A request from the start goes through the provider: a live stream opened again needs a new key. The exception
+    is a catch-up file's start asked for again (1.67.1, see below).
+  - **A skip of 30 s went back to the place of the skip before it** (1.67.1, the owner, 2026-12-24). Found with the
+    screen's own logic run against the owner's provider:
+    - The provider's address refused a request that came soon after another one (error 401: one connection for each
+      account). The player asks for a file's start two times as it opens it (before and after it reads the end for the
+      length), and both went through the provider. Now the second one, for a catch-up file whose length is known, goes
+      to the address that the redirect gave (`DirectRanges.openAt`, `fileAgain`). A stream then opens with one request
+      to the provider.
+    - One failure straight after a skip turned the skip inside the minute off for as long as the screen stayed open
+      (`skipFails`, `askFails`, `partFails`). Every later stream then started at the start of its minute, so a skip of
+      30 s landed on the place before. Now a stream that played for 10 s clears them (`forgiveIfPlayed`): the skip is
+      tried again, and a server that really cannot skip costs one failed try for each skip.
+    - A stream that failed before it was ready opened again at the start of its minute, when its skip waited for it to
+      be ready. `position()` now counts the skip that waits.
+    - The player did not always find the length of a file that still grows, and such a stream played from the start of
+      its minute. Its file is now noted with the time that it covers, and the skip into the minute is a part of the
+      file (`streamReady`, `playPart(hop = true)`): one request, where the player's own skip made up to six.
+    - Measured against the provider after the fix: one request to the provider for a stream, one request to the file's
+      server for each skip, and five skips (forward and back) each landed within about 1 s.
+  - `CatchupPartsTest` plays a stream through these paths: `fakeTs` makes an MPEG-TS file in memory (silent audio with
+    the file's clock), `sinkRenderers` take its samples (`PlaybackEngine.renderersForTests`: a JVM test has no
+    decoders), and `FakeProvider.catchupFile` serves it as the provider does (a redirect to the file's own address,
+    `catchupOnce` for the refusal). `DirectRangesTest` and `CatchupSkipTest` test the parts. The counts further up came
+    from temporary tests with a real sample and the real provider, which are not in the repository.
 - **Phone pages** (the owner, 2026-12-21): on a TV, the TMDB key panel and the playlist form (first launch, Add and
   Edit) show a QR code of a page that the TV serves on the home network while they are open (`ui/common/PhoneEntry.kt`,
   core's `PhoneForm`). The playlist page has the boxes of the type chosen on the TV, then the proxy's type and boxes

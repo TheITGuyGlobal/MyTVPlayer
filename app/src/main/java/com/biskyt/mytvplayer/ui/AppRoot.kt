@@ -218,11 +218,13 @@ fun AppRoot() {
 private suspend fun firstScreen(container: AppContainer, s: Settings, safeStart: Boolean): Navigator {
     val playlist = container.playlists.get(s.activePlaylistId)
         ?: container.playlists.allIds().firstOrNull()?.let { container.playlists.get(it) }
-        ?: return Navigator(Screen.Welcome)
+        // (The last playlist can be deleted, and the app closed before all its data went.)
+        ?: return Navigator(Screen.Welcome).also { if (!safeStart) container.clearPlaylistRemains() }
     val nav = Navigator(Screen.Home)
     if (playlist.id != s.activePlaylistId) container.settings.update { it.copy(activePlaylistId = playlist.id) }
     if (safeStart) return nav
     container.appScope.launch(Dispatchers.IO + UpdatePriority) { container.regroupCategories() }
+    container.clearPlaylistRemains()
     when {
         // Its guides only if out of date: a large guide is read only every few days (see EpgRepository.isOutOfDate).
         playlist.isStale() -> container.sync.refreshAll()
