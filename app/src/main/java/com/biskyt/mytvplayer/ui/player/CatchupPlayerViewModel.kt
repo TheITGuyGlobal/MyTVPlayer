@@ -28,8 +28,8 @@ import kotlinx.coroutines.launch
 /**
  * A catch-up channel as it was from a moment in the past: like watching the channel live, only earlier. The stream
  * runs on from one programme into the next up to the present (then it switches to live). A skip to a moment that the
- * stream has moves inside it, when the stream can be skipped in (the owner, 2026-12-24: a provider's archive that is
- * one file with a known length). Any other skip reopens the stream at the new moment.
+ * stream's file has plays the file from that place (the owner, 2026-12-24: a provider's archive is one file with a
+ * known length; see [playFrom]). Any other skip reopens the stream at the new moment.
  */
 class CatchupPlayerViewModel(
     c: AppContainer,
@@ -93,22 +93,67 @@ class CatchupPlayerViewModel(
     private var expectedLength = 0L
 
     /**
+     * The file of the stream that opened last, when it can be skipped in: its address, the moment that it starts at, and
+     * how long it was when it opened (also by the clock, [expectedMs]).
+     */
+    private class StreamFile(val url: String, val startMs: Long, val lengthMs: Long, val expectedMs: Long)
+
+    private var file: StreamFile? = null
+
+    /** The stream that plays is [file] from a place inside it (see [playFrom]), not from its start. */
+    private var partOfFile = false
+
+    /** Set when a part of a file failed straight away: skips then open a new stream, as before. */
+    private var partFails = false
+
+    /**
      * Skips into a stream that opened at the start of its minute, if the stream can be skipped in and the skip was not
      * asked for as it opened. Only once a stream can play is it known whether it can be skipped in: this is noted for
-     * the playlist's later streams.
+     * the playlist's later streams. For a part of a file (see [playFrom]), it puts the time shown right, and opens a
+     * new stream if the player starts the part again.
      */
     private val skipOnReady = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
-            val player = engine?.player ?: return
-            if (state != Player.STATE_READY) return
-            val seekable = player.isCurrentMediaItemSeekable
-            playlist?.let { c.catchup.noteSkipsInStream(it.id, seekable) }
-            if (skip < MIN_SKIP_MS) return
-            if (seekable && !skipAsked) player.seekTo(skip)
-            // A stream that cannot be skipped in plays from its start.
-            skippedTo = if (seekable) skip else 0
-            skip = 0
+            val player = engine?.player
+            if (player == null || state != Player.STATE_READY) return
+            if (partOfFile) partReady() else streamReady(player)
         }
+
+        /**
+         * The player started a part again from its start, which is the place of the skip. It does so with a stream of
+         * no length when its load failed and did not go on (see DirectRanges.resume), and it can for a failure of its
+         * own. A new stream opens at the moment that the picture had got to.
+         */
+        override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+            if (partOfFile && reason == Player.DISCONTINUITY_REASON_INTERNAL && new.positionMs < old.positionMs) {
+                open(openedAt + old.positionMs, again = true)
+            }
+        }
+    }
+
+    /**
+     * A part of the file can play: where it really starts comes from the file's own clock. The place was worked out,
+     * and can be a little off: the time shown is then right.
+     */
+    private fun partReady() {
+        val f = file ?: return
+        engine?.partOffsetMs()?.let { openedAt = f.startMs + it }
+    }
+
+    /** A stream from its start can play: its file is noted for skips in it, and it skips into its minute. */
+    private fun streamReady(player: Player) {
+        val seekable = player.isCurrentMediaItemSeekable
+        playlist?.let { c.catchup.noteSkipsInStream(it.id, seekable) }
+        // An M3U archive can be a playlist of parts with some missing: its time is then not the clock's.
+        val url = engine?.currentUrl
+        if (file == null && seekable && url != null && playlist?.isM3u == false && engine?.fileBytes != null) {
+            file = StreamFile(url, openedAt, player.duration, expectedLength)
+        }
+        if (skip < MIN_SKIP_MS) return
+        if (seekable && !skipAsked) player.seekTo(skip)
+        // A stream that cannot be skipped in plays from its start.
+        skippedTo = if (seekable) skip else 0
+        skip = 0
     }
 
     init {
@@ -167,7 +212,10 @@ class CatchupPlayerViewModel(
         // Xtream archives are MPEG-TS; M3U ones may be either (told by the address when it can), and may need the
         // channel's headers.
         val hls = if (p.isM3u) M3uCatchup.isHls(url, ch.streamUrl.orEmpty(), ch.catchupType.orEmpty()) else false
-        engine?.play(url, hls = hls, userAgent = ch.userAgent, referrer = ch.referrer, proxy = p.proxy)
+        file = null
+        partOfFile = false
+        // (A provider's archive is MPEG-TS: where its moments are is noted as it is read, for skips in it.)
+        engine?.play(url, hls = hls, userAgent = ch.userAgent, referrer = ch.referrer, proxy = p.proxy, fileTimes = !p.isM3u)
         expectedLength = clock() - openedAt
         // When the playlist's streams can be skipped in, the skip is asked for before the stream is read: it then loads
         // once, from there. Asked for when it is ready (see skipOnReady), the stream first loads and shows the start of
@@ -210,32 +258,46 @@ class CatchupPlayerViewModel(
         return minOf(now - ch.archiveDays * CatchupRepository.DAY_MS, position)..now to position
     }
 
-    /** Skips inside the stream that plays when it has that moment, else reopens the stream there. */
+    /**
+     * Plays the stream's file from the place of [ms] when the file has that moment, with one request; else reopens the
+     * stream there. The player's own skip in such a file (MPEG-TS, with no index) searches for the moment with 2 or 3
+     * requests, each a new connection (the owner, 2026-12-24: a skip in catch-up was still slow, and one in a film is
+     * fast). The place is worked out from the file's own clock where it was read, else in proportion to the file
+     * (PlaybackEngine.byteAt). Where the picture really is then comes from the file's clock too (see partReady).
+     */
     override fun playFrom(ms: Long) {
-        val offset = inStream(ms) ?: return open(ms)
-        val player = engine?.player ?: return
-        player.seekTo(offset)
-        // As a stream opened again does: a skip in a paused stream plays.
-        player.play()
-        // A stream that fails straight after this is opened with no skip from then on (see reconnect).
-        skippedTo = offset
+        val f = file
+        val p = playlist
+        val ch = channel
+        val offset = inFile(ms)
+        // A little before the moment: the picture starts at the next whole picture after the place.
+        val byte = if (f != null && offset != null) engine?.byteAt((offset - LEAD_MS).coerceAtLeast(0), f.lengthMs) else null
+        // (Byte 0 is the whole file: a new stream, as the engine takes it.)
+        if (f == null || p == null || ch == null || byte == null || byte == 0L) return open(ms)
+        resetForNewStream()
+        partOfFile = true
+        // Until the part's first bytes say where it really starts.
+        openedAt = ms
         skip = 0
+        skippedTo = 0
+        skipAsked = false
         at = ms
         programme = programmeAt(ms)
+        engine?.play(f.url, hls = false, userAgent = ch.userAgent, referrer = ch.referrer, proxy = p.proxy, fromByte = byte)
+        showControls(forSkip = screen.switched)
     }
 
     /**
-     * Where the moment [ms] is in the stream that plays, or null when a new stream must open for it: the stream does
-     * not have the moment or cannot be skipped in, it does not play (it failed, or waits to try again), or the moment
-     * is live.
+     * How far into the stream's file the moment [ms] is, or null when a new stream must open for it: the file does not
+     * have the moment or cannot be skipped in, the stream does not play (it failed, or waits to try again), or the
+     * moment is live.
      */
-    private fun inStream(ms: Long): Long? {
+    private fun inFile(ms: Long): Long? {
         val player = engine?.player ?: return null
-        val p = playlist ?: return null
+        val f = file ?: return null
         val loaded = player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING
-        // An M3U archive can be a playlist of parts with some missing: its time is then not the clock's.
-        if (!loaded || p.isM3u || skipFails || openedAt == 0L || ms >= clock() - LIVE_MARGIN_MS) return null
-        return offsetInStream(ms - openedAt, player.duration, expectedLength, player.isCurrentMediaItemSeekable)
+        if (!loaded || partFails || ms >= clock() - LIVE_MARGIN_MS) return null
+        return offsetInStream(ms - f.startMs, f.lengthMs, f.expectedMs)
     }
 
     fun fromStart() {
@@ -274,6 +336,8 @@ class CatchupPlayerViewModel(
 
     /** The stream failed: its address again, at the moment it got to (the same address would start where it first opened). */
     override fun reconnect() {
+        // A part of the file that failed straight away: the provider's streams are then opened as before.
+        if (partOfFile && (engine?.player?.currentPosition ?: 0) < MIN_SKIP_MS) partFails = true
         // Failed before it was ready, with its skip asked for as it opened: the skip can be the cause, or anything
         // else. The next stream skips when it is ready, and a failure straight after that skip is the skip's.
         if (skipAsked && skip >= MIN_SKIP_MS) askFails = true
@@ -297,6 +361,9 @@ class CatchupPlayerViewModel(
         /** Closer than this to now is live. */
         const val LIVE_MARGIN_MS = 2 * 60_000L
 
+        /** How long before the moment asked for a part of the file starts (see [playFrom]). */
+        private const val LEAD_MS = 1_000L
+
         /** A skip to closer than this to a stream's end reopens the stream, which then has more after that moment. */
         const val STREAM_END_MARGIN_MS = 60_000L
 
@@ -304,14 +371,13 @@ class CatchupPlayerViewModel(
         const val LENGTH_SLACK_MS = 2 * 60_000L
 
         /**
-         * [offsetMs] from a stream's start, when the stream has that moment and can be skipped in: else null. A stream
+         * [offsetMs] from a stream's start, when the stream has that moment: else null. A stream
          * is as long as it was when it opened ([lengthMs], below 0 when not known), though its archive grows. Its
          * length must be the time that it covers ([expectedMs], from its start to when it opened): in a stream with
          * parts missing, a moment is not where the clock says.
          */
-        fun offsetInStream(offsetMs: Long, lengthMs: Long, expectedMs: Long, seekable: Boolean): Long? = offsetMs.takeIf {
-            seekable &&
-                lengthMs > 0 &&
+        fun offsetInStream(offsetMs: Long, lengthMs: Long, expectedMs: Long): Long? = offsetMs.takeIf {
+            lengthMs > 0 &&
                 kotlin.math.abs(lengthMs - expectedMs) <= LENGTH_SLACK_MS &&
                 it >= 0 &&
                 it <= lengthMs - STREAM_END_MARGIN_MS

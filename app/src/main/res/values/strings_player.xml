@@ -139,4 +139,6 @@
     <string name="player_info_dropped">Dropped frames: %1$d</string>
     <string name="player_info_screen">Screen: %1$s at %2$s Hz. Rates at this size: %3$s Hz</string>
     <string name="player_info_unknown">not known yet</string>
+    <!-- Under a catch-up programme's end time on the play bar: the clock time of the picture, such as "at 21:14". -->
+    <string name="player_catchup_at">at %1$s</string>
 </resources>

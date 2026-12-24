@@ -3,6 +3,12 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.66.8
+
+- A skip in catch-up makes one request, as a skip in a movie does.
+- The play bar in catch-up shows the time of the picture under the programme's end time.
+- A search needs one word of two letters at least.
+
 ## 1.66.7
 
 - A favourite on Home moves at once while the playlist updates.

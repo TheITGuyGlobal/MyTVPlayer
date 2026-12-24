@@ -97,4 +97,5 @@
     <string name="player_info_dropped">Fotogramas perdidos: %1$d</string>
     <string name="player_info_screen">Pantalla: %1$s a %2$s Hz. Frecuencias a este tamaño: %3$s Hz</string>
     <string name="player_info_unknown">aún no se sabe</string>
+    <string name="player_catchup_at">a las %1$s</string>
 </resources>

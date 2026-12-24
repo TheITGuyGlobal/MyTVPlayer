@@ -81,7 +81,7 @@ class SearchRepository(private val db: AppDatabase, private val clock: () -> Lon
         limits: SearchLimits = SearchLimits()
     ): SearchResults? = coroutineScope {
         val asked = Asked(playlistId, query, kinds, limits)
-        if (!asked.byNumber && asked.q.length < MIN_LENGTH) return@coroutineScope null
+        if (!asked.byNumber && asked.letters < MIN_LENGTH) return@coroutineScope null
         // The lists are independent; the database reads them side by side.
         val channels = async { channels(asked) }
         // Their categories' names as soon as they are found, beside the slower reads.
@@ -119,8 +119,15 @@ class SearchRepository(private val db: AppDatabase, private val clock: () -> Lon
     class Asked(val playlistId: Long, query: String, val kinds: ChannelKinds, val limits: SearchLimits) {
         internal val q = searchArg(query)
 
+        /**
+         * The length of the longest word typed: what the least lengths count. Not the pattern's ([q] has a "%" between
+         * the words): two single letters ("a b") would pass as three, and search the whole guide for nearly every
+         * title (MyPlexPlayer's review, 2026-12-24).
+         */
+        internal val letters = query.trim().split(spaces).maxOf { it.length }
+
         /** Digits alone, too few to search names with: a channel number. */
-        internal val byNumber = q.isNotEmpty() && q.all(Char::isDigit) && q.length < MIN_LENGTH
+        internal val byNumber = q.isNotEmpty() && q.all(Char::isDigit) && letters < MIN_LENGTH
 
         /** One more than shown is read: it says that there are more. */
         internal fun read(kind: SearchKind) = limits.of(kind) + 1
@@ -136,9 +143,7 @@ class SearchRepository(private val db: AppDatabase, private val clock: () -> Lon
     }
 
     // The guide is the slowest to scan, so it waits for a more specific query.
-    private suspend fun programmes(a: Asked): List<ProgrammeHit> = if (a.q.length <
-        PROGRAMME_MIN_LENGTH
-    ) {
+    private suspend fun programmes(a: Asked): List<ProgrammeHit> = if (a.letters < PROGRAMME_MIN_LENGTH) {
         emptyList()
     } else {
         db.epg().searchProgrammes(a.playlistId, a.q, clock(), a.read(SearchKind.PROGRAMMES))

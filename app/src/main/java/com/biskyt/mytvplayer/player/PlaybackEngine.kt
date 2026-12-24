@@ -1,6 +1,7 @@
 package com.biskyt.mytvplayer.player
 
 import android.content.Context
+import android.net.Uri
 import android.os.Handler
 import android.os.SystemClock
 import android.util.Log
@@ -140,7 +141,23 @@ class PlaybackEngine(
 
     /** Where the stream's addresses were redirected to: its later requests go straight there (see [Redirects]). */
     private val redirects = Redirects()
-    private val sources = DataSource.Factory { DirectRanges(http.createDataSource(), redirects) }
+
+    /** The part of its file that the stream plays, and where the file's moments are (see [FilePart]). */
+    private val filePart = FilePart()
+    private val sources = DataSource.Factory { DirectRanges(http.createDataSource(), redirects, filePart) }
+
+    /** The whole length of the file that plays, once its start was read; null when not known (a stream with no length). */
+    val fileBytes: Long? get() = filePart.bytes.takeIf { it > 0 }
+
+    /**
+     * The byte where the moment [offsetMs] into the file that plays is, for a file [lengthMs] long: from the file's own
+     * clock where it was read, else in proportion (see TsTimes). Null when the file's length in bytes is not known, or
+     * its times are not noted (see [play]'s fileTimes).
+     */
+    fun byteAt(offsetMs: Long, lengthMs: Long): Long? = fileBytes?.let { filePart.times?.byteAt(offsetMs, it, lengthMs) }
+
+    /** How far into its file the part that plays (see [play]'s fromByte) really starts, once its first bytes were read. */
+    fun partOffsetMs(): Long? = filePart.times?.offsetAt(filePart.from)
 
     val player: ExoPlayer = ExoPlayer.Builder(context, renderersFactory())
         .setTrackSelector(AudioTrackSelector(context))
@@ -404,6 +421,8 @@ class PlaybackEngine(
      * [userAgent] / [referrer]: some M3U streams only play when these headers are sent. [firstPictureMs] and
      * [rebufferMs]: how long the stream is given to start, and to get more data once it played (see [StallWatch]). By
      * default, [FIRST_PICTURE_MS] and [REBUFFER_MS] for live TV, [ON_DEMAND_REBUFFER_MS] for a film or an episode.
+     * [fileTimes]: an MPEG-TS file whose moments are noted as it is read, for a skip in it by [fromByte]. [fromByte]:
+     * the same file again (the stream that plays, with its tracks as chosen), from that byte, with one request.
      */
     @Suppress("LongParameterList") // what one stream needs, as MyPlexPlayer's engine has it
     fun play(
@@ -414,6 +433,8 @@ class PlaybackEngine(
         referrer: String? = null,
         firstPictureMs: Long = if (live) FIRST_PICTURE_MS else ON_DEMAND_REBUFFER_MS,
         rebufferMs: Long = if (live) REBUFFER_MS else ON_DEMAND_REBUFFER_MS,
+        fileTimes: Boolean = false,
+        fromByte: Long = 0,
     ) {
         stalls.newStream()
         started(SystemClock.elapsedRealtime())
@@ -426,14 +447,20 @@ class PlaybackEngine(
         // A film can have long still scenes with no new pictures (a variable frame rate): only its time counts.
         stalls.watchPicture = live
         client = clients.forProxy(proxy)
-        redirects.clear()
-        subtitlesApplied = false
-        // A track chosen on the last stream mustn't carry over (or quietly match a different one on this).
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
-            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
-            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-            .build()
+        if (fromByte > 0 && url == current) {
+            // The same file from another place: its redirect's address and its tracks stay.
+            filePart.part(fromByte)
+        } else {
+            redirects.clear()
+            filePart.whole(Uri.parse(url), fileTimes)
+            subtitlesApplied = false
+            // A track chosen on the last stream mustn't carry over (or quietly match a different one on this).
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .build()
+        }
         current = url
         output = null
         outputFor = null

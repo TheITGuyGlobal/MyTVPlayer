@@ -365,8 +365,26 @@ These are built in already. Keep them when changing the areas they cover.
   - Its catch-up stream is one MPEG-TS file with a known length, which the player can skip in. The player asks for
     such a file 3 times as it opens (the start, the end for its length, the start again), and 2 or 3 times for each
     skip. Each request went through the provider's redirect (0.85 s) to the file's server (0.3 s).
-  - A skip to a moment that the stream has moves inside the stream (`CatchupPlayerViewModel.playFrom`,
-    `offsetInStream`). Before, every skip opened a new stream, then skipped inside its minute: 7 requests.
+  - A skip to a moment that the stream's file has plays the file from that place, with one request
+    (`CatchupPlayerViewModel.playFrom`, 1.66.8). Before 1.66.5, every skip opened a new stream, then skipped inside
+    its minute: 7 requests. In 1.66.5 to 1.66.7, the player skipped inside the file itself: 2 or 3 requests, because
+    MPEG-TS has no index and the player searches for the moment (the owner, 2026-12-24: "still slow", and a skip in a
+    film is fast).
+  - The app works the place out itself. `TsTimes` (core) notes the file's own clock (PCR) as the bytes are read
+    (`DirectRanges.read`), one point a second. A moment's place is between the nearest known points, and the file's
+    start and end are points too. The file is then opened from that byte, and the player gets no length for it
+    (`FilePart`, `PlaybackEngine.play(fromByte)`): it plays what comes, with no look at the file's end and no search.
+    Where the part really starts comes from the file's clock (`partOffsetMs`), so the time shown is right.
+  - With no length, the player takes a part as live TV: after a failed load, it loads the stream again from its start,
+    which is the place of the skip (seen with the sample: the picture went back). So `DirectRanges.resume` opens the
+    file again itself from the byte that it got to, as the player does in a film's file. If that fails and the player
+    starts the part again, the view model opens a new stream at the moment that the picture had got to
+    (`onPositionDiscontinuity`). A part that fails straight away turns the parts off for that screen (`partFails`).
+  - The server's address names a minute only. Seconds in it are accepted and ignored, and a Unix time gets 404
+    (tested with the owner's provider, 2026-12-24: the same bytes with and without seconds). The server keeps a file
+    for each minute and joins them, so the packets of the joined file do not start at a fixed step.
+  - Measured with a sample of the real stream: 1 request for each skip, none through the provider's redirect, and the
+    picture starts 0.5 to 1.5 s before the moment asked.
   - A stream that opens inside its minute is asked for that second before it is read, so it loads once. Before, it
     loaded and showed the start of its minute first. Only when the playlist's last catch-up stream could be skipped in
     (`CatchupRepository.skipsInStream`, known while the app runs): for a stream that cannot be skipped in, the player
@@ -395,7 +413,9 @@ These are built in already. Keep them when changing the areas they cover.
     comes before "NCIS Sydney". A channel is ranked by the name shown, and the channel with a typed number comes first.
     TV programmes stay in order of time.
   - Each word typed must be in the name, in the order typed, with anything between them (`searchArg`): "sky tennis"
-    finds "Sky Sports Tennis", and "rob romesh" finds "Rob and Romesh Vs".
+    finds "Sky Sports Tennis", and "rob romesh" finds "Rob and Romesh Vs". The least lengths (2 letters, and 3 for TV
+    programmes) count the longest word typed (`Asked.letters`, 1.66.8, from MyPlexPlayer's review), not the pattern:
+    "a b" was 3 characters as a pattern, and searched the whole guide.
   - A film or series search tests every title (LIKE cannot use an index): about 90 ms for 200,000 films on a PC,
     whatever the text. It reads them from an index that has the title and the category, not from the table.
   - Section titles among the channels ("##### ENTERTAINMENT #####", in four of the owner's five provider lists) are

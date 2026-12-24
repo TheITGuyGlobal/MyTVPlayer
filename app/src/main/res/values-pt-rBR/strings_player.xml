@@ -97,4 +97,5 @@
     <string name="player_info_dropped">Quadros perdidos: %1$d</string>
     <string name="player_info_screen">Tela: %1$s a %2$s Hz. Frequências neste tamanho: %3$s Hz</string>
     <string name="player_info_unknown">ainda não conhecido</string>
+    <string name="player_catchup_at">às %1$s</string>
 </resources>
