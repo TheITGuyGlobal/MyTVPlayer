@@ -171,7 +171,7 @@ class VodBrowseViewModel(
     var removedAt: Int? = null
 
     /** Moving a favourite within Favourites. */
-    val mover = FavouriteMover(viewModelScope, c.favourites) { playlist.value?.id ?: 0 }
+    val mover = FavouriteMover(viewModelScope, c.favourites, c.movedOrders) { playlist.value?.id ?: 0 }
 
     fun setFavourite(card: VodCard, favourite: Boolean) = viewModelScope.launch {
         c.vod.setFavourite(playlist.value?.id ?: return@launch, type, card.id, favourite)

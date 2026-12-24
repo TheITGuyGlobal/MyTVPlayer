@@ -101,7 +101,10 @@ class PlaylistCopy(
             },
             here.films.map(::title)
         )
-        var copied = films.count { row -> filmMatches[row.itemId]?.let { save(row.copy(playlistId = target.id, itemId = it)) } == true }
+        var copied = films.count { row ->
+            filmMatches[row.itemId]?.let { save(row, target.id, it, vod.movie(target.id, it)?.posterUrl) } ==
+                true
+        }
         val sourceSeries = source.series.associateBy { it.id }
         val episodes = rows.filter { it.kind == VOD_EPISODE && it.seriesId != null }.groupBy { it.seriesId!! }
         val showMatches = LibraryMatch.titles(
@@ -195,7 +198,7 @@ class PlaylistCopy(
             val id = filmMatches[row.itemId]
             if (id == null) {
                 notFound += row.title
-            } else if (save(row.copy(itemId = id))) {
+            } else if (save(row, playlist.id, id, vod.movie(playlist.id, id)?.posterUrl)) {
                 vod.forgetProgress(row)
                 moved++
             }
@@ -237,12 +240,14 @@ class PlaylistCopy(
                 null
             }
         }
+        // The series' own picture, read once for its episodes.
+        val cover = show?.takeIf { byNumber != null }?.let { vod.series(target.id, it)?.coverUrl }
         val saved = list.mapNotNull { row ->
             val episode = byNumber?.get(row.season to row.episode) ?: return@mapNotNull null
-            val moved = row.copy(playlistId = target.id, itemId = episode.id, seriesId = show)
+            val moved = moved(row, target.id, episode.id, cover, show)
             // The same entry (an episode that kept its id in the same playlist) is saved with its new series as it is.
             val same = moved.playlistId == row.playlistId && moved.itemId == row.itemId
-            (row to episode.id).takeIf { if (same) vod.saveProgress(moved).let { true } else save(moved) }
+            (row to episode.id).takeIf { if (same) vod.saveProgress(moved).let { true } else save(moved, listed = cover != null) }
         }
         // Not found: no episode of it is in the list (one already up to date there is found).
         if (list.none { byNumber?.containsKey(it.season to it.episode) == true }) notFound += list.first().title
@@ -253,10 +258,32 @@ class PlaylistCopy(
     private suspend fun chosen(pid: Long, type: String): Set<String> =
         db.categories().all(pid, type).filter { it.included }.mapNotNullTo(HashSet()) { it.lang }
 
-    /** Saves [row] unless its playlist has the same item's progress from later. */
-    private suspend fun save(row: WatchProgressEntity): Boolean {
+    /**
+     * [row] as item [id] of playlist [pid] (an episode: of series [seriesId] there), with the [picture] that the
+     * playlist's lists have for that film or series, if they have one. The saved picture is the other playlist's, or
+     * the one of the id before: its address can have a key that is too old, and then it does not load (the owner,
+     * 2026-12-24: after a copy, Continue watching had no posters).
+     */
+    private fun moved(row: WatchProgressEntity, pid: Long, id: Long, picture: String?, seriesId: Long? = row.seriesId) =
+        row.copy(playlistId = pid, itemId = id, seriesId = seriesId, imageUrl = picture ?: row.imageUrl)
+
+    /** Saves a film's [row] as film [id] of playlist [pid], with the [picture] that the playlist's lists have for it. */
+    private suspend fun save(row: WatchProgressEntity, pid: Long, id: Long, picture: String?) =
+        save(moved(row, pid, id, picture), listed = picture != null)
+
+    /**
+     * Saves [row] unless its playlist has the same item's progress from later. With [listed] ([row]'s picture is the
+     * one that the playlist's lists have), the same progress that is there with another picture gets [row]'s: one
+     * copied before 1.66.7 has the other playlist's picture, and a second copy puts it right.
+     */
+    private suspend fun save(row: WatchProgressEntity, listed: Boolean): Boolean {
         val there = vod.progress(row.playlistId, row.kind, row.itemId)
-        if (there != null && there.updatedAt >= row.updatedAt) return false
+        if (there != null && there.updatedAt >= row.updatedAt) {
+            if (listed && there.updatedAt == row.updatedAt && there.imageUrl != row.imageUrl) {
+                vod.saveProgress(there.copy(imageUrl = row.imageUrl))
+            }
+            return false
+        }
         vod.saveProgress(row)
         return true
     }

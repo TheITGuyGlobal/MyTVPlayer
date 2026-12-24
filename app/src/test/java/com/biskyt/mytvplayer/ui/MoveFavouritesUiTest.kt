@@ -12,6 +12,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
+import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mytvplayer.data.ChannelFilter
 import com.biskyt.mytvplayer.data.VodFilter
@@ -24,9 +25,15 @@ import com.biskyt.mytvplayer.testutil.addHomeTv
 import com.biskyt.mytvplayer.testutil.createUiComposeRule
 import com.biskyt.mytvplayer.testutil.waitAdvancingClock
 import com.biskyt.mytvplayer.testutil.waitForText
+import com.biskyt.mytvplayer.ui.common.FavouriteMover
 import com.biskyt.mytvplayer.ui.theme.MyTvTheme
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -61,12 +68,13 @@ class MoveFavouritesUiTest {
 
     private var backDispatcher: androidx.activity.OnBackPressedDispatcher? = null
 
-    private fun show(start: Screen) {
+    private fun show(start: Screen): Navigator {
         val navigator = navigators.new(start)
         compose.setContent {
             backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } }
         }
+        return navigator
     }
 
     /** The remote's Back, as the activity gets it. */
@@ -119,6 +127,126 @@ class MoveFavouritesUiTest {
         press(Key.DirectionLeft)
         compose.waitAdvancingClock(stepMs = 50) { true }
         waitForOrder(CAT_LIVE, listOf(102L, 103L, 101L))
+    }
+
+    /** Where the card with [text] is across the screen. */
+    private fun left(text: String) = compose.onAllNodes(hasText(text, substring = true))[0].fetchSemanticsNode().boundsInRoot.left
+
+    /**
+     * Runs [block] while a write holds the database, as a write of an update that takes long. The owner, 2026-12-24:
+     * while the playlist updated, a favourite on Home did not move, and OK did not keep it in a new place. The move
+     * waited for its own writes, which wait for the update's.
+     */
+    private fun whileDatabaseIsHeld(block: () -> Unit) {
+        val inside = CompletableDeferred<Unit>()
+        val letGo = CompletableDeferred<Unit>()
+        val update = CoroutineScope(Dispatchers.IO).launch {
+            app.container.db.withTransaction {
+                app.container.db.playlists().setLastSync(playlistId, System.currentTimeMillis())
+                inside.complete(Unit)
+                letGo.await()
+            }
+        }
+        try {
+            runBlocking { inside.await() }
+            block()
+        } finally {
+            letGo.complete(Unit)
+            runBlocking { update.join() }
+        }
+    }
+
+    @Test
+    fun `on Home, a favourite moves at once while an update holds the database, and is stored after it`() {
+        show(Screen.Home)
+        waitFor("KITE KIDZ")
+        whileDatabaseIsHeld {
+            move("CHANNEL ONE HD")
+            assertTrue(left("CHANNEL ONE HD") < left("ARENA"))
+            press(Key.DirectionRight)
+            compose.waitAdvancingClock(stepMs = 50) { left("ARENA") < left("CHANNEL ONE HD") && left("CHANNEL ONE HD") < left("KITE KIDZ") }
+            press(Key.DirectionRight)
+            compose.waitAdvancingClock(stepMs = 50) { left("KITE KIDZ") < left("CHANNEL ONE HD") }
+            // OK keeps it there: nothing is stored yet, and it stays where it was put.
+            press(Key.DirectionCenter)
+            compose.waitAdvancingClock(stepMs = 50) {
+                compose.onAllNodes(hasText("Back to cancel", substring = true)).fetchSemanticsNodes().isEmpty()
+            }
+            assertEquals(listOf(101L, 102L, 103L), order(CAT_LIVE))
+            assertTrue(left("KITE KIDZ") < left("CHANNEL ONE HD"))
+        }
+        // The update's write ended: the new order is stored, and the row stays as it is.
+        waitForOrder(CAT_LIVE, listOf(102L, 103L, 101L))
+        compose.waitAdvancingClock(stepMs = 50) { true }
+        assertTrue(left("ARENA") < left("KITE KIDZ") && left("KITE KIDZ") < left("CHANNEL ONE HD"))
+    }
+
+    @Test
+    fun `a move kept while the database is held is stored also when Home closes before the write`() {
+        val navigator = show(Screen.Home)
+        waitFor("KITE KIDZ")
+        whileDatabaseIsHeld {
+            move("CHANNEL ONE HD")
+            press(Key.DirectionRight)
+            compose.waitAdvancingClock(stepMs = 50) { left("ARENA") < left("CHANNEL ONE HD") }
+            press(Key.DirectionCenter)
+            // Another tab: Home and its view model go, with the write still to come.
+            compose.runOnUiThread { navigator.reset(Screen.Settings) }
+            compose.waitAdvancingClock(stepMs = 50) { navigator.current.screen == Screen.Settings }
+        }
+        waitForOrder(CAT_LIVE, listOf(102L, 101L, 103L))
+    }
+
+    @Test
+    fun `a move that is not stored yet counts for a screen that opens after it`() {
+        show(Screen.Settings)
+        val c = app.container
+
+        // Two screens' movers, as Home has one and Live TV another (or Home again, after another tab).
+        fun mover() = FavouriteMover(CoroutineScope(Dispatchers.Main.immediate), c.favourites, c.movedOrders) { playlistId }
+        val first = mover()
+        val second = mover()
+        whileDatabaseIsHeld {
+            compose.runOnUiThread { first.start(CAT_LIVE, 101) }
+            compose.waitAdvancingClock(stepMs = 50) { first.moving != null }
+            compose.runOnUiThread {
+                first.step(1)
+                first.save()
+            }
+            // The other screen shows the order as moved, and its own move counts from it.
+            assertEquals(listOf(102L, 101L, 103L), second.arrangement(CAT_LIVE)?.ids)
+            compose.runOnUiThread { second.start(CAT_LIVE, 103) }
+            compose.waitAdvancingClock(stepMs = 50) { second.moving != null }
+            compose.runOnUiThread {
+                second.step(-1)
+                second.save()
+            }
+            assertEquals(listOf(102L, 103L, 101L), first.arrangement(CAT_LIVE)?.ids)
+            assertEquals(listOf(101L, 102L, 103L), order(CAT_LIVE))
+        }
+        waitForOrder(CAT_LIVE, listOf(102L, 103L, 101L))
+    }
+
+    @Test
+    fun `a favourite added after a move that waited for the database has its place in the next move`() {
+        runBlocking { app.container.channels.setFavourite(playlistId, 103, false) }
+        show(Screen.Home)
+        waitFor("ARENA")
+        whileDatabaseIsHeld {
+            move("CHANNEL ONE HD")
+            press(Key.DirectionRight)
+            compose.waitAdvancingClock(stepMs = 50) { left("ARENA") < left("CHANNEL ONE HD") }
+            press(Key.DirectionCenter)
+        }
+        waitForOrder(CAT_LIVE, listOf(102L, 101L))
+        // The order as moved is not kept for the next move: the new favourite is in it.
+        runBlocking { app.container.channels.setFavourite(playlistId, 103, true) }
+        waitForOrder(CAT_LIVE, listOf(102L, 101L, 103L))
+        compose.waitAdvancingClock(stepMs = 50) { left("CHANNEL ONE HD") < left("KITE KIDZ") }
+        move("KITE KIDZ")
+        press(Key.DirectionLeft)
+        waitForOrder(CAT_LIVE, listOf(102L, 103L, 101L))
+        compose.waitAdvancingClock(stepMs = 50) { left("KITE KIDZ") < left("CHANNEL ONE HD") }
     }
 
     @Test

@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.66.7
+
+- A favourite on Home moves at once while the playlist updates.
+- Continue watching shows its posters after a copy of favourites from another playlist.
+
 ## 1.66.6
 
 - A provider's section titles among the channels show as dividers.

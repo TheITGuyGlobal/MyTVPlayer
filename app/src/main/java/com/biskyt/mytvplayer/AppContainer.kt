@@ -76,6 +76,7 @@ import com.biskyt.mytvplayer.launcher.TvLauncher
 import com.biskyt.mytvplayer.player.Ac3Encoder
 import com.biskyt.mytvplayer.player.PlaybackEngine
 import com.biskyt.mytvplayer.ui.Screen
+import com.biskyt.mytvplayer.ui.common.MovedOrders
 import com.biskyt.mytvplayer.ui.common.UpdateStatus
 import com.biskyt.mytvplayer.ui.home.LauncherScreen
 import java.io.IOException
@@ -211,6 +212,9 @@ class AppContainer(context: Context, launcherWriter: LauncherWriter = TvLauncher
     val vod = VodRepository(db, playlists, categoryStore, progressSync, choiceLog, { launcherSync.playbackStopped() }, serverSlots)
     private val syncedChoices by lazy { SyncedChoices(db, channels, vod, categoryStore, parental, epg) }
     val favourites = Favourites(appScope, settings, channels, vod)
+
+    /** The orders of favourites as moved and not yet stored, for every screen (see MovedOrders). */
+    val movedOrders = MovedOrders(appScope, favourites)
 
     /** Copies favourites and watch progress between playlists, or matches them again after a provider's change. */
     val playlistCopy = PlaylistCopy(db, playlists, channels, vod)

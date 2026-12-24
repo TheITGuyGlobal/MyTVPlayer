@@ -338,6 +338,9 @@ These are built in already. Keep them when changing the areas they cover.
   - Matching is by name. Films and series use their title, year and category's language group, and channels use their
     country and name, with the guide id only as a help. Episodes are matched by series, then season and number, from
     the series' episode list.
+  - A copied or re-matched Continue watching entry gets the picture that the playlist's lists have for its film or
+    series (1.66.7, `PlaylistCopy.moved`). Before, it kept the other playlist's address, whose key can be too old to
+    load. A second copy gives the entries copied before their own pictures.
   - A favourite saves its name, year and language group when it is added (`savedName`, `savedYear`, `savedLang`;
     database version 20 filled them for existing favourites). The re-match needs them, as the lists have new ids then.
   - The re-match keeps an item whose id still names the same thing. A favourite that is not found stays if its id names
@@ -417,6 +420,19 @@ These are built in already. Keep them when changing the areas they cover.
     (`ChannelGuide.step`): each starts from where the one before went, so that quick presses each count. OK in the
     panel waits for the moves asked for (`ChannelGuide.settled`). A channel that an update removed since the list was
     read is passed over as a title is. A title's number typed in the player says "No channel".
+- **A favourite's move does not wait for the database** (1.66.7, the owner, 2026-12-24: "Move in favourite channels on
+  the home screen failed while the playlist was updating"). An update's writes hold the database, and the move
+  waited for its own first write before it started: until then, the arrows moved the focus, not the tile
+  (`MoveFavouritesUiTest` holds the database to show this).
+  - `FavouriteMover.start` sets `moving` at once, and each step changes the order in memory (`Arrangement`, for one
+    playlist's favourites of one type). The writes follow when the database lets them, in order, and a write of an
+    older step is left out.
+  - The orders as moved are in `MovedOrders`, one for the app (`AppContainer.movedOrders`): a move that shows must be
+    stored also when its screen closes, and a screen that opens before the write must show it and count from it.
+  - Home's rows show the order as moved (`arranged`, in `ChannelCardRow` and `titledRow`), until it is written and
+    the row comes in that order by itself, or 10 s after the write.
+  - Live TV's Favourites list and the Movies and Series Favourites grids are paged lists: there the move starts at
+    once too, but the tile follows the database, so it can lag behind the arrows during an update.
 - **Order of the Movies and Series grids** (1.65.0, the owner, 2026-12-23; `VodSort`, `sortedCards` in Daos.kt): a
   button over the grid goes through Default (the provider's order), A to Z, highest rated and lowest rated. It applies
   to All and to a category, not to Favourites or the newest, and is kept while the app is open.
