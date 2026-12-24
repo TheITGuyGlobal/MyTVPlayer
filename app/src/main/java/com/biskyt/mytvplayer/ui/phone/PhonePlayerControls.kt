@@ -126,7 +126,6 @@ internal fun PhoneLiveControls(vm: PlayerViewModel) {
     ch?.let { LaunchedEffect(it.streamId) { vm.nowNext.request(it.streamId) } }
     val nn = ch?.let { vm.nowNext.entries[it.streamId] }
     val now by rememberMinuteClock()
-    val nav = LocalNavigator.current
     val catchup = (ch?.archiveDays ?: 0) > 0
     val seek = nn?.now?.let { p ->
         val bar = vm.liveBar(p.startMs..p.stopMs, nn.progress(now))
@@ -136,9 +135,7 @@ internal fun PhoneLiveControls(vm: PlayerViewModel) {
     PhoneControls(vm, title, nn?.now?.let { programmeTitle(it.title) }, seek?.let { { SeekRow(it) } }, live = true) {
         if (ch != null) PhonePill(stringResource(R.string.player_channel_guide), onClick = vm::openGuide)
         if (ch != null && catchup) {
-            PhonePill(stringResource(R.string.common_start_over)) {
-                nav.replace(Screen.CatchupPlayer(ch.playlistId, ch.streamId, filter = vm.filter, kinds = vm.kinds))
-            }
+            PhonePill(stringResource(R.string.common_start_over), onClick = vm::startOver)
         }
     }
 }

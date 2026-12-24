@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -37,6 +38,7 @@ import com.biskyt.mytvplayer.ui.common.ScheduleList
 import com.biskyt.mytvplayer.ui.common.collectIds
 import com.biskyt.mytvplayer.ui.common.favouriteIcon
 import com.biskyt.mytvplayer.ui.common.favouriteLabel
+import com.biskyt.mytvplayer.ui.common.formatDayTime
 import com.biskyt.mytvplayer.ui.common.formatTime
 import com.biskyt.mytvplayer.ui.common.moveAction
 import com.biskyt.mytvplayer.ui.common.numberLabel
@@ -212,6 +214,17 @@ private fun Options(
         BoardOption(stringResource(R.string.live_option_restart), stringResource(R.string.live_option_start_over_help)) {
             close()
             nav.push(Screen.CatchupPlayer(ch.playlistId, ch.streamId, filter = restartFilter()))
+        }
+        // From where the user stopped watching it the last time, once it was watched.
+        val point = rememberResumePoint(ch.playlistId, ch.streamId)
+        if (point != null) {
+            val context = LocalContext.current
+            BoardOption(stringResource(R.string.live_option_resume), formatDayTime(point)) {
+                resumeScreen(context, ch, point, restartFilter())?.let {
+                    close()
+                    nav.push(it)
+                }
+            }
         }
     }
     BoardOption(

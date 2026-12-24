@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.viewModelScope
 import com.biskyt.mytvplayer.AppContainer
 import com.biskyt.mytvplayer.R
@@ -17,8 +18,12 @@ import com.biskyt.mytvplayer.ui.common.ItemAction
 import com.biskyt.mytvplayer.ui.common.NumberEntry
 import com.biskyt.mytvplayer.ui.common.channelActions
 import com.biskyt.mytvplayer.ui.common.favouriteFlash
+import com.biskyt.mytvplayer.ui.common.formatDayTime
 import com.biskyt.mytvplayer.ui.common.guideNowNext
+import com.biskyt.mytvplayer.ui.live.catchupHas
+import com.biskyt.mytvplayer.ui.live.resumeGone
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -56,10 +61,70 @@ abstract class ChannelPlayerViewModel(
     var next by mutableStateOf<Screen?>(null)
         private set
 
-    protected fun goTo(screen: Screen) {
+    /** [note]: keep where the picture was, to resume from (see [noteLeft]). */
+    protected fun goTo(screen: Screen, note: Boolean = true) {
+        if (note) noteLeft()
         engine?.player?.stop()
         next = screen
     }
+
+    /**
+     * The moment of the picture that plays, to resume from another time: null when the channel did not play. Asked
+     * before the player stops, while its position is still known.
+     */
+    protected abstract fun leftAt(): Long?
+
+    /**
+     * Playback of the channel stops (Back, Stop, another channel or screen, the app left): where the picture was is
+     * kept for "Resume from last played" (the owner, 2026-12-24), for a channel with catch-up. Not while it plays: the
+     * moment of the last time stays until then, so the user can play the channel and then resume from that moment.
+     * [send]: the other TVs get it soon. Not while the next stream opens: saves during playback only mark a change.
+     */
+    protected fun noteLeft(send: Boolean = false) {
+        val ch = channel?.takeIf { it.archiveDays > 0 } ?: return
+        val at = leftAt() ?: return
+        // Kept even though the player closes now.
+        c.appScope.launch { c.channels.leftAt(ch.playlistId, ch.streamId, at, send) }
+    }
+
+    override fun stop() {
+        noteLeft(send = true)
+        super.stop()
+    }
+
+    override fun onAppHidden() {
+        // Not as the screen goes for another player's ([goTo] kept the moment, and nothing is sent while a stream opens).
+        if (next == null) noteLeft(send = true)
+        super.onAppHidden()
+    }
+
+    /** Where the user stopped watching the channel the last time, as it changes (see ChannelRepository.leftAt). */
+    private var resumePoint by mutableStateOf<Long?>(null)
+
+    init {
+        viewModelScope.launch {
+            snapshotFlow { channel?.takeIf { it.archiveDays > 0 }?.streamId }.collectLatest { id ->
+                resumePoint = null
+                if (id != null) c.channels.observeResumePoint(playlistId, id).collect { resumePoint = it }
+            }
+        }
+    }
+
+    /**
+     * "Resume from last played" in the More menu: catch-up from where the user stopped watching the channel the last
+     * time, or why not. The moment is the last time's until this player stops. The menu closes: the picture changes.
+     */
+    private fun resumeAction(): ItemAction? {
+        val ch = channel ?: return null
+        val point = resumePoint ?: return null
+        return ItemAction.Run(appString(R.string.live_option_resume), formatDayTime(point)) {
+            sheet = null
+            if (catchupHas(ch, point)) resumeFrom(point) else flash(resumeGone(point), GONE_MESSAGE_MS)
+        }
+    }
+
+    /** Plays the channel's catch-up from the moment [ms], which it still has. */
+    protected abstract fun resumeFrom(ms: Long)
 
     /** [streamId]'s catch-up from [startMs]; [switched]: by skipping back on the live channel. */
     protected fun catchupScreen(streamId: Long, startMs: Long?, switched: Boolean = false) =
@@ -136,11 +201,16 @@ abstract class ChannelPlayerViewModel(
         val info = ItemAction.Run(appString(R.string.live_option_more_info), appString(R.string.live_option_more_info_help)) {
             sheet = Sheet.CHANNEL_INFO
         }
-        return listOfNotNull(about, info) + channelActions(ch, ch.streamId in favouriteIds) { favourite ->
+        return listOfNotNull(about, info, resumeAction()) + channelActions(ch, ch.streamId in favouriteIds) { favourite ->
             viewModelScope.launch {
                 c.channels.setFavourite(ch.playlistId, ch.streamId, favourite)
                 flash(favouriteFlash(favourite))
             }
         }
+    }
+
+    private companion object {
+        /** How long "Catch-up from … is no longer available" shows: a sentence to read. */
+        const val GONE_MESSAGE_MS = 5_000L
     }
 }

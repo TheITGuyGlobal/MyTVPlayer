@@ -320,6 +320,15 @@ class CatchupPlayerViewModel(
     // would start again from where it first opened).
     private var resumeAt: Long? = null
 
+    /** This player goes to the moment itself. */
+    override fun resumeFrom(ms: Long) {
+        cancelScrub()
+        playFrom(ms)
+    }
+
+    /** Where the picture is, once the stream played or skipped (before that, its position is only its start). */
+    override fun leftAt(): Long? = position().takeIf { openedAt != 0L && (engine?.player?.currentPosition ?: 0) > 0 }
+
     override fun onAppHidden() {
         // Not before a stream has opened (its position would count from 1970): coming back then plays what opens.
         resumeAt = position().takeIf { openedAt != 0L }

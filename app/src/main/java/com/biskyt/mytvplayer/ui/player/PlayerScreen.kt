@@ -466,7 +466,6 @@ private fun LiveControls(vm: PlayerViewModel, buttons: FocusRequester, root: Foc
     LaunchedEffect(ch.streamId) { vm.nowNext.request(ch.streamId) }
     val nn = vm.nowNext.entries[ch.streamId]
     val now by rememberMinuteClock()
-    val nav = LocalNavigator.current
     ChannelControls(
         vm,
         buttons,
@@ -499,10 +498,7 @@ private fun LiveControls(vm: PlayerViewModel, buttons: FocusRequester, root: Foc
         }
     ) {
         if (ch.archiveDays > 0) {
-            PillButton(
-                stringResource(R.string.common_start_over),
-                { nav.replace(Screen.CatchupPlayer(ch.playlistId, ch.streamId, filter = vm.filter, kinds = vm.kinds)) }
-            )
+            PillButton(stringResource(R.string.common_start_over), vm::startOver)
         }
     }
 }

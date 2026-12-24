@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,10 +21,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,6 +38,7 @@ import com.biskyt.mytvplayer.AppContainer
 import com.biskyt.mytvplayer.R
 import com.biskyt.mytvplayer.appString
 import com.biskyt.mytvplayer.core.xtream.CatchupProgramme
+import com.biskyt.mytvplayer.data.ChannelFilter
 import com.biskyt.mytvplayer.data.db.ChannelEntity
 import com.biskyt.mytvplayer.data.programmeTitle
 import com.biskyt.mytvplayer.ui.LocalNavigator
@@ -49,6 +53,7 @@ import com.biskyt.mytvplayer.ui.common.Tab
 import com.biskyt.mytvplayer.ui.common.TabScaffold
 import com.biskyt.mytvplayer.ui.common.TvCard
 import com.biskyt.mytvplayer.ui.common.dateFormat
+import com.biskyt.mytvplayer.ui.common.formatDayTime
 import com.biskyt.mytvplayer.ui.common.formatRuntime
 import com.biskyt.mytvplayer.ui.common.formatTime
 import com.biskyt.mytvplayer.ui.common.rememberFirstFocus
@@ -99,6 +104,25 @@ class CatchupViewModel(private val c: AppContainer, private val screen: Screen.C
     }
 }
 
+/** The height of the Catch-up page's title row on a TV, with or without its button. */
+private val TITLE_ROW = 44.dp
+
+/**
+ * "Resume: Yesterday 21:14" on a channel's Catch-up page: plays from where the user stopped watching the channel the
+ * last time (see ResumeChannel.kt). Nothing when the channel was not watched yet.
+ */
+@Composable
+internal fun ResumeButton(ch: ChannelEntity, modifier: Modifier = Modifier) {
+    val point = rememberResumePoint(ch.playlistId, ch.streamId) ?: return
+    val nav = LocalNavigator.current
+    val context = LocalContext.current
+    PillButton(
+        stringResource(R.string.live_catchup_resume, formatDayTime(point)),
+        { resumeScreen(context, ch, point, ChannelFilter.All)?.let(nav::push) },
+        modifier
+    )
+}
+
 internal fun dayLabel(daysAgo: Int): String = when (daysAgo) {
     0 -> appString(R.string.common_today)
     1 -> appString(R.string.common_yesterday)
@@ -137,11 +161,16 @@ fun CatchupScreen(screen: Screen.Catchup) {
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    stringResource(R.string.live_catchup_title, ch?.shownName.orEmpty()),
-                    style = MaterialTheme.typography.headlineSmall,
-                    maxLines = 1
-                )
+                // The title's row has the button's height also with no button, so that the list does not move.
+                Row(Modifier.heightIn(min = TITLE_ROW), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.live_catchup_title, ch?.shownName.orEmpty()),
+                        Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 1
+                    )
+                    if (ch != null) ResumeButton(ch)
+                }
                 // The focused programme's description, in a fixed space so the list doesn't jump.
                 Muted(focused?.description.orEmpty(), Modifier.height(44.dp), maxLines = 2)
                 val byDay = vm.byDay

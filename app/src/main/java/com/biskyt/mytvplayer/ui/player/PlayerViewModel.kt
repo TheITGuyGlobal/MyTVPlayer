@@ -7,8 +7,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.Player
 import com.biskyt.mytvplayer.AppContainer
 import com.biskyt.mytvplayer.R
+import com.biskyt.mytvplayer.appString
 import com.biskyt.mytvplayer.core.net.ProxySettings
 import com.biskyt.mytvplayer.core.xtream.XtreamClient
 import com.biskyt.mytvplayer.data.CatchupRepository
@@ -129,8 +131,45 @@ class PlayerViewModel(c: AppContainer, appContext: Context, private val screen: 
         }
     }
 
+    /** The channel that plays was watched, not passed over (see [tune]). */
+    private var watched = false
+
+    /**
+     * Now, less how far the picture is behind live. Not for a channel passed over, nor for a stream that showed no
+     * picture (it loaded and the user gave up), nor once the player has stopped.
+     */
+    override fun leftAt(): Long? {
+        val player = engine?.player
+        if (!watched || !hasPlayed || player == null || player.playbackState == Player.STATE_IDLE) return null
+        return System.currentTimeMillis() - behind()
+    }
+
+    /**
+     * Catch-up from there. The moment of this player's own picture is not kept as it goes: the moment to resume from
+     * stays until catch-up has played, so a catch-up stream that fails does not lose it. A moment in catch-up's newest
+     * minutes is live TV, which plays already (the same limit as in [playFrom]).
+     */
+    override fun resumeFrom(ms: Long) {
+        val ch = channel ?: return
+        val newest = System.currentTimeMillis() - CatchupPlayerViewModel.LIVE_MARGIN_MS - NEWEST_MARGIN_MS
+        when {
+            ms < newest -> goTo(catchupScreen(ch.streamId, ms), note = false)
+            behind() > 0 -> goLive()
+            else -> flash(appString(R.string.player_live))
+        }
+    }
+
+    /** "Start over": the programme on now from its start, in catch-up. */
+    fun startOver() {
+        val ch = channel ?: return
+        goTo(catchupScreen(ch.streamId, null))
+    }
+
     /** Starts tuning to [streamId], cancelling any tune still in progress so the last request always wins. */
     private fun tuneTo(streamId: Long) {
+        // Before the channel that played stops.
+        noteLeft()
+        watched = false
         targetStreamId = streamId
         tuning = null // the last channel's failures mustn't try it in the other format any more
         tuneJob?.cancel()
@@ -154,6 +193,7 @@ class PlayerViewModel(c: AppContainer, appContext: Context, private val screen: 
         // Only remember channels actually watched: zapping past one shouldn't write to storage.
         delay(WATCHED_AFTER_MS)
         c.channels.markWatched(ch.playlistId, ch.streamId)
+        watched = true
         c.settings.update { it.copy(lastChannelId = ch.streamId) }
     }
 

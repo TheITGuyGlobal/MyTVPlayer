@@ -38,6 +38,7 @@ import com.biskyt.mytvplayer.ui.common.Tab
 import com.biskyt.mytvplayer.ui.common.formatRuntime
 import com.biskyt.mytvplayer.ui.common.formatTime
 import com.biskyt.mytvplayer.ui.live.CatchupViewModel
+import com.biskyt.mytvplayer.ui.live.ResumeButton
 import com.biskyt.mytvplayer.ui.live.dayLabel
 import com.biskyt.mytvplayer.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -58,6 +59,7 @@ fun PhoneCatchup(screen: Screen.Catchup, vm: CatchupViewModel) {
     PhoneTabFrame(Tab.CATCHUP) {
         Column(Modifier.fillMaxSize().background(Palette.background)) {
             PageTop(stringResource(R.string.live_catchup_title, ch?.shownName.orEmpty()))
+            if (ch != null) ResumeButton(ch, Modifier.padding(start = PhoneGutter, bottom = 8.dp))
             PhoneChipRow(days, { it == day }, { it }) { d, chosen ->
                 PhoneChoiceChip(dayLabel(d), chosen) {
                     // Another day starts at its newest programme.

@@ -166,4 +166,10 @@
     <string name="live_info_guide">TV guide</string>
     <!-- %1$s is a guide channel's name, %2$s the guide it comes from -->
     <string name="live_info_guide_value">%1$s (%2$s)</string>
+    <!-- A channel option: catch-up from where the user stopped watching the channel the last time. -->
+    <string name="live_option_resume">Resume from last played</string>
+    <!-- %1$s: a day and time, such as "Yesterday 21:14". -->
+    <string name="live_resume_gone">Catch-up from %1$s is no longer available for this channel.</string>
+    <!-- A button on a channel's Catch-up page. %1$s: a day and time, such as "Yesterday 21:14". -->
+    <string name="live_catchup_resume">Resume: %1$s</string>
 </resources>

@@ -11,6 +11,7 @@ import com.biskyt.mytvplayer.data.db.FavouriteEntity
 import com.biskyt.mytvplayer.data.db.RecentEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** Which channels a list shows. Zapping in the player follows the same list. */
 sealed interface ChannelFilter {
@@ -157,6 +158,19 @@ class ChannelRepository(
         db.parental().forgetRecent(playlistId)
         favourites.trimRecent(playlistId, RECENT_LIMIT)
     }
+
+    /**
+     * The user stopped watching a channel with catch-up at the moment [pictureMs] of its picture (now, for a live
+     * picture): "Resume from last played" starts from there (the owner, 2026-12-24). It is written when playback
+     * stops, not while it plays, so that the last time's moment is there to resume from while the channel plays again.
+     * The other TVs get it with the sync: soon with [send], else with the next sync, as while another stream opens.
+     */
+    suspend fun leftAt(playlistId: Long, streamId: Long, pictureMs: Long, send: Boolean = true) =
+        log.record(playlistId, ChoiceKinds.RESUME, streamId, pictureMs.toString(), send)
+
+    /** The moment that the user stopped watching the channel at, as it changes; null when there is none. */
+    fun observeResumePoint(playlistId: Long, streamId: Long): Flow<Long?> =
+        db.choices().observeValue(playlistId, ChoiceKinds.RESUME, streamId.toString()).map { it?.toLongOrNull() }.distinctUntilChanged()
 
     /** Takes a channel off "Recently watched". */
     suspend fun removeRecent(playlistId: Long, streamId: Long) {

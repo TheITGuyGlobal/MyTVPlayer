@@ -298,6 +298,26 @@ class ProgressSyncTest {
     }
 
     @Test
+    fun `where a channel was left on one TV is where the other TV resumes it, and the newest one counts`() = runBlocking {
+        a.loadChannels()
+        b.loadChannels()
+        a.signIn()
+        b.signIn()
+        a.channels.leftAt(a.pid, 101, NOW - 3_600_000)
+        a.sync()
+        b.sync()
+        assertEquals(NOW - 3_600_000, b.channels.observeResumePoint(b.pid, 101).first())
+        assertNull(b.channels.observeResumePoint(b.pid, 102).first())
+
+        // Watched on the other TV later: that moment is the one to resume from, on both.
+        b.now = NOW + 60_000
+        b.channels.leftAt(b.pid, 101, NOW + 50_000)
+        b.sync()
+        a.sync()
+        assertEquals(NOW + 50_000, a.channels.observeResumePoint(a.pid, 101).first())
+    }
+
+    @Test
     fun `favourites from before this version go to the other TV, and a hidden channel waits for its channel`() = runBlocking {
         a.loadChannels()
         a.db.favourites().add(FavouriteEntity(a.pid, 102, 500, 1))
