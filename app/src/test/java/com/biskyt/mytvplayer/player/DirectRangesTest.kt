@@ -127,6 +127,35 @@ class DirectRangesTest {
     }
 
     @Test
+    fun `a catch-up file's start is asked for again at the redirect's address, once its length is known`() {
+        // The player asks for the start two times as it opens such a file. The provider's address can refuse the second.
+        part.whole(movie, noteTimes = true)
+        assertEquals(FILE, read(0))
+        assertEquals(FILE, read(0))
+        assertEquals(FILE.length.toLong(), length)
+        assertEquals(listOf("/movie.mkv from 0", "/file?key=1 from 0", "/file?key=1 from 0"), asked)
+        // A stream whose times are not noted (a film, a live channel) asks the provider each time, as before.
+        asked.clear()
+        part.whole(movie, noteTimes = false)
+        redirects.clear()
+        read(0)
+        read(0)
+        assertEquals(listOf("/movie.mkv from 0", "/file?key=2 from 0", "/movie.mkv from 0", "/file?key=3 from 0"), asked)
+    }
+
+    @Test
+    fun `a catch-up file's start that its server refuses is asked for through the provider`() {
+        keysOnce = true
+        part.whole(movie, noteTimes = true)
+        assertEquals(FILE, read(0))
+        assertEquals(FILE, read(0))
+        assertEquals(
+            listOf("/movie.mkv from 0", "/file?key=1 from 0", "/file?key=1 from 0", "/movie.mkv from 0", "/file?key=2 from 0"),
+            asked
+        )
+    }
+
+    @Test
     fun `a server that refuses its address a second time gets the stream's later requests through the provider`() {
         keysOnce = true
         assertEquals(FILE, read(0))

@@ -63,6 +63,7 @@ import com.biskyt.mytvplayer.data.SyncAccount
 import com.biskyt.mytvplayer.data.SyncManager
 import com.biskyt.mytvplayer.data.SyncedChoices
 import com.biskyt.mytvplayer.data.TmdbRepository
+import com.biskyt.mytvplayer.data.UpdatePriority
 import com.biskyt.mytvplayer.data.UpdateStatsStore
 import com.biskyt.mytvplayer.data.UpdatesTogether
 import com.biskyt.mytvplayer.data.VodRepository
@@ -258,6 +259,21 @@ class AppContainer(context: Context, launcherWriter: LauncherWriter = TvLauncher
             regroupFailed(e)
         } catch (e: IOException) {
             regroupFailed(e)
+        }
+    }
+
+    /**
+     * Deletes what deleted playlists left, in the background and at an update's priority (see
+     * PlaylistRepository.clearRemains): after a playlist is deleted, and as the app starts. What a failure leaves is
+     * not seen in the app, and the next start tries again.
+     */
+    fun clearPlaylistRemains() = appScope.launch(Dispatchers.IO + UpdatePriority) {
+        try {
+            playlists.clearRemains()
+        } catch (e: SQLException) {
+            Log.w("Playlists", "Couldn't delete what a deleted playlist left", e)
+        } catch (e: IOException) {
+            Log.w("Playlists", "Couldn't delete what a deleted playlist left", e)
         }
     }
 

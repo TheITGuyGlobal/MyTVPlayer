@@ -40,7 +40,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import okhttp3.ConnectionPool
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -249,17 +252,24 @@ class PlaylistRepository(
         }
     }
 
+    /** Deletes a playlist and all its data, and waits for it: [remove], then [clearRemains]. */
     suspend fun delete(id: Long) {
+        remove(id)
+        clearRemains()
+    }
+
+    /**
+     * Takes a playlist out of the app, at once (the owner, 2026-12-24: the playlist's page said "Please wait" for a
+     * long time, while one write deleted every channel, film, series, episode and programme). Only the playlist itself
+     * and what the user made in it go here, which are small. The rest goes in the background ([clearRemains]): the
+     * screens read it only with its playlist, and a backup and the list of guides leave it out (HAS_PLAYLIST and
+     * SOURCES_OF_DELETED in Daos.kt).
+     */
+    suspend fun remove(id: Long) {
         db.withTransaction {
-            playlists.deleteChannels(id)
-            playlists.deleteCategories(id)
             playlists.deleteFavourites(id)
             playlists.deleteRecents(id)
-            playlists.deleteMappings(id)
             playlists.deleteGuideLinks(id)
-            playlists.deleteMovies(id)
-            playlists.deleteSeries(id)
-            playlists.deleteEpisodes(id)
             playlists.deleteProgress(id)
             playlists.deleteTombstones(id)
             playlists.deleteVodFavourites(id)
@@ -267,11 +277,43 @@ class PlaylistRepository(
             // Also deletes its list keys (list_sum: ON DELETE CASCADE).
             playlists.delete(id)
         }
-        db.epg().providerSource(id)?.let { epg.removeSource(it.id) }
-        epg.clearUnused()
         settings.forgetStreamFormat(id)
         val next = playlists.all().firstOrNull()?.id ?: 0
         if (settings.current().activePlaylistId == id) settings.update { it.copy(activePlaylistId = next) }
+    }
+
+    /** One at a time: a delete and the app's start can both ask. */
+    private val clearing = Mutex()
+
+    /**
+     * Deletes what deleted playlists left: their channels, categories, guide matches, films, series and episodes, then
+     * their own guides, and the programmes that no playlist uses now. The large tables go in pieces ([PIECE] rows), so
+     * that the app's other writes are not held up for long. The app's start asks too: when the app closed before the
+     * end, or an update wrote rows after its playlist went, the rest goes then. A playlist's id is never used again,
+     * so a new playlist cannot get these rows. With nothing left, it is one small read.
+     */
+    suspend fun clearRemains() = clearing.withLock {
+        val ids = playlists.deletedWithRows()
+        for (id in ids) {
+            inPieces { playlists.deleteSomeChannels(id, it) }
+            inPieces { playlists.deleteSomeMappings(id, it) }
+            inPieces { playlists.deleteSomeMovies(id, it) }
+            inPieces { playlists.deleteSomeSeries(id, it) }
+            inPieces { playlists.deleteSomeEpisodes(id, it) }
+            inPieces { playlists.deleteSomeCategories(id, it) }
+        }
+        val guides = db.epg().sourcesOfDeleted()
+        for (source in guides) {
+            // Before the guide itself goes in one write (see EpgRepository.removeSource), which is then short.
+            inPieces { db.epg().clearSomeProgrammes(source, it) }
+            // (Not a guide that a restored backup brought back with its playlist meanwhile.)
+            if (source in db.epg().sourcesOfDeleted()) epg.removeSource(source)
+        }
+        if (ids.isNotEmpty() || guides.isNotEmpty()) epg.clearUnused()
+    }
+
+    private suspend inline fun inPieces(delete: (Int) -> Int) {
+        while (delete(PIECE) == PIECE) yield()
     }
 
     /**
@@ -536,6 +578,12 @@ class PlaylistRepository(
     }
 
     companion object {
+        /**
+         * How many rows of a deleted playlist one write deletes (see [clearRemains]). A larger piece holds the app's
+         * other writes for longer. A smaller one tells the lists on screen more often that a table changed.
+         */
+        private const val PIECE = 5_000
+
         /** A panel link with nothing beyond the login and the usual playlist type and output (MPEG-TS, like logins play). */
         internal fun isPlainPanelLink(m3uUrl: String): Boolean {
             val url = m3uUrl.trim().toHttpUrlOrNull() ?: return false
