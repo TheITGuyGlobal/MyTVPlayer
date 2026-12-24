@@ -357,6 +357,25 @@ These are built in already. Keep them when changing the areas they cover.
   - Without catch-up, ▶ behind live goes back to live: HLS seeks to the live point, MPEG-TS opens the stream again.
   - With catch-up, ◀ ▶ start from where the picture is. ▶ to a point in catch-up's newest minutes goes live, and a
     point before them plays catch-up. "Live" shows when it goes live.
+- **Skips in catch-up** (1.66.5, the owner, 2026-12-24: a skip forward in catch-up took seconds, and did not always
+  go where expected). Measured with the owner's provider and a sample of its catch-up stream:
+  - Its catch-up stream is one MPEG-TS file with a known length, which the player can skip in. The player asks for
+    such a file 3 times as it opens (the start, the end for its length, the start again), and 2 or 3 times for each
+    skip. Each request went through the provider's redirect (0.85 s) to the file's server (0.3 s).
+  - A skip to a moment that the stream has moves inside the stream (`CatchupPlayerViewModel.playFrom`,
+    `offsetInStream`). Before, every skip opened a new stream, then skipped inside its minute: 7 requests.
+  - A stream that opens inside its minute is asked for that second before it is read, so it loads once. Before, it
+    loaded and showed the start of its minute first. Only when the playlist's last catch-up stream could be skipped in
+    (`CatchupRepository.skipsInStream`, known while the app runs): for a stream that cannot be skipped in, the player
+    opens the stream two times after such a skip. A playlist's first stream skips when it is ready, as before.
+  - Not for M3U catch-up, nor for a stream whose length is not the time that it covers (`LENGTH_SLACK_MS`): with
+    parts missing, a moment is not where the clock says. Not while the player failed or waits to try again.
+  - Only a stream's first request, from its start, goes to the provider's address. Requests from inside the file go
+    straight to the address that the redirect gave (`player/DirectRanges.kt`, for films and episodes too). If that
+    fails (a key for one request, a server that stopped), it goes through the provider, and so do the stream's later ones.
+    A request from the start always goes through the provider: a live stream opened again needs a new key.
+  - The tests have no real stream, so `DirectRangesTest` and `CatchupSkipTest` test the parts. The counts above came
+    from a temporary test with a real sample, which is the provider's and is not in the repository.
 - **Phone pages** (the owner, 2026-12-21): on a TV, the TMDB key panel and the playlist form (first launch, Add and
   Edit) show a QR code of a page that the TV serves on the home network while they are open (`ui/common/PhoneEntry.kt`,
   core's `PhoneForm`). The playlist page has the boxes of the type chosen on the TV, then the proxy's type and boxes

@@ -33,6 +33,20 @@ class CatchupRepository(
 
     private val cache = LruCache<String, Cached>(CACHE_CHANNELS)
 
+    /** Whether each playlist's last catch-up stream could be skipped in (see [skipsInStream]), while the app runs. */
+    private val skips = java.util.concurrent.ConcurrentHashMap<Long, Boolean>()
+
+    /**
+     * Whether [playlistId]'s catch-up streams can be skipped in: its last one could. Such a stream is a file with a
+     * known length. Not known before the playlist's first catch-up stream played: false.
+     */
+    fun skipsInStream(playlistId: Long): Boolean = skips[playlistId] == true
+
+    /** A catch-up stream of [playlistId] played: whether it can be skipped in. */
+    fun noteSkipsInStream(playlistId: Long, skips: Boolean) {
+        this.skips[playlistId] = skips
+    }
+
     /** The channel's whole listing (past and coming programmes). Throws XtreamException when the provider fails. */
     suspend fun listing(p: PlaylistEntity, ch: ChannelEntity): CatchupListing {
         val key = "${p.id}:${ch.streamId}"

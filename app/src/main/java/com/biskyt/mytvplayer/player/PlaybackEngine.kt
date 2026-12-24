@@ -18,6 +18,7 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DecoderReuseEvaluation
@@ -137,12 +138,16 @@ class PlaybackEngine(
         .setUserAgent(USER_AGENT)
         .setTransferListener(downloadRate)
 
+    /** Where the stream's addresses were redirected to: its later requests go straight there (see [Redirects]). */
+    private val redirects = Redirects()
+    private val sources = DataSource.Factory { DirectRanges(http.createDataSource(), redirects) }
+
     val player: ExoPlayer = ExoPlayer.Builder(context, renderersFactory())
         .setTrackSelector(AudioTrackSelector(context))
         .setLoadControl(loadControl(settings.bufferSize))
         .setMediaSourceFactory(
             DefaultMediaSourceFactory(
-                http,
+                sources,
                 DefaultExtractorsFactory()
                     // Start live MPEG-TS faster and cope with streams that don't flag keyframes.
                     .setTsExtractorFlags(
@@ -421,6 +426,7 @@ class PlaybackEngine(
         // A film can have long still scenes with no new pictures (a variable frame rate): only its time counts.
         stalls.watchPicture = live
         client = clients.forProxy(proxy)
+        redirects.clear()
         subtitlesApplied = false
         // A track chosen on the last stream mustn't carry over (or quietly match a different one on this).
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
