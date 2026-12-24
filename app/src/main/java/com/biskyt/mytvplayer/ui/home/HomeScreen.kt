@@ -81,6 +81,7 @@ import com.biskyt.mytvplayer.ui.common.ProgressLine
 import com.biskyt.mytvplayer.ui.common.SectionTitle
 import com.biskyt.mytvplayer.ui.common.Tab
 import com.biskyt.mytvplayer.ui.common.TabScaffold
+import com.biskyt.mytvplayer.ui.common.arranged
 import com.biskyt.mytvplayer.ui.common.favouriteAction
 import com.biskyt.mytvplayer.ui.common.glowRoom
 import com.biskyt.mytvplayer.ui.common.glowRoomPadding
@@ -163,7 +164,7 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     /** Moving a favourite within its row. */
-    val mover = FavouriteMover(viewModelScope, c.favourites) { playlistId.value }
+    val mover = FavouriteMover(viewModelScope, c.favourites, c.movedOrders) { playlistId.value }
 
     // The user's changes run on the app's scope: the launcher's options (see ItemOptionsActivity) close as they start one.
     fun setVodFavourite(pid: Long, type: String, id: Long, favourite: Boolean) = c.appScope.launch {
@@ -577,6 +578,10 @@ private fun ChannelCardRow(
     onPlay: (ChannelEntity) -> Unit
 ) {
     val now by rememberMinuteClock()
+
+    // A favourite being moved shows in its new place at once (see FavouriteMover).
+    @Suppress("NAME_SHADOWING")
+    val channels = arranged(mover, CAT_LIVE, channels) { it.streamId }
     KeepInView(state) { mover?.movingId(CAT_LIVE)?.let { p -> channels.indexOfFirst { it.streamId == p } } }
     LazyRow(
         Modifier.glowRoom().sidewaysOnly(),

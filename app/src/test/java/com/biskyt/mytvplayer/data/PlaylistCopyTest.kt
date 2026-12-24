@@ -21,6 +21,7 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -110,6 +111,28 @@ class PlaylistCopyTest {
         // Nothing in the first playlist changes, and a second copy adds nothing.
         assertEquals(listOf(102L, 101L), channels.favouriteOrder(a))
         assertEquals(PlaylistCopy.Result(0, 0, 0, 0, emptyList()), copy.copy(a, b))
+    }
+
+    @Test
+    fun `copied progress has the pictures of the playlist that it goes to`() = runBlocking {
+        // The owner, 2026-12-24: after a copy, Continue watching had no posters. The other playlist's address stayed.
+        vod.saveProgress(film(a, 501, 1_000).copy(imageUrl = "http://a.example/dune.jpg?k=old"))
+        vod.saveProgress(episode(a, 2_000).copy(imageUrl = "http://a.example/duty.jpg?k=old"))
+        copy.copy(a, b)
+        val poster = vod.movie(b, 1501)!!.posterUrl
+        val cover = vod.series(b, 1077)!!.coverUrl
+        assertTrue("the lists have pictures", poster != null && cover != null)
+        assertEquals(poster, vod.progress(b, VOD_MOVIE, 1501)?.imageUrl)
+        assertEquals(cover, vod.progress(b, VOD_EPISODE, 9002)?.imageUrl)
+        // One copied before with the other playlist's picture: a second copy puts it right.
+        vod.saveProgress(vod.progress(b, VOD_MOVIE, 1501)!!.copy(imageUrl = "http://a.example/dune.jpg?k=old"))
+        copy.copy(a, b)
+        assertEquals(poster, vod.progress(b, VOD_MOVIE, 1501)?.imageUrl)
+        assertEquals(1_000L, vod.progress(b, VOD_MOVIE, 1501)?.updatedAt)
+        // Without a picture in the lists, a copy does not put the other playlist's picture over the one that is there.
+        db.vod().insertMovies(listOf(vod.movie(b, 1501)!!.copy(posterUrl = null)))
+        copy.copy(a, b)
+        assertEquals(poster, vod.progress(b, VOD_MOVIE, 1501)?.imageUrl)
     }
 
     @Test

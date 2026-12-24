@@ -18,6 +18,11 @@ import org.robolectric.annotation.Config
 /**
  * How SQLite reads the tables for the queries that were slow on large playlists (45,000 channels, 300,000 programmes).
  * SQLite chooses the order and the index itself, and an equal-looking index took its choice: these keep it.
+ *
+ * The plan here is that of the tests' SQLite (3.32 in Robolectric), which is older than a new device's (3.53). It can
+ * choose the fast plan also without the words that fix it, where a newer one does not (MyPlexPlayer's finding,
+ * 2026-12-24: its favourites query). So each test also checks that the query's own text has those words (CROSS JOIN
+ * for the order of the tables, a "+" before a column to keep an index from it): they hold on every version.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = PlainApp::class)
@@ -32,29 +37,45 @@ class QueryPlansTest {
     @After
     fun tearDown() = db.close()
 
-    /** The steps of SQLite's plan for the query that [block] runs, in order. */
+    /** The text of the query that [block] runs, with its spaces and line ends as single spaces. */
+    private var sql = ""
+
+    /** The steps of SQLite's plan for the query that [block] runs, in order. Its text is then in [sql]. */
     private fun plan(block: suspend () -> Unit): List<String> {
         asked.clear()
         runBlocking { block() }
-        val (sql, args) = asked.single()
-        return db.openHelper.readableDatabase.query("EXPLAIN QUERY PLAN $sql", args.toTypedArray()).use { c ->
+        val (text, args) = asked.single()
+        sql = text.replace(spaces, " ")
+        return db.openHelper.readableDatabase.query("EXPLAIN QUERY PLAN $text", args.toTypedArray()).use { c ->
             buildList { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("detail"))) }
         }
     }
 
+    private val spaces = Regex("""\s+""")
+
+    /** Whether the plan's [step] reads [table], named [alias] in the query: "SEARCH TABLE t AS a" up to SQLite 3.35, "SEARCH a" since. */
+    private fun reads(step: String, table: String, alias: String) =
+        step.contains("$table AS $alias") || Regex("""^(SEARCH|SCAN) $alias\b""").containsMatchIn(step)
+
+    /** The query's text has [words]: what fixes its plan on every SQLite version. */
+    private fun assertSql(words: String) = assertTrue("\"$words\" is not in: $sql", sql.contains(words))
+
     @Test
     fun `favourite channels are read from the favourites, not from every channel`() {
-        val plans = listOf(
-            plan { db.channels().observeFavourites(1, 50, kinds).first() },
-            plan { db.channels().observeLauncherFavourites(1, 50).first() },
-            plan { db.channels().idsFavourites(1, kinds) },
-            plan { db.channels().launcherMayOpen(1, 2) },
+        val queries = listOf<suspend () -> Unit>(
+            { db.channels().observeFavourites(1, 50, kinds).first() },
+            { db.channels().observeLauncherFavourites(1, 50).first() },
+            { db.channels().idsFavourites(1, kinds) },
+            { db.channels().launcherMayOpen(1, 2) },
         )
-        for (steps in plans) {
+        for (query in queries) {
+            val steps = plan(query)
             // The first table read is the favourites, then each one's channel by its key.
-            val tables = steps.filter { it.startsWith("SEARCH") || it.startsWith("SCAN TABLE") }
-            assertTrue(steps.toString(), tables[0].contains("favourite AS f"))
-            assertTrue(steps.toString(), tables[1].contains("channel AS c") && tables[1].contains("streamId=?"))
+            // (Not "SCAN CONSTANT ROW", which reads no table.)
+            val tables = steps.filter { (it.startsWith("SEARCH") || it.startsWith("SCAN")) && "CONSTANT ROW" !in it }
+            assertTrue(steps.toString(), reads(tables[0], "favourite", "f"))
+            assertTrue(steps.toString(), reads(tables[1], "channel", "c") && tables[1].contains("streamId=?"))
+            assertSql("FROM favourite f CROSS JOIN channel c")
         }
     }
 
@@ -62,6 +83,7 @@ class QueryPlansTest {
     fun `a typed channel number uses the index on the number`() {
         val steps = plan { db.channels().byNumber(1, 101, kinds) }
         assertTrue(steps.toString(), steps.first().contains("index_channel_playlistId_number"))
+        assertSql("AND +hidden = 0")
     }
 
     @Test
@@ -69,16 +91,21 @@ class QueryPlansTest {
         val steps = plan { db.channels().idsCatchupCategory(1, "5", kinds) }
         assertTrue(steps.toString(), steps.first().contains("index_channel_playlistId_categoryId_hidden_position_name"))
         assertFalse(steps.toString(), steps.any { it.contains("ORDER BY") })
+        assertSql("AND +archiveDays > 0")
     }
 
     @Test
     fun `programme search reads each guide channel's programmes from now once, then finds a title's channels`() {
         val steps = plan { db.epg().searchProgrammes(1, "news", 0, 50) }
         // After the guide channels in use (a subquery), the tables in this order.
-        val p = steps.indexOfFirst { it.contains("programme AS p") }
-        val m = steps.indexOfFirst { it.contains("channel_epg_mapping AS m") }
-        val c = steps.indexOfFirst { it.contains("channel AS c") }
+        val p = steps.indexOfFirst { reads(it, "programme", "p") }
+        val m = steps.indexOfFirst { reads(it, "channel_epg_mapping", "m") }
+        val c = steps.indexOfFirst { reads(it, "channel", "c") }
         assertTrue(steps.toString(), p in 0 until m && m < c)
+        assertSql("CROSS JOIN programme p ON")
+        assertSql("CROSS JOIN channel_epg_mapping m ON")
+        assertSql("AND +m.playlistId = ")
+        assertSql("CROSS JOIN channel c ON")
         // Only the programmes from now, by the key.
         assertTrue(steps.toString(), steps[p].contains("sourceId=? AND xmlId=? AND startMs>?"))
         // The channels that use a guide channel, by the index on it.
@@ -88,10 +115,15 @@ class QueryPlansTest {
     @Test
     fun `film and series search tests the titles in an index that has them, not in the table`() {
         for (steps in listOf(plan { db.vod().searchMovies(1, "ncis", 31) }, plan { db.vod().searchSeries(1, "ncis", 31) })) {
-            val scan = steps.first { it.contains("playlistId=?") && (it.contains("TABLE movie") || it.contains("TABLE series")) }
+            val scan = steps.first { it.contains("playlistId=?") && it.contains("title_categoryId") }
             // Either of the indexes with the title and the category: both are much smaller than the table.
-            assertTrue(steps.toString(), scan.contains("COVERING INDEX") && scan.contains("title_categoryId"))
+            assertTrue(steps.toString(), scan.contains("COVERING INDEX"))
         }
+        // The titles found, then each one's row: in that order.
+        plan { db.vod().searchMovies(1, "ncis", 31) }
+        assertSql(") h CROSS JOIN movie m ON m.rowid = h.found")
+        plan { db.vod().searchSeries(1, "ncis", 31) }
+        assertSql(") h CROSS JOIN series s ON s.rowid = h.found")
     }
 
     @Test
