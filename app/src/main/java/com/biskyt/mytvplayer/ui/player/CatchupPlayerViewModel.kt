@@ -27,8 +27,9 @@ import kotlinx.coroutines.launch
 
 /**
  * A catch-up channel as it was from a moment in the past: like watching the channel live, only earlier. The stream
- * runs on from one programme into the next up to the present (then it switches to live). Skipping reopens the
- * stream at the new moment, as timeshift streams often can't seek.
+ * runs on from one programme into the next up to the present (then it switches to live). A skip to a moment that the
+ * stream has moves inside it, when the stream can be skipped in (the owner, 2026-12-24: a provider's archive that is
+ * one file with a known length). Any other skip reopens the stream at the new moment.
  */
 class CatchupPlayerViewModel(
     c: AppContainer,
@@ -59,7 +60,8 @@ class CatchupPlayerViewModel(
     override fun watchFromGuide(startMs: Long) {
         if (guide.shownId != screen.streamId) return super.watchFromGuide(startMs)
         closeGuide()
-        open(startMs)
+        cancelScrub()
+        playFrom(startMs)
     }
 
     override val failureMessage = R.string.player_failure_catchup
@@ -81,15 +83,30 @@ class CatchupPlayerViewModel(
     /** Set when a stream failed straight after its skip: the provider's streams are then opened with no skip. */
     private var skipFails = false
 
-    /** Skips into a stream that opened at the start of its minute, if the stream can be skipped in. */
+    /** Whether the skip into the stream was asked for as the stream opened (see [play]). */
+    private var skipAsked = false
+
+    /** Set when a stream failed before it was ready, with its skip asked for as it opened: the next ones skip when ready. */
+    private var askFails = false
+
+    /** How long the stream was when it opened, by the clock: from its start to then. */
+    private var expectedLength = 0L
+
+    /**
+     * Skips into a stream that opened at the start of its minute, if the stream can be skipped in and the skip was not
+     * asked for as it opened. Only once a stream can play is it known whether it can be skipped in: this is noted for
+     * the playlist's later streams.
+     */
     private val skipOnReady = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
             val player = engine?.player ?: return
-            if (state != Player.STATE_READY || skip < MIN_SKIP_MS) return
-            if (player.isCurrentMediaItemSeekable) {
-                player.seekTo(skip)
-                skippedTo = skip
-            }
+            if (state != Player.STATE_READY) return
+            val seekable = player.isCurrentMediaItemSeekable
+            playlist?.let { c.catchup.noteSkipsInStream(it.id, seekable) }
+            if (skip < MIN_SKIP_MS) return
+            if (seekable && !skipAsked) player.seekTo(skip)
+            // A stream that cannot be skipped in plays from its start.
+            skippedTo = if (seekable) skip else 0
             skip = 0
         }
     }
@@ -133,8 +150,8 @@ class CatchupPlayerViewModel(
     }
 
     private fun play(p: PlaylistEntity, ch: ChannelEntity, l: CatchupListing, startMs: Long, again: Boolean) {
-        // The stream starts at the start of its minute: counted from there, the time shown is right, and once it can
-        // play, it skips to the second asked for (see skipOnReady), so a reconnect replays nothing.
+        // The stream starts at the start of its minute: counted from there, the time shown is right. It skips to the
+        // second asked for as it opens, so a reconnect replays nothing.
         openedAt = c.catchup.streamStart(p, l, startMs)
         skip = if (skipFails) 0 else startMs - openedAt
         skippedTo = 0
@@ -151,6 +168,12 @@ class CatchupPlayerViewModel(
         // channel's headers.
         val hls = if (p.isM3u) M3uCatchup.isHls(url, ch.streamUrl.orEmpty(), ch.catchupType.orEmpty()) else false
         engine?.play(url, hls = hls, userAgent = ch.userAgent, referrer = ch.referrer, proxy = p.proxy)
+        expectedLength = clock() - openedAt
+        // When the playlist's streams can be skipped in, the skip is asked for before the stream is read: it then loads
+        // once, from there. Asked for when it is ready (see skipOnReady), the stream first loads and shows the start of
+        // its minute. Not for a stream that cannot be skipped in: the player would open that one two times.
+        skipAsked = skip >= MIN_SKIP_MS && !askFails && c.catchup.skipsInStream(p.id)
+        if (skipAsked) engine?.player?.seekTo(skip)
         if (!again) showControls(forSkip = screen.switched)
     }
 
@@ -187,11 +210,38 @@ class CatchupPlayerViewModel(
         return minOf(now - ch.archiveDays * CatchupRepository.DAY_MS, position)..now to position
     }
 
-    /** Reopens the stream at the new moment. */
-    override fun playFrom(ms: Long) = open(ms)
+    /** Skips inside the stream that plays when it has that moment, else reopens the stream there. */
+    override fun playFrom(ms: Long) {
+        val offset = inStream(ms) ?: return open(ms)
+        val player = engine?.player ?: return
+        player.seekTo(offset)
+        // As a stream opened again does: a skip in a paused stream plays.
+        player.play()
+        // A stream that fails straight after this is opened with no skip from then on (see reconnect).
+        skippedTo = offset
+        skip = 0
+        at = ms
+        programme = programmeAt(ms)
+    }
+
+    /**
+     * Where the moment [ms] is in the stream that plays, or null when a new stream must open for it: the stream does
+     * not have the moment or cannot be skipped in, it does not play (it failed, or waits to try again), or the moment
+     * is live.
+     */
+    private fun inStream(ms: Long): Long? {
+        val player = engine?.player ?: return null
+        val p = playlist ?: return null
+        val loaded = player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING
+        // An M3U archive can be a playlist of parts with some missing: its time is then not the clock's.
+        if (!loaded || p.isM3u || skipFails || openedAt == 0L || ms >= clock() - LIVE_MARGIN_MS) return null
+        return offsetInStream(ms - openedAt, player.duration, expectedLength, player.isCurrentMediaItemSeekable)
+    }
 
     fun fromStart() {
-        programme?.let { open(it.startMs) }
+        // (A skip that waits for the play bar to rest would move away from the start again.)
+        cancelScrub()
+        programme?.let { playFrom(it.startMs) }
     }
 
     fun watchLive() = watch(screen.streamId)
@@ -224,6 +274,9 @@ class CatchupPlayerViewModel(
 
     /** The stream failed: its address again, at the moment it got to (the same address would start where it first opened). */
     override fun reconnect() {
+        // Failed before it was ready, with its skip asked for as it opened: the skip can be the cause, or anything
+        // else. The next stream skips when it is ready, and a failure straight after that skip is the skip's.
+        if (skipAsked && skip >= MIN_SKIP_MS) askFails = true
         if (skippedTo > 0 && playedMs() < MIN_SKIP_MS) skipFails = true
         open(position(), again = true)
     }
@@ -243,5 +296,25 @@ class CatchupPlayerViewModel(
 
         /** Closer than this to now is live. */
         const val LIVE_MARGIN_MS = 2 * 60_000L
+
+        /** A skip to closer than this to a stream's end reopens the stream, which then has more after that moment. */
+        const val STREAM_END_MARGIN_MS = 60_000L
+
+        /** A stream whose length differs by more than this from the time that it covers has parts missing. */
+        const val LENGTH_SLACK_MS = 2 * 60_000L
+
+        /**
+         * [offsetMs] from a stream's start, when the stream has that moment and can be skipped in: else null. A stream
+         * is as long as it was when it opened ([lengthMs], below 0 when not known), though its archive grows. Its
+         * length must be the time that it covers ([expectedMs], from its start to when it opened): in a stream with
+         * parts missing, a moment is not where the clock says.
+         */
+        fun offsetInStream(offsetMs: Long, lengthMs: Long, expectedMs: Long, seekable: Boolean): Long? = offsetMs.takeIf {
+            seekable &&
+                lengthMs > 0 &&
+                kotlin.math.abs(lengthMs - expectedMs) <= LENGTH_SLACK_MS &&
+                it >= 0 &&
+                it <= lengthMs - STREAM_END_MARGIN_MS
+        }
     }
 }

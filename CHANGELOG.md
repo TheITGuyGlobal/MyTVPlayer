@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.66.5
+
+- Skipping forward and back in catch-up is faster.
+- A skip in a movie or an episode makes fewer requests to the provider.
+
 ## 1.66.4
 
 - Channel names show without a country in front, such as "US - ", when their category names that country.

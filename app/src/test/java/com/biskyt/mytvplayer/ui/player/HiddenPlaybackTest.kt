@@ -96,4 +96,23 @@ class HiddenPlaybackTest {
             vm.engine?.release()
         }
     }
+
+    @Test
+    fun `when the playlist's catch-up can be skipped in, a stream is asked for its second as it opens`() {
+        // 1.66.5: known from the playlist's last catch-up stream. The stream then loads once, from that second.
+        app.container.catchup.noteSkipsInStream(playlistId, true)
+        val minute = 60_000L
+        val startMs = System.currentTimeMillis() - 30 * minute
+        val asked = startMs - startMs % minute + 42_000
+        val vm = CatchupPlayerViewModel(app.container, app, Screen.CatchupPlayer(playlistId, 101, asked))
+        try {
+            compose.waitAdvancingClock { vm.engine?.player?.playbackState == Player.STATE_BUFFERING }
+            assertEquals(42_000L, vm.engine?.player?.currentPosition)
+            // While it loads, it is at the second asked for: another skip counts from there.
+            assertEquals(asked, vm.position())
+        } finally {
+            vm.engine?.release()
+            app.container.catchup.noteSkipsInStream(playlistId, false)
+        }
+    }
 }
