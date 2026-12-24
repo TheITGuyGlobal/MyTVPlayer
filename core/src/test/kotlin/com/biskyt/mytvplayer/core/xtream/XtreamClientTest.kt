@@ -249,7 +249,9 @@ class XtreamClientTest {
         server.enqueue(
             MockResponse().setBody(
                 """{"info":{"plot":"Spice.","cast":"Timothée","releasedate":"2021-09-15","duration_secs":9300,
-                   "backdrop_path":["http://p/b.jpg"],"movie_image":"http://p/m.jpg","rating":"8"},
+                   "backdrop_path":["http://p/b.jpg"],"movie_image":"http://p/m.jpg","rating":"8",
+                   "video":{"codec_name":"hevc","width":3840,"height":1600,"color_transfer":"smpte2084"},
+                   "audio":{"codec_name":"eac3","channels":6}},
                    "movie_data":{"stream_id":501,"container_extension":"mkv"}}"""
             )
         )
@@ -258,6 +260,8 @@ class XtreamClientTest {
         assertEquals(2021, movie.year)
         assertEquals(9300, movie.durationSec)
         assertEquals("http://p/b.jpg", movie.backdropUrl)
+        // The file's labels, from the same details.
+        assertEquals(listOf("4K", "HDR10", "Dolby Digital+ 5.1"), movie.badges)
 
         server.enqueue(MockResponse().setBody("""{"info":[],"movie_data":{}}"""))
         assertNull(client.movieDetails(502).plot)
@@ -274,8 +278,8 @@ class XtreamClientTest {
         assertEquals(3600, s.info.durationSec)
         assertEquals(listOf(1, 2), s.seasons.map { it.number })
         assertEquals(listOf(9001L, 9002L), s.episodes.map { it.id })
-        // The picture's size, when the provider gives it.
-        assertEquals(listOf("1080p", null), s.episodes.map { it.quality })
+        // The file's labels, when the provider gives its details.
+        assertEquals(listOf(listOf("1080p"), emptyList()), s.episodes.map { it.badges })
         assertEquals("Pilot", s.episodes[0].plot)
         // No title of its own: none is made up here (the app names it when shown, in its language).
         assertEquals(listOf("S1 E1", ""), s.episodes.map { it.title })

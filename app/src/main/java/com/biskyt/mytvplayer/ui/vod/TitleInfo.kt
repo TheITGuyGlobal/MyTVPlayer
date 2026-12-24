@@ -34,6 +34,8 @@ data class TitleInfo(
     /** TMDB's trailers and teasers, best first, for Other trailers. */
     val trailers: List<TmdbVideo> = emptyList(),
     val tmdb: TmdbTitle? = null,
+    /** A film's picture and sound labels ("1080p", "Dolby Digital 5.1"), from the provider's details of its file. */
+    val badges: List<String> = emptyList(),
     /** Whether the provider's details and TMDB have both answered (or failed): what the page has is all it will have. */
     val settled: Boolean = false
 )
@@ -57,6 +59,7 @@ fun merge(provider: VodDetails?, tmdb: TmdbTitle?): TitleInfo = TitleInfo(
     writers = tmdb?.writers.orEmpty().map { it.name },
     cast = tmdb?.cast.orEmpty(),
     castNames = provider?.cast?.takeIf { tmdb?.cast.isNullOrEmpty() },
+    badges = provider?.badges.orEmpty(),
     trailer = tmdb?.trailer?.url ?: provider?.trailer?.let(TmdbVideo::youTubePage),
     trailers = tmdb?.trailers.orEmpty(),
     tmdb = tmdb

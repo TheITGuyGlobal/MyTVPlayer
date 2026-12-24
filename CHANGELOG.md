@@ -3,6 +3,12 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.67.3
+
+- The film page shows the film's picture size and its sound as labels, when the provider gives them.
+- On a TV, the episode with focus shows the same labels.
+- The episode list no longer shows the size in each line.
+
 ## 1.67.2
 
 - The episode list shows the size of each episode's picture ("1080p"), when the provider gives it.

@@ -517,12 +517,21 @@ These are built in already. Keep them when changing the areas they cover.
     that the rows a page skips are not read from the table. A category's titles are read from its own index and sorted.
   - "Lowest rated" leaves out the titles with no rating, which would all come first, and equal ratings are from Z to A
     there (the index read from its end). `QueryPlansTest` checks these plans.
-- **The size of an episode's picture** (1.67.2, the owner, 2026-12-24: "Show resolution in episodes list if it has no
-  cost"): the episode list shows "1080p" after an episode's length (`episodeLength`), from the series' details that the
-  page reads already (`info.video`, core's `PictureQuality`), with no other request and nothing stored. The Xtream API
-  has no choice of quality: a provider can have the same series in another section with other files (one provider's
-  English entry had 640 by 360, and its entry in the German section 1920 by 1080 with an English track). The owner
-  did not want a list of a title's other versions: those sections are unticked.
+- **A file's picture and sound labels** (1.67.3, the owner, 2026-12-24: "Show the resolution in the same way as
+  MyPlexPlayer does", then "add the labels to the film page too"; 1.67.2 had the size in each episode's length line):
+  the film page shows its file's labels (over its buttons on a TV, under who made it on a phone), and on a TV the
+  episode with focus shows its own under its description ("1080p", "HDR10", "Dolby Digital 5.1": `VodDetails.badges`,
+  `EpisodeInfo.badges`, `LabelRow` in DetailsParts.kt, named and placed as in MyPlexPlayer). A phone's episode list
+  has none, as in MyPlexPlayer.
+  - They come from the details that the pages read already (`info.video` and `info.audio`, the fields of ffprobe;
+    core's `MediaLabels` and `PictureQuality`), with no other request and nothing stored (the owner: "if it has no
+    cost", and for the sound "not if it requires extra queries"). The names are MyPlexPlayer's where it has one ("SD"
+    for a picture smaller than "480p"), and are not translated. Not "HDR10+": these details do not say it.
+  - The TV film page does not scroll, and its buttons must stay above the cast: in large text, the plot has one line
+    fewer when the labels and the cast both show (`FilmLabelsUiTest`).
+  - The Xtream API has no choice of quality: a provider can have the same series in another section with other files
+    (one provider's English entry had 640 by 360, and its entry in the German section 1920 by 1080 with an English
+    track). The owner did not want a list of a title's other versions: those sections are unticked.
 - **Scroll bars** (1.65.0, the owner, 2026-12-23): the lists of Settings › Categories have one (`ui/common/ScrollBar.kt`,
   `Modifier.scrollBar`), always there while the list does not fit, to show how long the list is.
 - **The app that plays trailers** (1.66.0, the owner, 2026-12-23; `ui/common/TrailerApps.kt`): Settings › Misc ›
