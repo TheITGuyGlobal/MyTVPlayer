@@ -116,12 +116,15 @@ abstract class ChannelPlayerViewModel(
      */
     private fun resumeAction(): ItemAction? {
         val ch = channel ?: return null
-        val point = resumePoint ?: return null
+        val point = resumePoint?.takeIf { canResume } ?: return null
         return ItemAction.Run(appString(R.string.live_option_resume), formatDayTime(point)) {
             sheet = null
             if (catchupHas(ch, point)) resumeFrom(point) else flash(resumeGone(point), GONE_MESSAGE_MS)
         }
     }
+
+    /** Whether [resumeFrom] can go to a moment now. */
+    protected open val canResume: Boolean get() = true
 
     /** Plays the channel's catch-up from the moment [ms], which it still has. */
     protected abstract fun resumeFrom(ms: Long)

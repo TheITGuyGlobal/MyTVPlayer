@@ -243,8 +243,11 @@ class ResumeUiTest {
 
     @Test
     fun `the catch-up player's More menu goes to the last time's moment and closes`() {
-        val left = System.currentTimeMillis() - 2 * 3_600_000
+        // A whole minute: a stream starts at the start of its minute, and this one never plays on from there.
+        val left = (System.currentTimeMillis() - 2 * 3_600_000) / 60_000 * 60_000
         leave(left)
+        // The option is not there before the channel's catch-up is read: until then, the player can open no moment.
+        provider.catchupDelayMs = 1_000
         show(Screen.CatchupPlayer(playlistId, 101, System.currentTimeMillis() - 3_600_000))
         compose.waitForText("Channel guide")
         val vm = ViewModelProvider(navigator.current)[CatchupPlayerViewModel::class.java]
@@ -256,6 +259,7 @@ class ResumeUiTest {
         compose.waitForIdle()
         assertNull(vm.sheet)
         assertEquals(left, vm.at)
+        assertEquals(left, vm.position())
         assertTrue(navigator.current.screen is Screen.CatchupPlayer)
     }
 
