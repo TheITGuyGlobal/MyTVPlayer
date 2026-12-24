@@ -1,10 +1,12 @@
 package com.biskyt.mytvplayer.player
 
 import android.net.Uri
+import androidx.media3.common.C
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.biskyt.mytvplayer.testutil.PlainApp
+import java.io.IOException
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -14,6 +16,7 @@ import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,35 +43,55 @@ class DirectRangesTest {
     private var keys = 0
     private val used = HashSet<String>()
 
+    /** The file's server drops the connection of its next request for a part, after half of what was asked for. */
+    @Volatile private var cutNext = false
+
+    /** After that, the servers drop every connection at once. */
+    @Volatile private var downAfterCut = false
+
+    @Volatile private var down = false
+
     private val server = MockWebServer().apply {
         dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val url = request.requestUrl!!
                 val from = request.getHeader("Range")?.removePrefix("bytes=")?.substringBefore("-")?.toInt() ?: 0
                 asked += "${url.encodedPath}${url.encodedQuery?.let { "?$it" }.orEmpty()} from $from"
+                val part = MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes $from-${FILE.length - 1}/${FILE.length}")
+                    .setBody(FILE.substring(from))
                 return when {
+                    down -> MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START)
+                    from > 0 && url.encodedPath == "/file" && cutNext -> {
+                        cutNext = false
+                        down = downAfterCut
+                        part.setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
+                    }
                     // The provider's address: only a redirect, with a new key each time.
                     url.encodedPath == "/movie.mkv" -> MockResponse().setResponseCode(302).setHeader("Location", "/file?key=${++keys}")
                     keysOnce && !used.add(url.queryParameter("key")!!) -> MockResponse().setResponseCode(403)
                     url.queryParameter("key") == dropKey -> MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START)
                     wholeFile || from == 0 -> MockResponse().setBody(FILE)
-                    else -> MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes $from-${FILE.length - 1}/${FILE.length}")
-                        .setBody(FILE.substring(from))
+                    else -> part
                 }
             }
         }
         start()
     }
     private val redirects = Redirects()
-    private val source = DirectRanges(OkHttpDataSource.Factory { OkHttpClient().newCall(it) }.createDataSource(), redirects)
+    private val part = FilePart()
+    private val source =
+        DirectRanges(OkHttpDataSource.Factory { OkHttpClient().newCall(it) }.createDataSource(), redirects, part, resumeWaitMs = 10)
     private val movie = Uri.parse(server.url("/movie.mkv").toString())
 
     @After
     fun tearDown() = server.shutdown()
 
+    /** The length that the source gave for the last [read]. */
+    private var length = 0L
+
     /** What the source gives from [position] of [uri], read to the end. */
     private fun read(position: Long, uri: Uri = movie): String {
-        source.open(DataSpec.Builder().setUri(uri).setPosition(position).build())
+        length = source.open(DataSpec.Builder().setUri(uri).setPosition(position).build())
         val out = java.io.ByteArrayOutputStream()
         val buffer = ByteArray(64)
         while (true) {
@@ -177,6 +200,76 @@ class DirectRangesTest {
         parts.forEach { redirects.opened(it, Uri.parse("http://files.example/$it")) }
         assertEquals(8, parts.count { redirects.of(it) != null })
         assertEquals(Uri.parse("http://files.example/${parts.last()}"), redirects.of(parts.last()))
+    }
+
+    @Test
+    fun `a file played from a place inside it is one request to the redirect's address, with no length`() {
+        // The owner, 2026-12-24: a skip in catch-up, in a file with no index, took the player 2 or 3 requests.
+        part.whole(movie, noteTimes = false)
+        assertEquals(FILE, read(0))
+        assertEquals(FILE.length.toLong(), length)
+        assertEquals(FILE.length.toLong(), part.bytes)
+        asked.clear()
+        // From byte 400: the player asks for the stream from its start, and gets the file from there.
+        part.part(400)
+        assertEquals(FILE.substring(400), read(0))
+        assertEquals(C.LENGTH_UNSET.toLong(), length)
+        assertEquals(listOf("/file?key=1 from 400"), asked)
+        // A position is counted from the part's start.
+        assertEquals(FILE.substring(650), read(250))
+        // Another address is not the stream's file: as it is.
+        val other = Uri.parse(server.url("/file?key=9").toString())
+        assertEquals(FILE, read(0, other))
+        // A new stream starts from its file's start again.
+        part.whole(movie, noteTimes = false)
+        assertEquals(FILE, read(0))
+    }
+
+    @Test
+    fun `a part whose connection drops goes on from the byte that it got to`() {
+        // With no length, the player takes the part as live TV: after a failure, it loads the stream again from its
+        // start, which is the place of the skip. So the source goes on itself, as the player does in a film's file.
+        part.whole(movie, noteTimes = false)
+        read(0)
+        asked.clear()
+        part.part(400)
+        cutNext = true
+        assertEquals(FILE.substring(400), read(0))
+        assertEquals(2, asked.size)
+        assertEquals("/file?key=1 from 400", asked[0])
+        val again = asked[1].substringAfter("/file?key=1 from ").toInt()
+        assertTrue("from $again", again in 401 until FILE.length)
+    }
+
+    @Test
+    fun `a part that does not open again is the player's failure`() {
+        part.whole(movie, noteTimes = false)
+        read(0)
+        part.part(400)
+        cutNext = true
+        downAfterCut = true
+        assertThrows(IOException::class.java) { read(0) }
+    }
+
+    @Test
+    fun `a whole file whose connection drops is left to the player, which goes on from the byte itself`() {
+        part.whole(movie, noteTimes = false)
+        read(0)
+        asked.clear()
+        cutNext = true
+        assertThrows(IOException::class.java) { read(300) }
+        assertEquals(listOf("/file?key=1 from 300"), asked)
+    }
+
+    @Test
+    fun `the bytes read are given to the file's times with their place in the file`() {
+        part.whole(movie, noteTimes = true)
+        read(0)
+        part.part(400)
+        read(0)
+        // (The made-up file is not MPEG-TS: it has no moments. What counts here is that reading it does no harm.)
+        assertEquals(null, part.times?.offsetAt(0))
+        assertEquals(500L, part.times?.byteAt(30_000, 1_000, 60_000))
     }
 
     @Test

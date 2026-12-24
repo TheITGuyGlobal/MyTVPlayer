@@ -46,6 +46,8 @@ private fun CatchupControls(vm: CatchupPlayerViewModel, buttons: FocusRequester,
                     formatTime(p.stopMs),
                     bar.scrub,
                     handle = LocalBarSelected.current,
+                    // The time of the picture, or of where a skip goes (the owner, 2026-12-24), where a film has its time left.
+                    after = stringResource(R.string.player_catchup_at, formatTime(at)),
                     onSeek = bar.onSeek
                 )
             }

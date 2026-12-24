@@ -12,6 +12,8 @@ import com.biskyt.mytvplayer.testutil.PlainApp
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -117,6 +119,9 @@ class SearchOrderTest {
         )
         // A "%" or "_" typed is itself, not "anything".
         assertEquals(emptyList<String>(), search.search(1, "r%b")!!.series.map { it.title })
+        // The least length counts the longest word typed, not the words together: two single letters are too short.
+        assertNull(search.search(1, "r r"))
+        assertTrue("Robbie Romeshing" in search.search(1, "ro ro")!!.series.map { it.title })
     }
 
     @Test
