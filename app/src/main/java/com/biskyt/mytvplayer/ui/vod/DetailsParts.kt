@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -209,3 +210,33 @@ internal fun PlotPanel(title: String, plot: String, onDismiss: () -> Unit) {
 }
 
 private val BUTTON_ICON = 16.bd
+
+/**
+ * The picture and sound labels ("4K", "Dolby Vision", "Dolby Atmos 7.1"), 8 apart; [small] on the series page's open
+ * episode, on the page's background. With [wrap] (a phone's narrow page), the labels that do not fit go on the next
+ * line. As MyPlexPlayer has it (the owner, 2026-12-24: the two apps show a file's labels in the same way).
+ */
+@Composable
+fun LabelRow(labels: List<String>, modifier: Modifier = Modifier, small: Boolean = false, wrap: Boolean = false) {
+    val gap = if (small) 6.bd else 8.bd
+    val each = @Composable {
+        labels.forEach {
+            Text(
+                it,
+                style = if (small) LabelSmall.current else LabelText.current,
+                maxLines = 1,
+                modifier = Modifier.clip(LabelShape).background(if (small) Palette.background else Palette.surfaceHigh)
+                    .padding(horizontal = if (small) 7.bd else 8.bd, vertical = if (small) 1.bd else 2.bd)
+            )
+        }
+    }
+    if (wrap) {
+        Box(modifier.testTag("labels")) { WrapRow(gap, each) }
+    } else {
+        Row(modifier.testTag("labels"), horizontalArrangement = Arrangement.spacedBy(gap)) { each() }
+    }
+}
+
+private val LabelShape = RoundedCornerShape(5.bd)
+private val LabelText = BoardStyle(12, EXTRA_BOLD)
+private val LabelSmall = BoardStyle(11, EXTRA_BOLD)

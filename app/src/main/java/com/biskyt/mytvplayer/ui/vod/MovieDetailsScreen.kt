@@ -67,6 +67,7 @@ import com.biskyt.mytvplayer.ui.theme.BOLD
 import com.biskyt.mytvplayer.ui.theme.BoardStyle
 import com.biskyt.mytvplayer.ui.theme.EXTRA_BOLD
 import com.biskyt.mytvplayer.ui.theme.LocalFormFactor
+import com.biskyt.mytvplayer.ui.theme.LocalLargeText
 import com.biskyt.mytvplayer.ui.theme.MEDIUM
 import com.biskyt.mytvplayer.ui.theme.Palette
 import com.biskyt.mytvplayer.ui.theme.bd
@@ -219,7 +220,8 @@ private fun FilmPanels(
 
 /**
  * The film page (MyPlexPlayer's board "PlexFilm"): the backdrop, the poster, then the title, the facts (with TMDB's
- * release date in place of the year), the original title (when TMDB's differs), TMDB's score, the plot, who directed and wrote it, and the buttons; the cast along the bottom (OK on one opens their page,
+ * release date in place of the year), the original title (when TMDB's differs), TMDB's score, the plot, who directed
+ * and wrote it, the file's picture and sound labels, and the buttons; the cast along the bottom (OK on one opens their page,
  * [openPerson]). A line with no data is left out
  * ("TvFilmMinimal": an M3U film shows its category in place of the facts). [info] has the provider's data and TMDB's
  * (see [merge]). The remote's Menu button opens [more] from anywhere on it. [playTrailer] is null when there is no trailer.
@@ -273,7 +275,7 @@ fun FilmPage(
                 }
                 info.score?.let { TmdbScore(it) }
                 // Fewer lines with the cast along the bottom, so that the buttons stay above it: one fewer again under
-                // the original title's line.
+                // the original title's line, and one fewer in large text when the file's labels take a row.
                 info.plot?.let {
                     val lines = if (cast.isEmpty()) {
                         6
@@ -282,7 +284,8 @@ fun FilmPage(
                     } else {
                         2
                     }
-                    PlotWithMore(movie.title, it, FilmPlot.current, maxLines = lines)
+                    val tight = cast.isNotEmpty() && info.badges.isNotEmpty() && LocalLargeText.current
+                    PlotWithMore(movie.title, it, FilmPlot.current, maxLines = if (tight) lines - 1 else lines)
                 }
                 people(info)?.let {
                     Text(it, style = SmallMuted.current, color = Palette.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -297,6 +300,8 @@ fun FilmPage(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                // The file's picture and sound, as MyPlexPlayer's film page has them (the owner, 2026-12-24).
+                info.badges.takeIf { it.isNotEmpty() }?.let { LabelRow(it, Modifier.padding(top = 4.bd)) }
                 Row(Modifier.padding(top = 10.bd), horizontalArrangement = Arrangement.spacedBy(10.bd)) {
                     FilmButtons(resumable, play, more, playTrailer)
                 }

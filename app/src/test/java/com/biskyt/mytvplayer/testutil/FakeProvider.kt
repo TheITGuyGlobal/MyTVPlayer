@@ -177,7 +177,8 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
     /** A movie's details (get_vod_info), by its id. */
     var movieInfo: (String) -> String = { id ->
         """{"info":{"plot":"A story.","cast":"Someone","genre":"Drama","releasedate":"2021-09-15","duration_secs":6000,""" +
-            """"backdrop_path":["http://img/back.jpg"]},"movie_data":{"stream_id":$id,"container_extension":"mkv"}}"""
+            """"backdrop_path":["http://img/back.jpg"],"video":{"codec_name":"h264","width":1920,"height":1080},""" +
+            """"audio":{"codec_name":"ac3","channels":6}},"movie_data":{"stream_id":$id,"container_extension":"mkv"}}"""
     }
 
     /** A series' details, seasons and episodes (get_series_info), by its id. */

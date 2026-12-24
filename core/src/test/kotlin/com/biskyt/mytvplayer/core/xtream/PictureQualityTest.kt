@@ -13,7 +13,7 @@ class PictureQualityTest {
         assertEquals("720p", PictureQuality.label(1280, 726))
         assertEquals("480p", PictureQuality.label(848, 480))
         assertEquals("480p", PictureQuality.label(852, 480))
-        assertEquals("360p", PictureQuality.label(640, 360))
+        assertEquals("SD", PictureQuality.label(640, 360))
         assertEquals("4K", PictureQuality.label(3840, 2160))
         assertEquals("576p", PictureQuality.label(720, 576))
     }
@@ -22,9 +22,9 @@ class PictureQualityTest {
     fun `a wide picture counts by its width, and a size between two names takes the lower one`() {
         assertEquals("1080p", PictureQuality.label(1920, 800))
         assertEquals("4K", PictureQuality.label(3840, 1600))
-        assertEquals("360p", PictureQuality.label(720, 404))
-        assertEquals("360p", PictureQuality.label(636, 360))
-        assertEquals("120p", PictureQuality.label(160, 120))
+        assertEquals("SD", PictureQuality.label(720, 404))
+        assertEquals("SD", PictureQuality.label(636, 360))
+        assertEquals("SD", PictureQuality.label(160, 120))
     }
 
     @Test

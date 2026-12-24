@@ -44,7 +44,9 @@ data class VodDetails(
     /** The title's TMDB id, when the provider sends it (most Xtream panels do). */
     val tmdbId: Int? = null,
     /** The YouTube id of the provider's trailer. */
-    val trailer: String? = null
+    val trailer: String? = null,
+    /** A film's picture and sound labels ("4K", "Dolby Digital 5.1": see [MediaLabels]), if the provider says. */
+    val badges: List<String> = emptyList()
 )
 
 /** A season; [name] is the provider's, null when it gives none (the app then names it by [number]). */
@@ -62,8 +64,8 @@ data class EpisodeInfo(
     val imageUrl: String?,
     /** When it was first shown, if the provider says. */
     val airDate: LocalDate? = null,
-    /** The picture's size ("1080p", see [PictureQuality]), if the provider says. */
-    val quality: String? = null
+    /** The file's picture and sound labels ("1080p", "Dolby Digital 5.1": see [MediaLabels]), if the provider says. */
+    val badges: List<String> = emptyList()
 )
 
 data class SeriesDetails(val info: VodDetails, val seasons: List<SeasonInfo>, val episodes: List<EpisodeInfo>)
@@ -148,7 +150,8 @@ private fun JsonObject?.toDetails(): VodDetails {
         posterUrl = o.address("movie_image") ?: o.address("cover"),
         rating = o.double("rating"),
         tmdbId = (o.int("tmdb_id") ?: o.int("tmdb"))?.takeIf { it > 0 },
-        trailer = youTubeId(o.str("youtube_trailer"))
+        trailer = youTubeId(o.str("youtube_trailer")),
+        badges = MediaLabels.of(o.obj("video"), o.obj("audio"))
     )
 }
 
@@ -188,7 +191,7 @@ internal fun JsonElement.toSeriesDetails(): SeriesDetails? {
             durationSec = info?.int("duration_secs"),
             imageUrl = info?.address("movie_image"),
             airDate = dateOf(info?.str("air_date")) ?: dateOf(info?.str("releasedate")),
-            quality = info?.obj("video")?.let { PictureQuality.label(it.int("width"), it.int("height")) }
+            badges = MediaLabels.of(info?.obj("video"), info?.obj("audio"))
         )
     }.sortedWith(compareBy({ it.season }, { it.number }))
     // Some panels list no seasons, only episodes: derive them.

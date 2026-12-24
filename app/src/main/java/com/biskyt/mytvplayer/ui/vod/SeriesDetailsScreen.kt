@@ -679,8 +679,9 @@ private fun Episodes(
 /**
  * An episode (board "TvSeries"). Without focus: one line, its number, its name, a tick when watched, its length (and
  * what is left, with a short bar, when part-watched). With focus it opens out: its picture if it has one, two lines of
- * its name, its length, what is left and when it was first shown, two lines of its plot, a bar, and a More… button on
- * the right (Right moves to it) that opens its options, as holding OK does.
+ * its name, its length, what is left and when it was first shown, two lines of its plot, its picture and sound labels
+ * (see MediaLabels), a bar, and a More… button on the right (Right moves to it) that opens its options, as holding OK
+ * does.
  */
 @Composable
 private fun EpisodeRow(
@@ -798,20 +799,21 @@ private fun OpenEpisode(e: EpisodeInfo, name: String, progress: WatchProgressEnt
             e.plot?.let {
                 Text(it, style = OpenPlot.current, color = Palette.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+            // The file's picture and sound, if the provider says: a provider can have better files of the same series
+            // in another section (the owner, 2026-12-24).
+            if (e.badges.isNotEmpty()) LabelRow(e.badges, small = true)
             if (part != null) ProgressLine(part.fraction, Modifier.padding(top = 3.bd).width(260.bd), height = 4.bd)
         }
     }
 }
 
 /**
- * An episode's running time, the size of its picture if the provider says ("1080p": the owner, 2026-12-24, as a
- * provider can have better files of the same series in another section), and what is left of it when
- * [part]-watched: "45 min · 1080p · 21 min left". With [firstShown], when it was first shown too.
+ * An episode's running time, and what is left of it when [part]-watched: "45 min · 21 min left". With [firstShown],
+ * when it was first shown too.
  */
 @Composable
 internal fun episodeLength(e: EpisodeInfo, part: WatchProgressEntity?, firstShown: Boolean = false): String = listOfNotNull(
     e.durationSec?.let(::formatRuntime),
-    e.quality,
     part?.let { stringResource(R.string.common_time_left, timeLeft(it)) },
     e.airDate?.takeIf { firstShown }?.let { stringResource(R.string.vod_first_shown, formatDate(it)) }
 ).joinToString(" · ")

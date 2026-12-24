@@ -241,8 +241,7 @@ private fun PhoneEpisodeRow(
             )
             val part = progress.partWatched()
             val length = episodeLength(e, part)
-            // (Two lines: with the picture's size and the time left, one line is too short on a narrow phone.)
-            if (length.isNotEmpty()) Text(length, color = Palette.textDim, fontSize = 13.sp, maxLines = 2)
+            if (length.isNotEmpty()) Text(length, color = Palette.textDim, fontSize = 13.sp, maxLines = 1)
             if (part != null) ProgressLine(part.fraction, Modifier.padding(top = 3.dp).fillMaxWidth(), height = 3.dp)
         }
         if (progress?.finished == true) {

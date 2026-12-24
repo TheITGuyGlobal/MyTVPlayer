@@ -66,6 +66,7 @@ import com.biskyt.mytvplayer.ui.theme.FormFactor
 import com.biskyt.mytvplayer.ui.theme.LocalAccent
 import com.biskyt.mytvplayer.ui.theme.LocalFormFactor
 import com.biskyt.mytvplayer.ui.theme.Palette
+import com.biskyt.mytvplayer.ui.vod.LabelRow
 import com.biskyt.mytvplayer.ui.vod.PlotPanel
 import com.biskyt.mytvplayer.ui.vod.TitleInfo
 import com.biskyt.mytvplayer.ui.vod.TmdbScore
@@ -75,12 +76,13 @@ import com.biskyt.mytvplayer.ui.vod.people
 import com.biskyt.mytvplayer.ui.vod.resumeLabel
 
 // The film page on a phone or an unfolded foldable (the owner, 2026-11-25), as the mock-up "Film" draws it. The
-// parts that the series page uses too are here (see PhoneSeries.kt). Sizes are in plain dp and sp: the device's own.
+// parts that the series page uses too are here (see PhoneSeries.kt). Sizes are in plain dp and sp: the device's own
+// (but the file's labels are the TV's LabelRow, in board sizes, as in MyPlexPlayer).
 
 /**
  * The film page on a phone: the backdrop at the top, which fades into the page, with the poster beside the title and
- * the facts; Play or Resume across the page, then Restart, Trailer and More in a row; the plot, who made it, and the
- * cast in a row that scrolls sideways. The page scrolls. Unfolded, the poster, facts and buttons are on the left, and the
+ * the facts; Play or Resume across the page, then Restart, Trailer and More in a row; the plot, who made it, the
+ * file's picture and sound labels, and the cast in a row that scrolls sideways. The page scrolls. Unfolded, the poster, facts and buttons are on the left, and the
  * plot and cast on the right. The arguments are FilmPage's.
  */
 @Composable
@@ -112,6 +114,7 @@ fun PhoneFilmPage(
         info.castNames?.let {
             PhoneSmallText(stringResource(R.string.vod_cast, it), Modifier.padding(horizontal = PhoneGutter), maxLines = 3)
         }
+        info.badges.takeIf { it.isNotEmpty() }?.let { LabelRow(it, Modifier.padding(horizontal = PhoneGutter), wrap = true) }
         if (info.cast.isNotEmpty()) PhoneCastRow(info.cast, openPerson)
     }
     PhoneDetailLayout(
