@@ -360,6 +360,26 @@ These are built in already. Keep them when changing the areas they cover.
   - Without catch-up, ▶ behind live goes back to live: HLS seeks to the live point, MPEG-TS opens the stream again.
   - With catch-up, ◀ ▶ start from where the picture is. ▶ to a point in catch-up's newest minutes goes live, and a
     point before them plays catch-up. "Live" shows when it goes live.
+- **Resume from last played** (1.67.0, the owner, 2026-12-24; `ui/live/ResumeChannel.kt`): a channel with catch-up keeps
+  the moment of its picture when playback stops, and plays its catch-up from there.
+  - The moment is written only when playback stops, live or catch-up (`ChannelPlayerViewModel.noteLeft`): Back, Stop,
+    another channel, a switch between live and catch-up, another screen over the player, or the app left. Not while
+    it plays (the owner): the last time's moment is there to resume from while the channel plays again. For a live
+    picture it is the time now, less how far the picture is behind live. A channel that was only passed over (less
+    than 3 s, as for "Recently watched") writes nothing, nor does a live stream that showed no picture. "Resume" in
+    the live player's More menu does not write the live moment as that player goes (`goTo(note = false)`): a catch-up
+    stream that then fails must not lose the moment asked for.
+  - It is one row of the sync's choices (`ChoiceKinds.RESUME`, `ChannelRepository.leftAt`: the channel's id, and the
+    moment as the value), with no table of its own. So the sync between TVs has it (the owner: "I'd want that to be
+    included in the sync"), and the newest stop counts on every TV. It is sent soon only when the player closes or the
+    app is left: a stop that opens another stream only marks a change. A backup has no moments, so a restore deletes them.
+  - "Resume from last played", with the day and time, is in the channel's options (`ChannelOptionsPanel`: Home, Live
+    TV, the Catch-up lists, the TV guide, search and the launcher's options), on the channel's Catch-up page (a
+    button, `ResumeButton`) and in the More menu of the live and catch-up players. It shows only once there is a moment.
+  - A moment older than the channel's catch-up opens nothing and says "Catch-up from … is no longer available for this
+    channel." (`catchupHas`, `resumeScreen`, `resumeGone`). A moment in catch-up's newest minutes plays live.
+  - The Catch-up lists use Live TV's own options panel (`ChannelOptionsSheet`): only OK differs there, which opens the
+    channel's Catch-up page.
 - **Skips in catch-up** (1.66.5, the owner, 2026-12-24: a skip forward in catch-up took seconds, and did not always
   go where expected). Measured with the owner's provider and a sample of its catch-up stream:
   - Its catch-up stream is one MPEG-TS file with a known length, which the player can skip in. The player asks for

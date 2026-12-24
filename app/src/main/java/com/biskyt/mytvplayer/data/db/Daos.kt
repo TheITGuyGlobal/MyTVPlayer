@@ -1437,6 +1437,10 @@ interface SyncChoiceDao {
     @Query("SELECT * FROM sync_choice WHERE playlistId = :pid AND kind = :kind AND itemId IN (:ids)")
     suspend fun get(pid: Long, kind: String, ids: List<String>): List<SyncChoiceEntity>
 
+    /** The value of one item's choice, as it changes (on this TV, or from another one). */
+    @Query("SELECT value FROM sync_choice WHERE playlistId = :pid AND kind = :kind AND itemId = :id")
+    fun observeValue(pid: Long, kind: String, id: String): Flow<String?>
+
     /**
      * Whether the user made any choice of [kind] in a playlist, later than [after], or the playlist has a row of the kind
      * [restored] (see CategoryStore.userChose).

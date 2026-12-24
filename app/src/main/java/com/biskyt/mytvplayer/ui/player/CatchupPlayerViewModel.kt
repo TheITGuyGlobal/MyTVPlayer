@@ -67,7 +67,7 @@ class CatchupPlayerViewModel(
     override val failureMessage = R.string.player_failure_catchup
 
     private var playlist: PlaylistEntity? = null
-    private var listing: CatchupListing? = null
+    private var listing by mutableStateOf<CatchupListing?>(null)
 
     /** The moment the current stream starts at; the player's position counts from there. */
     private var openedAt = 0L
@@ -319,6 +319,18 @@ class CatchupPlayerViewModel(
     // Coming back to the app, or trying again after an error, carries on from where playback was (the same address
     // would start again from where it first opened).
     private var resumeAt: Long? = null
+
+    /** Not before the channel's catch-up is read: until then, this player can open no moment. */
+    override val canResume get() = listing != null
+
+    /** This player goes to the moment itself. */
+    override fun resumeFrom(ms: Long) {
+        cancelScrub()
+        playFrom(ms)
+    }
+
+    /** Where the picture is, once the stream played or skipped (before that, its position is only its start). */
+    override fun leftAt(): Long? = position().takeIf { openedAt != 0L && (engine?.player?.currentPosition ?: 0) > 0 }
 
     override fun onAppHidden() {
         // Not before a stream has opened (its position would count from 1970): coming back then plays what opens.

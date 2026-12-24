@@ -88,6 +88,8 @@ class SyncedChoices(
             vod.takeFavourite(playlistId, ChoiceKinds.typeOf(kind), it.id.toLong(), it.value?.toLongOrNull(), it.at)
         }
         kind == ChoiceKinds.RECENT -> choices.onEach { recent(playlistId, it) }
+        // Its row in the choices is all that is kept of it.
+        kind == ChoiceKinds.RESUME -> choices
         kind == ChoiceKinds.HIDDEN -> hidden(playlistId, choices)
         ChoiceKinds.isIncluded(kind) -> included(playlistId, ChoiceKinds.typeOf(kind), choices, reload)
         ChoiceKinds.isRestricted(kind) -> restricted(playlistId, ChoiceKinds.typeOf(kind), choices)

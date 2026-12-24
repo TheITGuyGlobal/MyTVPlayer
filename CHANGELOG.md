@@ -3,6 +3,12 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.67.0
+
+- A channel with catch-up has "Resume from last played", which plays it from where you stopped watching.
+- The option is in the channel's options, on its Catch-up page and in the player's More menu.
+- The sync between TVs includes the moment to resume from.
+
 ## 1.66.8
 
 - A skip in catch-up makes one request, as a skip in a movie does.

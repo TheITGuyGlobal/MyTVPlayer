@@ -25,6 +25,12 @@ object ChoiceKinds {
     /** A hidden channel: "1". */
     const val HIDDEN = "hidden"
 
+    /**
+     * Where the user stopped watching a channel with catch-up (see ChannelRepository.leftAt): the value is the moment
+     * of the picture, in ms. This row is all that is kept of it, on this TV too.
+     */
+    const val RESUME = "resume"
+
     /** A guide switched on for the playlist: the id is its address, the value its name. */
     const val GUIDE = "guide"
 

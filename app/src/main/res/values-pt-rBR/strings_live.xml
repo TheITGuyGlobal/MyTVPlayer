@@ -123,4 +123,7 @@
     <string name="live_info_guide">Guia de TV</string>
     <!-- %1$s is a guide channel's name, %2$s the guide it comes from -->
     <string name="live_info_guide_value">%1$s (%2$s)</string>
+    <string name="live_option_resume">Retomar de onde parou</string>
+    <string name="live_resume_gone">As reprises a partir de %1$s não estão mais disponíveis para este canal.</string>
+    <string name="live_catchup_resume">Retomar: %1$s</string>
 </resources>
