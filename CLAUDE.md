@@ -397,10 +397,26 @@ These are built in already. Keep them when changing the areas they cover.
     whatever the text. It reads them from an index that has the title and the category, not from the table.
   - Section titles among the channels ("##### ENTERTAINMENT #####", in four of the owner's five provider lists) are
     left out of the search results, also for a typed number (1.66.3, `NOT_A_TITLE` in Daos.kt). They stay in the
-    channel lists, where they divide a long list.
+    channel lists, where they divide a long list (see **Section titles**).
   - A channel's name shows in full (1.66.2, the owner, 2026-12-23): bold, over its category, which is smaller and
     dimmer. On a TV it has three lines (60 letters: 9 of 10 names in the owner's lists), and a longer name scrolls while
     its card has focus (`FoundName` in ChannelCard.kt). On a phone it takes the lines that it needs.
+- **Section titles** (1.66.6, the owner, 2026-12-24: "draw the section titles as dividers, but only if this doesn't
+  increase load time or use more resources"): a channel whose name has "#" signs around it (core's `SectionTitles`,
+  `ChannelEntity.sectionTitle`) is a divider in the TV's channel list (`SectionTitleRow`) and guide (`GuideTitleRow`)
+  and on a phone (`PhoneDivider`). It does not play. Its options (holding OK, or a long press) are only the favourite,
+  Move and "Hide channel": a title that was made a favourite before 1.66.6, or one in the way, can so be taken out.
+  - It is still a row of its list: the lists' queries, order, pages and remembered row do not change. On a TV it
+    takes the focus as a channel's row does, and OK does nothing.
+  - It costs less than a channel's row: no logo, and no guide read. The name test makes no new text for a channel's
+    name (`SectionTitlesTest`).
+  - A channel change (the channel buttons, and the player's channel panel) passes over a title: it reads the channel
+    that it goes to (`ChannelGuide.nextChannel`, `channelFrom`), under 1 ms on a PC. The list of ids has no names.
+    Do not read the titles with a query: for 29,000 channels it took 16 ms after the list's own 27 ms on a PC.
+  - That read takes time, so the channel buttons run one after the other (`zapJob`), and so do the panel's moves
+    (`ChannelGuide.step`): each starts from where the one before went, so that quick presses each count. OK in the
+    panel waits for the moves asked for (`ChannelGuide.settled`). A channel that an update removed since the list was
+    read is passed over as a title is. A title's number typed in the player says "No channel".
 - **Order of the Movies and Series grids** (1.65.0, the owner, 2026-12-23; `VodSort`, `sortedCards` in Daos.kt): a
   button over the grid goes through Default (the provider's order), A to Z, highest rated and lowest rated. It applies
   to All and to a category, not to Favourites or the newest, and is kept while the app is open.

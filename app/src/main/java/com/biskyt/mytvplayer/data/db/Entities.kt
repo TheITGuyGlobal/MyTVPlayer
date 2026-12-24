@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.biskyt.mytvplayer.core.epg.SectionTitles
 import kotlinx.serialization.Serializable
 
 const val KIND_XTREAM = "xtream"
@@ -323,6 +324,12 @@ data class ChannelEntity(
 ) {
     /** The name to show. */
     val shownName: String get() = shortName ?: name
+
+    /**
+     * The text of the section title that this is, or null for a channel to watch (see SectionTitles): a provider's
+     * title before a group of channels, which the lists draw as a divider (the owner, 2026-12-24).
+     */
+    val sectionTitle: String? get() = SectionTitles.of(name)
 }
 
 /** [position]: where the user put it (0, as for favourites from before 1.2.0, keeps channel-number order). */

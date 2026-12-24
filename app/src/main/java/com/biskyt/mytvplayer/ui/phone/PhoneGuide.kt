@@ -233,6 +233,8 @@ private fun Grid(
                         Box(Modifier.fillMaxWidth().height(ROW_HEIGHT))
                         return@items
                     }
+                    // A provider's section title: a divider, with no programmes to read.
+                    ch.sectionTitle?.let { title -> return@items PhoneDivider(title) { vm.openOptions(ch) } }
                     LaunchedEffect(ch.streamId, parts.rows.loaderFor(ch)) { parts.rows.request(ch) }
                     // The channel to come back to, as in the TV's guide.
                     val noteChannel = { vm.focusMoved(ch.streamId, index) }

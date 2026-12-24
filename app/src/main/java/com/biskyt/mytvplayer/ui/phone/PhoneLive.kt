@@ -225,8 +225,14 @@ private fun ChannelList(vm: LiveViewModel, items: LazyPagingItems<ChannelEntity>
     LazyColumn(state = state, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         items(count = items.itemCount, key = items.itemKey { it.streamId }) { index ->
             val ch = items[index]
+            val title = ch?.sectionTitle
             if (ch == null) {
                 Box(Modifier.fillMaxWidth().height(PHONE_CHANNEL_HEIGHT).clip(RoundedCornerShape(14.dp)).background(PhoneCard))
+            } else if (title != null) {
+                PhoneDivider(title) {
+                    vm.focusMoved(ch.streamId, index)
+                    vm.openOptions(ch)
+                }
             } else {
                 PhoneChannelCard(
                     ch,

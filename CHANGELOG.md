@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.66.6
+
+- A provider's section titles among the channels show as dividers.
+- A channel change passes over a section title.
+
 ## 1.66.5
 
 - Skipping forward and back in catch-up is faster.

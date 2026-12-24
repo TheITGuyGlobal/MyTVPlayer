@@ -325,5 +325,31 @@ internal fun PhoneChannelCard(
     }
 }
 
+/**
+ * A provider's section title among the channels, as a divider: its text between two lines (see SectionTitleRow). A long
+ * press opens its options ([onLongClick]): to hide it, or to take it out of the favourites.
+ */
+@Composable
+internal fun PhoneDivider(title: String, modifier: Modifier = Modifier, onLongClick: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().combinedClickable(onLongClick = onLongClick, onClick = {}).padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(Modifier.weight(1f).height(1.dp).background(Palette.surfaceHigh))
+        if (title.isNotEmpty()) {
+            Text(
+                title,
+                color = Palette.textDim,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Box(Modifier.weight(1f).height(1.dp).background(Palette.surfaceHigh))
+    }
+}
+
 /** A channel card's height, and that of its stand-in while it loads. */
 internal val PHONE_CHANNEL_HEIGHT = 72.dp

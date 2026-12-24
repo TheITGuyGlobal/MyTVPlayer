@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -107,8 +108,11 @@ fun LiveScreen(initialFilter: ChannelFilter?, initialGuide: Boolean, radio: Bool
     val filter by vm.filter.collectAsState()
     val pid by vm.playlistId.collectAsState()
     val play: (ChannelEntity) -> Unit = { ch ->
-        vm.focusStreamId = ch.streamId
-        nav.push(Screen.Player(pid, ch.streamId, filter, vm.kinds.value))
+        // A section title is a divider, not a channel to watch.
+        if (ch.sectionTitle == null) {
+            vm.focusStreamId = ch.streamId
+            nav.push(Screen.Player(pid, ch.streamId, filter, vm.kinds.value))
+        }
     }
     // In the Catch-up lists, OK opens the channel's past programmes (Watch, in its options, plays it live).
     val open: (ChannelEntity) -> Unit = { ch ->
@@ -308,21 +312,28 @@ private fun ChannelList(vm: LiveViewModel, items: LazyPagingItems<ChannelEntity>
             } else {
                 // Once per visit, focus goes back to the channel last played (or the first row the first time).
                 val wantsFocus = vm.restoreFocusPending && (vm.focusStreamId?.let { it == ch.streamId } ?: (index == 0))
-                LaunchedEffect(ch.streamId) { vm.nowNext.request(ch.streamId) }
+                val row = Modifier.restoreFocusIf(wantsFocus) { vm.restoreFocusPending = false }
+                    .onFocusChanged { if (it.isFocused) vm.focusMoved(ch.streamId, index) }
+                    .pageItem(page, index)
+                // A provider's section title: a divider, with no logo and no guide to read.
+                val title = remember(ch.name) { ch.sectionTitle }
+                if (title == null) LaunchedEffect(ch.streamId) { vm.nowNext.request(ch.streamId) }
                 // Drawn over the rows beside it while it has focus, so that its glow shows.
                 Box(Modifier.raiseOnFocus()) {
                     MovableTile(vm.mover, CAT_LIVE, ch.streamId, MoveLayout.COLUMN) {
-                        ChannelRow(
-                            ch = ch,
-                            nn = vm.nowNext.entries[ch.streamId],
-                            favourite = ch.streamId in favs,
-                            nowMs = now,
-                            onClick = { play(ch) },
-                            onLongClick = { vm.openOptions(ch) },
-                            modifier = Modifier.restoreFocusIf(wantsFocus) { vm.restoreFocusPending = false }
-                                .onFocusChanged { if (it.isFocused) vm.focusMoved(ch.streamId, index) }
-                                .pageItem(page, index)
-                        )
+                        if (title != null) {
+                            SectionTitleRow(title, row) { vm.openOptions(ch) }
+                        } else {
+                            ChannelRow(
+                                ch = ch,
+                                nn = vm.nowNext.entries[ch.streamId],
+                                favourite = ch.streamId in favs,
+                                nowMs = now,
+                                onClick = { play(ch) },
+                                onLongClick = { vm.openOptions(ch) },
+                                modifier = row
+                            )
+                        }
                     }
                 }
             }
@@ -398,6 +409,34 @@ fun ChannelRow(
         }
     }
 }
+
+/**
+ * A provider's section title among the channels ("##### ENTERTAINMENT #####"), as a divider: its text between two
+ * lines (the owner, 2026-12-24). It takes the focus as a channel's row does, so that the list's rows, pages and
+ * remembered row stay as they are, and OK does nothing. It costs less than a channel's row: no logo, no guide.
+ * [onLongClick] opens its options: to hide it, or to take it out of the favourites.
+ */
+@Composable
+fun SectionTitleRow(title: String, modifier: Modifier = Modifier, onLongClick: () -> Unit) {
+    TvCard(
+        onClick = {},
+        onLongClick = onLongClick,
+        modifier = modifier.fillMaxWidth().height(SECTION_TITLE_HEIGHT),
+        color = Color.Transparent
+    ) {
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(Modifier.weight(1f).height(1.dp).background(Palette.surfaceHigh))
+            if (title.isNotEmpty()) Muted(title, plain = MaterialTheme.typography.labelLarge)
+            Box(Modifier.weight(1f).height(1.dp).background(Palette.surfaceHigh))
+        }
+    }
+}
+
+private val SECTION_TITLE_HEIGHT = 40.dp
 
 @Composable
 private fun SkeletonLines() {
