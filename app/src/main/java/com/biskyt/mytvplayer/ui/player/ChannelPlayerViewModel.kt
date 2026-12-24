@@ -18,6 +18,7 @@ import com.biskyt.mytvplayer.ui.common.NumberEntry
 import com.biskyt.mytvplayer.ui.common.channelActions
 import com.biskyt.mytvplayer.ui.common.favouriteFlash
 import com.biskyt.mytvplayer.ui.common.guideNowNext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -68,7 +69,8 @@ abstract class ChannelPlayerViewModel(
 
     /** Typed digits switch to that channel number. */
     val numberEntry = NumberEntry(viewModelScope) { n ->
-        val ch = c.channels.byNumber(playlistId, n, kinds)
+        // (A provider's section title has a number too: it is not a channel to watch.)
+        val ch = c.channels.byNumber(playlistId, n, kinds)?.takeIf { it.sectionTitle == null }
         if (ch != null) watch(ch.streamId) else flash(appString(R.string.player_no_channel, n))
     }
 
@@ -79,8 +81,16 @@ abstract class ChannelPlayerViewModel(
 
     /** The channel buttons: the next channel in the list, live. */
     override fun zap(step: Int) {
-        guide.next(zapFrom(), step)?.let(::watch)
+        // It reads the channel that it goes to (a section title is passed over). One after the other, so that quick
+        // presses each count: each starts from where the one before went.
+        val before = zapJob
+        zapJob = viewModelScope.launch {
+            before?.join()
+            guide.nextChannel(zapFrom(), step)?.let(::watch)
+        }
     }
+
+    private var zapJob: Job? = null
 
     /** The channel zapping counts from: the one playing, or the one being tuned to. */
     protected open fun zapFrom(): Long = channel?.streamId ?: 0
@@ -92,16 +102,21 @@ abstract class ChannelPlayerViewModel(
     }
 
     override fun watchGuideChannel() {
-        val target = guide.shownId ?: return
-        closeGuide()
-        watch(target)
+        viewModelScope.launch {
+            // (Once the panel's move has ended: it passes over a section title.)
+            val target = guide.settled() ?: return@launch
+            closeGuide()
+            watch(target)
+        }
     }
 
     /** A past programme in the guide: the channel shown there, replayed from its start. */
     override fun watchFromGuide(startMs: Long) {
-        val target = guide.shownId ?: return
-        closeGuide()
-        goTo(catchupScreen(target, startMs))
+        viewModelScope.launch {
+            val target = guide.settled() ?: return@launch
+            closeGuide()
+            goTo(catchupScreen(target, startMs))
+        }
     }
 
     /** This playlist's favourite channels, for the More menu's "Add to / Remove from favourites". */

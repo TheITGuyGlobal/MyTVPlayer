@@ -364,7 +364,9 @@ fun GuideGrid(
             FocusedInfo(highlight, now)
             TimeHeader(span, midnight, now) { dir -> window.move(dir, null) { cursor.time = it } }
             GridFocus(
-                label = { highlight.at()?.let { (ch, p) -> cellTitle(ch, p, now, noGuide.takeIf { rows.hasProgrammes(ch) }) } },
+                label = {
+                    highlight.at()?.let { (ch, p) -> ch.sectionTitle ?: cellTitle(ch, p, now, noGuide.takeIf { rows.hasProgrammes(ch) }) }
+                },
                 // Back on its screen, the grid has focus again (it keeps its own highlighted programme).
                 modifier = Modifier.fillMaxSize().returnsFocus()
                     .focusRequester(entry)
@@ -381,11 +383,14 @@ fun GuideGrid(
                 ) {
                     items(count = items.itemCount, key = items.itemKey { it.streamId }) { index ->
                         val ch = items[index] ?: return@items
-                        LaunchedEffect(ch.streamId, rows.loaderFor(ch)) { rows.request(ch) }
+                        // A provider's section title: a divider, with no programmes to read.
+                        val title = remember(ch.name) { ch.sectionTitle }
+                        if (title == null) LaunchedEffect(ch.streamId, rows.loaderFor(ch)) { rows.request(ch) }
                         // Derived per row, so moving the highlight only recomposes the rows it leaves and enters.
                         val time by remember(index) { derivedStateOf { cursor.time.takeIf { cursor.row == index } } }
                         // The highlight's channel, for the list and coming back (also when it got here before the row did).
                         if (time != null && cursor.placed) LaunchedEffect(ch.streamId) { vm.focusMoved(ch.streamId, index) }
+                        if (title != null) return@items GuideTitleRow(title, span, highlighted = time != null && hasFocus)
                         GuideRow(
                             ch = ch,
                             favourite = ch.streamId in favourites,
@@ -482,7 +487,8 @@ private class GuideHighlight(
         val next = if (i >= 0) stepTime(visible, i, dir, window.start) else null
         when {
             next != null -> cursor.time = next
-            rows.loaded(ch) -> window.move(dir, visible.getOrNull(i)) { cursor.time = it }
+            // (A section title has no programmes to wait for.)
+            rows.loaded(ch) || ch.sectionTitle != null -> window.move(dir, visible.getOrNull(i)) { cursor.time = it }
             else -> rows.request(ch) // (scrolled off screen by touch, it may not have been asked for)
         }
     }
@@ -593,7 +599,11 @@ private fun FocusedInfo(highlight: GuideHighlight, now: Long) {
     // Two lines for the channel, time and description: most descriptions can be read just by moving around.
     Column(Modifier.fillMaxWidth().height(86.dp)) {
         val (ch, p) = remember(highlight) { derivedStateOf(highlight::at) }.value ?: return@Column
-        if (p != null) {
+        val title = ch.sectionTitle
+        if (title != null) {
+            // A provider's section title: its text, and no "No guide".
+            Text(title, style = MaterialTheme.typography.titleMedium)
+        } else if (p != null) {
             // Descriptions aren't kept for the whole grid (they're large); the highlighted one is read when it rests.
             val about = rememberDetails(ch.playlistId, p, delayMs = 300).value?.description
             Text(programmeTitle(p.title), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -695,6 +705,19 @@ private fun GuideRow(
         }
     }
 }
+
+/**
+ * A provider's section title among the channels, as a divider across the grid (see SectionTitleRow). The highlight
+ * can rest on it, as on a row, so that Up and Down move one row at a time: OK does nothing there.
+ */
+@Composable
+private fun GuideTitleRow(title: String, span: Span, highlighted: Boolean) {
+    Row(Modifier.fillMaxWidth().height(GUIDE_TITLE_HEIGHT)) {
+        Cell(ChannelColumn + span.width(span.length), live = false, highlighted, title, {}, {})
+    }
+}
+
+private val GUIDE_TITLE_HEIGHT = 34.dp
 
 /**
  * A programme: not focusable itself (the grid is, see [GuideGrid]). When [highlighted], it is filled with the accent

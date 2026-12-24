@@ -127,11 +127,16 @@ fun ChannelOptionsPanel(
     val options = rememberSaveableStateHolder()
     // The channel's guide is a list of its own, which does not go in a scrolling column.
     BoardPanel(onDismiss = { if (view != View.OPTIONS) view = View.OPTIONS else onDismiss() }, scroll = view != View.GUIDE) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.bd)) {
-            ChannelLogo(ch.logoUrl, ch.shownName, 72.dp, 44.dp)
-            Column(Modifier.padding(start = 14.dp)) {
-                BoardPanelTitle(ch.shownName)
-                BoardPanelSubtitle(ch.numberLabel)
+        val title = ch.sectionTitle
+        if (title != null) {
+            BoardPanelTitle(title)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.bd)) {
+                ChannelLogo(ch.logoUrl, ch.shownName, 72.dp, 44.dp)
+                Column(Modifier.padding(start = 14.dp)) {
+                    BoardPanelTitle(ch.shownName)
+                    BoardPanelSubtitle(ch.numberLabel)
+                }
             }
         }
         if (programme != null) {
@@ -175,6 +180,21 @@ private fun Options(
     @Composable
     fun Action(a: ItemAction) =
         BoardOption(a.label, a.help, Modifier.returnsFocus(), icon = (a as? ItemAction.Run)?.icon) { a.perform(nav, close) }
+    // A provider's section title is a divider, not a channel to watch (see SectionTitles): only the options that take
+    // it out of a list. One that was made a favourite or is in the way can so be removed or hidden.
+    if (ch.sectionTitle != null) {
+        BoardOption(favouriteLabel(favourite), modifier = rememberFirstFocus().returnsFocus(), icon = favouriteIcon(favourite)) {
+            setFavourite(!favourite)
+        }
+        beforeHide.forEach { Action(it) }
+        BoardOption(
+            stringResource(R.string.live_option_hide_channel),
+            stringResource(R.string.live_option_hide_channel_help),
+            onClick = hide
+        )
+        last.forEach { Action(it) }
+        return
+    }
     BoardOption(stringResource(R.string.common_watch), modifier = rememberFirstFocus().returnsFocus()) {
         close()
         play()
