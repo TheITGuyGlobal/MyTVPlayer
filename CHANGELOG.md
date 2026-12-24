@@ -3,6 +3,12 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.67.2
+
+- The episode list shows the size of each episode's picture ("1080p"), when the provider gives it.
+- A provider's section titles with symbols around them are dividers in the channel lists.
+- A provider's "[GE]" and "[SW]" sections are in the German and Swedish groups.
+
 ## 1.67.1
 
 - A skip in catch-up no longer goes back to the place of the skip before it.

@@ -60,6 +60,33 @@ class CategoryLanguageDetectorTest {
         )
         own.forEach { (name, group) -> assertEquals(name, group, CategoryLanguageDetector.detect(name)) }
         assertEquals("CH", CategoryLanguageDetector.detect("CH: DAZN [1080p]"))
+        // Since 1.67.2 (the owner's provider, 2026-12-24): the same codes in brackets at the start of a name.
+        val atStart = mapOf(
+            "[GE] SERIES" to "DE",
+            "[GE] NETFLIX" to "DE",
+            "[SW] SERIES" to "SE",
+            "[SW] NETFLIX" to "SE",
+            "[SW] SWEED" to "SE",
+            "[MY] ASTRO MOVIES" to "MY",
+            // What the name says still counts first, and so does a code that the rules know.
+            "[GE] GEORGIA TV" to "GE",
+            "[EN] SERIES" to "UK",
+            "[DE] NEUE FILME" to "DE",
+            "[SC] NORDIC SERIES" to "NORDIC",
+            "[CH] CHINA SERIES" to "CN",
+            // As a code at the end: before a film industry's word, and a Global code at the end gives way to it.
+            "[GE] BOLLYWOOD" to "DE",
+            "[GE] FILME [MULTI]" to "DE",
+            "[GE] SERIES [EN]" to "UK",
+            // Only the codes with one meaning at the start: these keep what they had.
+            "[CH] SERIES" to "CH",
+            "[LT] FILMAI" to null,
+            "[SC] SERIES" to null,
+            "[KO] DRAMA" to null,
+        )
+        atStart.forEach { (name, group) -> assertEquals(name, group, CategoryLanguageDetector.detect(name)) }
+        // Not without the brackets: "GE" alone is not a code of the rules.
+        assertEquals(null, CategoryLanguageDetector.detect("GE: NEWS"))
         // A country or language that the name says wins over the bracket's code.
         assertEquals("GE", CategoryLanguageDetector.detect("GLOBAL: [GE] GEORGIA TV [1080p]"))
         // After GLOBAL, MULTI or INT, an English word is not a code ("IN", "NO", "AT").

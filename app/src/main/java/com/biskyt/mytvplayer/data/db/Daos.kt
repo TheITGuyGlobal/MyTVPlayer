@@ -321,12 +321,23 @@ private const val CHANNEL_CLOSENESS =
     "CASE WHEN $SHOWN_NAME $IS_Q THEN 0 WHEN $SHOWN_NAME $STARTS_Q THEN 1 WHEN $SHOWN_NAME $WORD_Q THEN 2 ELSE 3 END"
 private const val TITLE_CLOSENESS = "CASE WHEN title $IS_Q THEN 0 WHEN title $STARTS_Q THEN 1 WHEN title $WORD_Q THEN 2 ELSE 3 END"
 
+/** A symbol that decorates a section title (SectionTitles.FIRST_SYMBOL to LAST_SYMBOL), by its number. */
+private const val IS_SYMBOL = "BETWEEN 9472 AND 10175"
+
+/** A name without the spaces and full stops after it, as a title with symbols can have ("✦●✦GENERALE✦●✦."). */
+private const val TITLE_END = "RTRIM(name, ' .')"
+
 /**
  * Not a section title. Providers put titles among a list's channels ("##### ENTERTAINMENT #####": 1,222 of the 29,038
- * channels of the owner's provider, 2026-12-23). They stay in the channel lists, where they divide a long list, and
- * are left out of the search results.
+ * channels of the owner's provider, 2026-12-23; "✦●✦ UEFA ✦●✦" on another). They stay in the channel lists, where
+ * they divide a long list, and are left out of the search results. The same rule as core's SectionTitles: two "#"
+ * signs or two symbols at each end, so 4 characters at least (a shorter name, or an empty one, has no characters to
+ * test: without the length, the test is NULL and the row is left out).
  */
-private const val NOT_A_TITLE = "TRIM(name) NOT LIKE '##%##'"
+private const val NOT_A_TITLE = """(TRIM(name) NOT LIKE '##%##' AND NOT (
+    length(LTRIM($TITLE_END)) >= 4
+    AND unicode(LTRIM(name)) $IS_SYMBOL AND unicode(substr(LTRIM(name), 2, 1)) $IS_SYMBOL
+    AND unicode(substr($TITLE_END, -1)) $IS_SYMBOL AND unicode(substr($TITLE_END, -2, 1)) $IS_SYMBOL))"""
 
 /** A channel matches a typed filter by name, or by the start of its number. Shared by the lists and search. */
 private const val CHANNEL_MATCH = "(name $LIKE_Q OR $NUMBER_MATCH)"

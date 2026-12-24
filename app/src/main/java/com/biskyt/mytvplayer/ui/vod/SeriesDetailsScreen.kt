@@ -804,12 +804,14 @@ private fun OpenEpisode(e: EpisodeInfo, name: String, progress: WatchProgressEnt
 }
 
 /**
- * An episode's running time, and what is left of it when [part]-watched: "45 min · 21 min left". With [firstShown],
- * when it was first shown too.
+ * An episode's running time, the size of its picture if the provider says ("1080p": the owner, 2026-12-24, as a
+ * provider can have better files of the same series in another section), and what is left of it when
+ * [part]-watched: "45 min · 1080p · 21 min left". With [firstShown], when it was first shown too.
  */
 @Composable
 internal fun episodeLength(e: EpisodeInfo, part: WatchProgressEntity?, firstShown: Boolean = false): String = listOfNotNull(
     e.durationSec?.let(::formatRuntime),
+    e.quality,
     part?.let { stringResource(R.string.common_time_left, timeLeft(it)) },
     e.airDate?.takeIf { firstShown }?.let { stringResource(R.string.vod_first_shown, formatDate(it)) }
 ).joinToString(" · ")
