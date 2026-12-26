@@ -142,8 +142,11 @@ class DetailPagesScreenshotTest {
         save(id, 9205, 43 * MIN, 55 * MIN, 5)
         save(id, 9204, 33 * MIN, 54 * MIN, 4)
         compose.waitForText("Continue S2 E4 · 21 min left")
-        // The season shown, its year (from its first episode), then the show's facts.
-        compose.waitForText("Series 2 · 2023 · 3 seasons · Crime")
+        // The show's counts, the season's year (from its first episode) and episodes, and the episodes not watched.
+        listOf("3 seasons", "5 episodes", "3 unwatched").forEach { said ->
+            compose.waitAdvancingClock { compose.onAllNodes(hasContentDescription(said)).fetchSemanticsNodes().isNotEmpty() }
+        }
+        compose.waitForText("2023")
         compose.waitForText("The First Service")
         compose.onNode(
             hasText("The First Service", substring = true) and hasClickAction()

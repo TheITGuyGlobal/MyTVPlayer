@@ -4,6 +4,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isFocused
@@ -163,7 +164,11 @@ class TmdbSeriesUiTest {
         tmdb.use(app.container)
         val navigator = navigators.new(Screen.SeriesDetails(playlistId, 77, season = 1))
         compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
-        compose.waitForText("Continuing · 6 seasons · 36 episodes")
+        compose.waitForText("Continuing")
+        // The playlist has 2 of the show's 6 seasons, and 3 of its 36 episodes.
+        listOf("2 of 6 seasons", "3 of 36 episodes").forEach { said ->
+            compose.waitAdvancingClock { compose.onAllNodes(hasContentDescription(said)).fetchSemanticsNodes().isNotEmpty() }
+        }
         compose.waitForText("Next episode: ${formatDate(LocalDate.parse(FakeTmdb.NEXT_EPISODE))} · S7E1")
     }
 
