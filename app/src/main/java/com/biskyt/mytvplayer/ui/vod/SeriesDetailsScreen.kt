@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -375,7 +374,7 @@ private fun TvSeriesPage(
             horizontalArrangement = Arrangement.spacedBy(30.bd)
         ) {
             val favourite by vm.favourite.collectAsState()
-            SeriesColumn(show, d, vm.info, season, moreModifier = toEpisodes) {
+            SeriesColumn(show, d, vm.info, progress, moreModifier = toEpisodes) {
                 // Continue, and the favourite's heart beside it at the same height, so the column fits the screen.
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.bd)) {
                     if (next != null) {
@@ -453,8 +452,9 @@ private fun SeriesPanels(
 }
 
 /**
- * The series page's left column (board "TvSeries"), 300 wide: the poster, the title, the facts ([season]'s name, its
- * year if known, else the show's, the number of seasons..., then TMDB's score), the plot (4 lines at most), and
+ * The series page's left column (board "TvSeries"), 300 wide: the poster (with the count of episodes not watched),
+ * the title, the facts (the show's year and genre, then TMDB's score), the whole show's status and counts as labels
+ * ([ShowCounts]; the season's own are over its episodes), the plot (4 lines at most), and
  * [buttons] (Continue and the favourite's heart). [info] has the provider's data and TMDB's (see [merge]); [d] gives
  * the seasons and episodes.
  */
@@ -463,17 +463,20 @@ fun SeriesColumn(
     show: SeriesEntity,
     d: SeriesDetails?,
     info: TitleInfo,
-    season: Int? = null,
+    /** The episodes' play state, for the count of those not watched over the poster. */
+    progress: Map<Long, WatchProgressEntity> = emptyMap(),
     /** For Read more under the plot: where Right goes from it. */
     moreModifier: Modifier = Modifier,
     buttons: @Composable ColumnScope.() -> Unit
 ) {
     // It scrolls when it is taller than the screen (large text): the button with focus is then brought into view.
     Column(Modifier.width(300.bd).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.bd)) {
-        Poster(show.coverUrl ?: info.posterUrl, show.title, 120.bd, radius = 10.bd)
+        Box {
+            Poster(show.coverUrl ?: info.posterUrl, show.title, 120.bd, radius = 10.bd)
+            UnwatchedBadge(unwatched(d?.episodes.orEmpty(), progress))
+        }
         Text(show.title, style = SeriesTitle.current, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        val current = season?.let { n -> seasonName(n, d?.seasons?.firstOrNull { it.number == n }?.name) }
-        val facts = listOfNotNull(current, seriesFacts(show, d, info, season).ifEmpty { null }).joinToString(" · ")
+        val facts = seriesFacts(show, d, info)
         if (facts.isNotEmpty() || info.score != null) {
             // TMDB's score after the facts, on the next line when they fill this one (as MyPlexPlayer's scores).
             WrapRow(8.bd) {
@@ -481,8 +484,8 @@ fun SeriesColumn(
                 info.score?.let { TmdbScore(it) }
             }
         }
-        // TMDB's word on the whole series: whether it goes on, and when the next episode is shown.
-        seriesStatusLine(info.tmdb)?.let { Text(it, style = SeriesFacts.current, color = Palette.textMuted, maxLines = 2) }
+        // The whole series: whether it goes on, its seasons and episodes, and when the next episode is shown.
+        ShowCounts(info.tmdb, d)
         nextEpisodeLine(info.tmdb)?.let { Text(it, style = SeriesFacts.current, color = Palette.textMuted, maxLines = 2) }
         // 4 lines at most, so the buttons stay in reach; Read more shows the rest.
         info.plot?.let { PlotWithMore(show.title, it, SeriesPlot.current, maxLines = 4, moreModifier) }
@@ -497,16 +500,13 @@ fun SeriesColumn(
 }
 
 /**
- * A series' facts: "2019 · 3 seasons · Drama · ★ 7.9". The year is [season]'s (when its first episode was first
- * shown), else the show's. One season's name says it, so there is no "1 season"; TMDB's count (in the status line)
- * says it better.
+ * A series' facts: "2019 · Drama · ★ 7.9", all of the whole show. Its seasons and episodes are labels under them
+ * ([ShowCounts]), and the season's year is with the season's own labels ([SeasonCounts]).
  */
 @Composable
-internal fun seriesFacts(show: SeriesEntity, d: SeriesDetails?, info: TitleInfo, season: Int?): String {
-    val seasons = d?.seasons?.size?.takeIf { it > 1 && info.tmdb?.seasonCount == null }
-        ?.let { pluralStringResource(R.plurals.vod_seasons, it, it) }
-    val year = d?.episodes?.filter { it.season == season }?.mapNotNull { it.airDate?.year }?.minOrNull()
-    return metaLine((year ?: show.year ?: info.year)?.toString(), null, info.genre, validRating(show.rating, info.rating), seasons)
+internal fun seriesFacts(show: SeriesEntity, d: SeriesDetails?, info: TitleInfo): String {
+    val year = show.year ?: info.year ?: d?.episodes?.mapNotNull { it.airDate?.year }?.minOrNull()
+    return metaLine(year?.toString(), null, info.genre, validRating(show.rating, info.rating))
 }
 
 /** A season's name: the provider's, else the app's ("Season 2"). */
@@ -634,11 +634,14 @@ private fun Episodes(
                 SeasonPill(
                     seasonName(s.number, s.name),
                     s.number == season,
-                    onLongClick = { vm.openSeasonOptions(s.number) }
+                    onLongClick = { vm.openSeasonOptions(s.number) },
+                    unwatched = unwatched(d.episodes.filter { it.season == s.number }, progress)
                 ) { vm.season = s.number }
             }
         }
     }
+    // The season's own line, with the episode list that it counts: the left column says only the whole show.
+    SeasonCounts(vm.info.tmdb, d, season, Modifier.padding(start = GLOW_EDGE + 2.bd))
     val shown = remember(d, season) { d.episodes.filter { season == null || it.season == season } }
     val list = rememberLazyListState()
     // Scrolled into view first, so the row exists to take focus.

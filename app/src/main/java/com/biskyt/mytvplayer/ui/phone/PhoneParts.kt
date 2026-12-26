@@ -66,6 +66,7 @@ import com.biskyt.mytvplayer.ui.common.nowLine
 import com.biskyt.mytvplayer.ui.common.numberLabel
 import com.biskyt.mytvplayer.ui.theme.LocalAccent
 import com.biskyt.mytvplayer.ui.theme.Palette
+import com.biskyt.mytvplayer.ui.vod.UnwatchedDot
 
 // The parts that the touch layouts share (the owner, 2026-11-25): one of each, so that the screens look and behave
 // the same. Plain Compose foundation: no Material library is added.
@@ -196,6 +197,8 @@ internal fun PhoneChoiceChip(
     count: Int? = null,
     restricted: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    /** A season's episodes not watched, after its name (UnwatchedDot). */
+    unwatched: Int = 0,
     onClick: () -> Unit
 ) {
     val accent = LocalAccent.current
@@ -204,13 +207,14 @@ internal fun PhoneChoiceChip(
         Modifier.heightIn(min = CHIP_HEIGHT).clip(RoundedCornerShape(50)).background(if (chosen) accent.color else PhoneChip)
             .semantics { selected = chosen }
             .combinedClickable(role = Role.Tab, onLongClick = onLongClick, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(start = 16.dp, end = if (unwatched > 0) 8.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (unwatched > 0) 12.dp else 6.dp)
     ) {
         Text(label, color = colour, fontSize = 14.sp, fontWeight = if (chosen) FontWeight.ExtraBold else FontWeight.Bold, maxLines = 1)
         if (restricted) RestrictedMark()
         count?.let { Text(formatCount(it), color = colour.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1) }
+        UnwatchedDot(unwatched, colour)
     }
 }
 

@@ -532,6 +532,25 @@ These are built in already. Keep them when changing the areas they cover.
   - The Xtream API has no choice of quality: a provider can have the same series in another section with other files
     (one provider's English entry had 640 by 360, and its entry in the German section 1920 by 1080 with an English
     track). The owner did not want a list of a title's other versions: those sections are unticked.
+- **A series' counts as labels** (1.67.4, the owner, 2026-12-26: the season's episode count was missing, and the
+  counts were "crowded and complex"). Each place says one thing: the series page's left column is the whole show, and
+  a row over the episode list is the open season (`ui/vod/SeriesCounts.kt`).
+  - The show: its status in a label with a dot ("Continuing"), then "6 seasons" and "36 episodes". When the playlist
+    has fewer than TMDB counts, "3 / 6 seasons" and "15 / 36 episodes". The facts line over them has only the show's
+    year, genre and score: the season's name is on its button.
+  - The season: its year and "4 / 6 episodes" (or "6 episodes").
+  - Each season's button: its episodes not watched, at the button's right edge and apart from its name, on a dot
+    that is only a little darker than the button (`UnwatchedDot`, in `SeasonPill` and the phone's `PhoneChoiceChip`).
+    The owner: "distinct from the season number", "right-align the count", and "lower contrast".
+  - The poster: the show's episodes not watched, in its top corner, as Plex shows it. Nothing when all are watched.
+  - The owner's rulings: labels, not text ("I like the X/Y"), no bars under the counts, and the unwatched count, not
+    the watched one.
+  - No other request: TMDB's details give each season's episode count, and the page has each episode's play state.
+    TMDB counts episodes that are announced and not yet shown, and does not count specials (season 0).
+  - `SeriesCounts.kt` draws from plain numbers (`Counted`, `counted`), and MyPlexPlayer takes it as it is. Each app
+    counts in its own way (the owner: MyPlexPlayer "will be able to get better counts, as the server already provides
+    them"): here `ShowCounts` and `SeasonCounts` in SeriesStatusLines.kt, from the playlist and TMDB.
+  - A screen reader gets one text for each label ("3 of 6 seasons"), which the tests read too (`SeriesCountsUiTest`).
 - **Scroll bars** (1.65.0, the owner, 2026-12-23): the lists of Settings › Categories have one (`ui/common/ScrollBar.kt`,
   `Modifier.scrollBar`), always there while the list does not fit, to show how long the list is.
 - **The app that plays trailers** (1.66.0, the owner, 2026-12-23; `ui/common/TrailerApps.kt`): Settings › Misc ›

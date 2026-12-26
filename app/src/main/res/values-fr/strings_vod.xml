@@ -103,4 +103,23 @@
     <string name="vod_download">Télécharger</string>
     <string name="vod_download_no_proxy">ATTENTION. N\'utilisera pas le proxy</string>
     <string name="vod_download_started">Téléchargement dans Download/%1$s</string>
+    <plurals name="vod_seasons_of">
+        <item quantity="one">%1$d sur %2$d saison</item>
+        <item quantity="many">%1$d sur %2$d saisons</item>
+        <item quantity="other">%1$d sur %2$d saisons</item>
+    </plurals>
+    <plurals name="vod_episodes_of">
+        <item quantity="one">%1$d sur %2$d épisode</item>
+        <item quantity="many">%1$d sur %2$d épisodes</item>
+        <item quantity="other">%1$d sur %2$d épisodes</item>
+    </plurals>
+    <plurals name="vod_unwatched_count">
+        <item quantity="one">%1$d non vu</item>
+        <item quantity="many">%1$d non vus</item>
+        <item quantity="other">%1$d non vus</item>
+    </plurals>
+    <string name="vod_season_word">saison</string>
+    <string name="vod_seasons_word">saisons</string>
+    <string name="vod_episode_word">épisode</string>
+    <string name="vod_episodes_word">épisodes</string>
 </resources>

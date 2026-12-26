@@ -52,15 +52,18 @@ import com.biskyt.mytvplayer.ui.common.shortEpisodeLabel
 import com.biskyt.mytvplayer.ui.player.episodeName
 import com.biskyt.mytvplayer.ui.theme.LocalAccent
 import com.biskyt.mytvplayer.ui.theme.Palette
+import com.biskyt.mytvplayer.ui.vod.SeasonCounts
 import com.biskyt.mytvplayer.ui.vod.SeriesDetailsViewModel
+import com.biskyt.mytvplayer.ui.vod.ShowCounts
 import com.biskyt.mytvplayer.ui.vod.TmdbScore
+import com.biskyt.mytvplayer.ui.vod.UnwatchedBadge
 import com.biskyt.mytvplayer.ui.vod.continueText
 import com.biskyt.mytvplayer.ui.vod.episodeLength
 import com.biskyt.mytvplayer.ui.vod.nextEpisodeLine
 import com.biskyt.mytvplayer.ui.vod.partWatched
 import com.biskyt.mytvplayer.ui.vod.seasonName
 import com.biskyt.mytvplayer.ui.vod.seriesFacts
-import com.biskyt.mytvplayer.ui.vod.seriesStatusLine
+import com.biskyt.mytvplayer.ui.vod.unwatched
 
 // The series page on a phone or an unfolded foldable (the owner, 2026-11-25): the film page's header (PhoneFilm.kt),
 // then the seasons and their episodes.
@@ -88,10 +91,12 @@ fun PhoneSeriesPage(
     PhoneDetailLayout(
         Tab.SERIES,
         left = {
-            PhoneDetailHeader(info, show.coverUrl ?: info.posterUrl, show.title) {
-                val facts = seriesFacts(show, d, info, season)
+            PhoneDetailHeader(info, show.coverUrl ?: info.posterUrl, show.title, overPoster = {
+                UnwatchedBadge(unwatched(d?.episodes.orEmpty(), progress))
+            }) {
+                val facts = seriesFacts(show, d, info)
                 if (facts.isNotEmpty()) PhoneFacts(facts)
-                seriesStatusLine(info.tmdb)?.let { PhoneSmallText(it, maxLines = 2) }
+                ShowCounts(info.tmdb, d, Modifier.padding(vertical = 2.dp), stacked = true)
                 nextEpisodeLine(info.tmdb)?.let { PhoneSmallText(it, maxLines = 2) }
                 info.score?.let { TmdbScore(it) }
             }
@@ -162,11 +167,17 @@ private fun EpisodesPane(
         else -> {
             if (d.seasons.isNotEmpty()) {
                 PhoneChipRow(d.seasons, { it.number == season }, { it.number }) { s, chosen ->
-                    PhoneChoiceChip(seasonName(s.number, s.name), chosen, onLongClick = { vm.openSeasonOptions(s.number) }) {
+                    PhoneChoiceChip(
+                        seasonName(s.number, s.name),
+                        chosen,
+                        onLongClick = { vm.openSeasonOptions(s.number) },
+                        unwatched = unwatched(d.episodes.filter { it.season == s.number }, progress)
+                    ) {
                         vm.season = s.number
                     }
                 }
             }
+            SeasonCounts(vm.info.tmdb, d, season, Modifier.padding(horizontal = PhoneGutter))
             val shown = remember(d, season) { d.episodes.filter { season == null || it.season == season } }
             // A column, not a lazy list: the page scrolls as a whole, and a season has tens of episodes at most.
             Column {

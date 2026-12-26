@@ -118,6 +118,9 @@ class FakeTmdb : Dispatcher() {
         private const val LINE_OF_DUTY =
             """{"id":31917,"overview":"From TMDB.","vote_average":8.2,"vote_count":900,"created_by":[{"name":"Jed Mercurio"}],""" +
                 """"status":"Returning Series","number_of_seasons":6,"number_of_episodes":36,""" +
+                """"seasons":[{"season_number":0,"episode_count":2},{"season_number":1,"episode_count":5,"air_date":"2012-06-26"},""" +
+                """{"season_number":2,"episode_count":6,"air_date":"2014-02-12"},{"season_number":3,"episode_count":6},""" +
+                """{"season_number":4,"episode_count":6},{"season_number":5,"episode_count":6},{"season_number":6,"episode_count":7}],""" +
                 """"next_episode_to_air":{"season_number":7,"episode_number":1,"air_date":"$NEXT_EPISODE"},""" +
                 """"networks":[{"name":"BBC Two"}],""" +
                 """"credits":{"cast":[{"name":"Martin Compston","character":"Steve Arnott"}]},""" +

@@ -3,6 +3,14 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.67.4
+
+- The series page shows how many episodes each season has, over its episode list.
+- A series' poster shows how many of its episodes are unwatched.
+- The series page shows a show's status, seasons and episodes as labels.
+- A count shows what the playlist has of the total, as "3 / 6 seasons".
+- Each season's button shows how many of its episodes are unwatched.
+
 ## 1.67.3
 
 - The film page shows the film's picture size and its sound as labels, when the provider gives them.
