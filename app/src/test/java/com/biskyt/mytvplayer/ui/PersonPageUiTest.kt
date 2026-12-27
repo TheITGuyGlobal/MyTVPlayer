@@ -26,6 +26,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -109,7 +110,7 @@ class PersonPageUiTest {
         compose.waitForText("Full biography")
         compose.waitForText("In your library")
         compose.waitForText("Also appears in")
-        assert(shown("Little Women"))
+        assertTrue(shown("Little Women"))
         // Further down the page: the list makes it only once scrolled to.
         compose.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Line of Duty (TV show)"))
         compose.waitForText("All credits")

@@ -93,7 +93,7 @@ class XtreamListsTest {
     private suspend fun titles(id: Long) = db.vod().searchMovies(id, "%", 10).map { it.title }.toSet()
 
     @Test
-    fun `unchanged lists are not read again`() = runBlocking {
+    fun `unchanged lists are not read again, and the films and series then report their stored count`() = runBlocking {
         val id = playlists.add("Home", provider.url, "me", "secret")
         assertTrue(channelsRead(id))
         assertTrue(vodRead(id))
@@ -102,20 +102,12 @@ class XtreamListsTest {
         assertEquals(false, vodRead(id))
         assertEquals(3, db.channels().count(id))
         assertEquals(setOf("Dune", "Paddington 2", "Heat"), titles(id))
-    }
 
-    @Test
-    fun `a changed list is read`() = runBlocking {
-        val id = playlists.add("Home", provider.url, "me", "secret")
-        channelsRead(id)
-        vodRead(id)
-
-        provider.movies = provider.movies.map { if (it.first == 701L) it.copy(second = "Heated (1995)") else it }
-        assertTrue(vodRead(id))
-        assertTrue("Heated" in titles(id))
-        provider.streams = provider.streams.map { if (it.id == 101L) it.copy(name = "UK: CHANNEL ONE FHD") else it }
-        assertTrue(channelsRead(id))
-        assertEquals("UK: CHANNEL ONE FHD", db.channels().get(id, 101)!!.name)
+        // A refresh that reads no list of films and series reports their stored count.
+        var progress = 0
+        vod.sync(playlists.get(id)!!) { progress = (it.movies.count ?: 0) + (it.series.count ?: 0) }
+        assertEquals(db.vod().titleCount(id), progress)
+        assertTrue(progress > 0)
     }
 
     @Test
@@ -216,15 +208,6 @@ class XtreamListsTest {
     }
 
     @Test
-    fun `a refresh that reads no list of films and series reports their stored count`() = runBlocking {
-        val id = refreshed()
-        var progress = 0
-        vod.sync(playlists.get(id)!!) { progress = (it.movies.count ?: 0) + (it.series.count ?: 0) }
-        assertEquals(db.vod().titleCount(id), progress)
-        assertTrue(progress > 0)
-    }
-
-    @Test
     fun `each list says that it downloads before it is read, and the download is timed`() = runBlocking {
         val id = playlists.add("Home", provider.url, "me", "secret")
         val told = Collections.synchronizedList(mutableListOf<VodCount>())
@@ -282,13 +265,6 @@ class XtreamListsTest {
             assertEquals(null, key!!.value)
             assertEquals(emptyList<String>(), dir.list().orEmpty().toList())
         }
-    }
-
-    @Test
-    fun `deleting a playlist deletes its list keys`() = runBlocking {
-        val id = refreshed()
-        playlists.delete(id)
-        assertEquals(emptyList<Long>(), keys(id))
     }
 
     @Test

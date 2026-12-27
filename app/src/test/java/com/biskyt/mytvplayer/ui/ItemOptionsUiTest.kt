@@ -145,7 +145,14 @@ class ItemOptionsUiTest {
     }
 
     @Test
-    fun `a card of another playlist than the one shown closes at once`() {
+    fun `a card that is gone, a card of another playlist, and any card with the home screen rows off close at once`() {
+        // A card that is gone closes at once, with nothing shown.
+        options("$pid:$VOD_MOVIE:999").use { it.waitClosed() }
+        assertNull(shadowOf(app).nextStartedActivity)
+        options("not a key").use { it.waitClosed() }
+        assertNull(shadowOf(app).nextStartedActivity)
+        assertNull(app.container.launcherScreen.value)
+        // A card of another playlist than the one shown closes at once.
         // A second playlist with the same favourite, while the first is shown: its card may open, but not now.
         val other = runBlocking {
             app.container.addHomeTv(provider).also {
@@ -155,21 +162,9 @@ class ItemOptionsUiTest {
         }
         options("$other:102").use { it.waitClosed() }
         assertNull(shadowOf(app).nextStartedActivity)
-    }
-
-    @Test
-    fun `with the home screen rows off, the options close at once`() {
+        // With the home screen rows off, the options close at once: also for a card of the playlist shown.
         runBlocking { app.container.settings.update { it.copy(launcherRows = false) } }
         options().use { it.waitClosed() }
         assertNull(shadowOf(app).nextStartedActivity)
-    }
-
-    @Test
-    fun `a card that is gone closes at once, with nothing shown`() {
-        options("$pid:$VOD_MOVIE:999").use { it.waitClosed() }
-        assertNull(shadowOf(app).nextStartedActivity)
-        options("not a key").use { it.waitClosed() }
-        assertNull(shadowOf(app).nextStartedActivity)
-        assertNull(app.container.launcherScreen.value)
     }
 }

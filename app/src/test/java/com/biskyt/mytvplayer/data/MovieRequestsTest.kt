@@ -85,7 +85,6 @@ class MovieRequestsTest {
     @Test
     fun `when the app opens and the channels fail, the guides that are out of date still update`() = runBlocking {
         val id = c.addHomeTv(server)
-        c.playlists.get(id)?.let { c.epg.ensureProviderSource(it, c.playlists.client(it).xmltvUrl()) }
         val guideAsked = AtomicBoolean()
         server.onGuide = { guideAsked.set(true) }
         server.loginsRefused = true

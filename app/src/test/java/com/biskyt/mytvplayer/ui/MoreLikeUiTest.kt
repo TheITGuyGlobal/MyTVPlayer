@@ -34,7 +34,7 @@ import org.robolectric.annotation.Config
 
 /**
  * "More like this" (the owner, 2026-11-17): a series' options and a film's More… open the titles TMDB suggests, those
- * in the playlist (which open) and the others. Without a TMDB key, the option is not there and TMDB is not asked.
+ * in the playlist (which open) and the others.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestApp::class, qualifiers = "+w960dp-h540dp-tvdpi")
@@ -183,15 +183,5 @@ class MoreLikeUiTest {
         show(Screen.MoreLike(playlistId, 1, series = true, "Bodyguard", Tab.SERIES))
         compose.waitForText("TMDB has no suggestions for this")
         assertTrue(!shown("In your playlist"))
-    }
-
-    @Test
-    fun `without a TMDB key, More like this asks for a key and TMDB is not asked`() {
-        tmdb.use(app.container, key = null)
-        seriesOptions()
-        compose.waitForEnabled("More like this")
-        click("More like this")
-        compose.waitAdvancingClock { app.container.askTmdbKey.value }
-        assertEquals(emptyList<String>(), tmdb.requests)
     }
 }

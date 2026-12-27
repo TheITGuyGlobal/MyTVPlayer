@@ -47,7 +47,7 @@ class ChannelRequestsTest {
     private fun guides() = server.requests.count { it.startsWith("/xmltv.php") }
 
     @Test
-    fun `a change of live categories updates the channels, not the movies, the series or a guide that is up to date`() = runBlocking {
+    fun `a change of live categories, and the daily refresh, update the channels and match a new one to the stored guide`() = runBlocking {
         val id = c.addHomeTv(server, guide = true)
         val sync = SyncManager(scope, c.playlists, c.vod, c.epg, c.settings)
         val channels = count("get_live_streams")
@@ -55,25 +55,28 @@ class ChannelRequestsTest {
         val series = count("get_series")
         val guides = guides()
 
+        // A change of live categories updates the channels, not the movies, the series or a guide that is up to date.
         sync.refreshChannels(id).join() // as refreshFor does for live TV
 
         assertTrue("the channels update", count("get_live_streams") > channels)
         assertEquals("no movie list", movies, count("get_vod_streams"))
         assertEquals("no series list", series, count("get_series"))
         assertEquals("no guide download", guides, guides())
-    }
 
-    @Test
-    fun `a new channel is matched to the guide as last downloaded`() = runBlocking {
-        val id = c.addHomeTv(server, guide = true)
-        val sync = SyncManager(scope, c.playlists, c.vod, c.epg, c.settings)
-        val guides = guides()
-        // A channel in a category just ticked.
+        // A new channel is matched to the guide as last downloaded. It is in a category just ticked.
         server.streams = server.streams + FakeProvider.Stream(104, 4, "UK: CHANNEL ONE", "1", "one.uk")
 
         sync.refreshChannels(id).join()
 
         assertNotNull("matched", c.guideOf(id, 104))
+        assertEquals("no guide download", guides, guides())
+
+        // The daily refresh matches a new channel to the guide as last downloaded.
+        server.streams = server.streams + FakeProvider.Stream(105, 5, "UK: CHANNEL ONE FHD", "1", "one.uk")
+
+        sync.refreshAllNow()
+
+        assertNotNull("matched", c.guideOf(id, 105))
         assertEquals("no guide download", guides, guides())
     }
 
@@ -90,19 +93,6 @@ class ChannelRequestsTest {
         val movies = asked.indexOfFirst { it.endsWith("get_vod_streams") }
         assertTrue("both update: $asked", channels >= 0 && movies >= 0)
         assertTrue("the channels first: $asked", channels < movies)
-    }
-
-    @Test
-    fun `the daily refresh matches a new channel to the guide as last downloaded`() = runBlocking {
-        val id = c.addHomeTv(server, guide = true)
-        val sync = SyncManager(scope, c.playlists, c.vod, c.epg, c.settings)
-        val guides = guides()
-        server.streams = server.streams + FakeProvider.Stream(104, 4, "UK: CHANNEL ONE", "1", "one.uk")
-
-        sync.refreshAllNow()
-
-        assertNotNull("matched", c.guideOf(id, 104))
-        assertEquals("no guide download", guides, guides())
     }
 
     @Test

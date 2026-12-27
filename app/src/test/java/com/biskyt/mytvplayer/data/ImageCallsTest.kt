@@ -52,13 +52,13 @@ class ImageCallsTest {
         active.tryEmit(null)
         fetch()
         assertEquals("/logo.png", host.takeRequest(1, TimeUnit.SECONDS)?.path)
-        assertNull(proxyServer.takeRequest(100, TimeUnit.MILLISECONDS))
+        assertEquals("not through the proxy", 0, proxyServer.requestCount)
 
         active.tryEmit(proxy)
         fetch()
         val viaProxy = proxyServer.takeRequest(1, TimeUnit.SECONDS)
         assertEquals("GET ${host.url("/logo.png")} HTTP/1.1", viaProxy?.requestLine)
-        assertNull("not to the host directly", host.takeRequest(100, TimeUnit.MILLISECONDS))
+        assertEquals("not to the host directly again", 1, host.requestCount)
     }
 
     @Test
@@ -78,6 +78,6 @@ class ImageCallsTest {
         assertFalse("the fetch finished", fetch.isAlive)
         assertNull(failure)
         assertEquals("GET ${host.url("/logo.png")} HTTP/1.1", proxyServer.takeRequest(1, TimeUnit.SECONDS)?.requestLine)
-        assertNull("not to the host directly", host.takeRequest(100, TimeUnit.MILLISECONDS))
+        assertEquals("not to the host directly", 0, host.requestCount)
     }
 }

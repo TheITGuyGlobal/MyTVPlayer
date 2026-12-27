@@ -2,6 +2,7 @@ package com.biskyt.mytvplayer.ui
 
 import android.view.KeyEvent as NativeKeyEvent
 import androidx.compose.runtime.remember
+import androidx.compose.ui.test.hasText
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mytvplayer.core.player.OverlayState
@@ -11,6 +12,7 @@ import com.biskyt.mytvplayer.testutil.Navigators
 import com.biskyt.mytvplayer.testutil.TestApp
 import com.biskyt.mytvplayer.testutil.addHomeTv
 import com.biskyt.mytvplayer.testutil.createUiComposeRule
+import com.biskyt.mytvplayer.testutil.focusedText
 import com.biskyt.mytvplayer.testutil.sendKey
 import com.biskyt.mytvplayer.testutil.waitAdvancingClock
 import com.biskyt.mytvplayer.ui.player.PlaybackViewModel
@@ -72,12 +74,19 @@ class HeldGuideUiTest {
         assertEquals("still open", OverlayState.GUIDE, vm.overlay)
     }
 
+    /** Whether the channel guide shows: its hint for the remote, or on a touch screen its buttons. */
+    private fun guideShown() = compose.onAllNodes(hasText("other channels", substring = true) or hasText("Previous", substring = true))
+        .fetchSemanticsNodes().isNotEmpty()
+
     @Test
-    fun `the rest of the menu press that brought up the controls over the guide stays in the app`() {
+    fun `menu over the guide brings up the controls on More in its place, and the rest of its press stays in the app`() {
         player()
         guide(NativeKeyEvent.ACTION_DOWN)
         guide(NativeKeyEvent.ACTION_UP)
         compose.waitAdvancingClock { vm.overlay == OverlayState.GUIDE }
+        // The guide shows and has the focus, so the press goes to its window.
+        compose.waitAdvancingClock { guideShown() && compose.focusedText().contains("Now on one.uk") }
+        // The rest of the menu press that brought up the controls over the guide stays in the app.
         assertTrue("pressed", key(NativeKeyEvent.KEYCODE_MENU, NativeKeyEvent.ACTION_DOWN))
         compose.waitAdvancingClock { vm.overlay == OverlayState.CONTROLS }
         assertTrue("held", key(NativeKeyEvent.KEYCODE_MENU, NativeKeyEvent.ACTION_DOWN, repeat = 1))
@@ -85,5 +94,10 @@ class HeldGuideUiTest {
         assertEquals("still up", OverlayState.CONTROLS, vm.overlay)
         assertEquals("on More", PlaybackViewModel.ControlsFocus.MORE, vm.controlsFocus)
         assertNull("no panel", vm.sheet)
+        // Menu with the channel guide open brings up the controls on More in its place: on the screen too.
+        compose.waitAdvancingClock { compose.focusedText().contains("More") }
+        // The guide's own parts, not "Now on one.uk": the controls show that text too, until they hide after 5 s.
+        compose.waitAdvancingClock { !guideShown() }
+        assertTrue("the panel isn't open yet", compose.onAllNodes(hasText("Picture:", substring = true)).fetchSemanticsNodes().isEmpty())
     }
 }

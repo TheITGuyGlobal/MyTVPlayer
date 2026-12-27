@@ -104,20 +104,16 @@ class PlayerKeysUiTest {
     }
 
     @Test
-    fun `the controls come up with focus on play-pause, and up goes back to the video`() {
+    fun `live tv's controls say the time left with no key hints, come up on play-pause, and up goes back to the video`() {
         show(Screen.Player(playlistId, 101, ChannelFilter.All))
         waitFor("Channel guide")
+        // Live TV's controls say how long the programme has left, with no key hints.
+        waitFor(" left")
+        assertTrue(compose.onAllNodes(hasText("Back hides this", substring = true)).fetchSemanticsNodes().isEmpty())
+        // The controls come up with focus on play-pause, and up goes back to the video.
         compose.waitAdvancingClock { focused().contains("Pause") || focused().contains("Play") }
         press(Key.DirectionUp)
         assertTrue(focused(), !focused().contains("Pause") && !focused().contains("Play"))
-    }
-
-    @Test
-    fun `live tv's controls say how long the programme has left, with no key hints`() {
-        show(Screen.Player(playlistId, 101, ChannelFilter.All))
-        waitFor("Channel guide")
-        waitFor(" left")
-        assertTrue(compose.onAllNodes(hasText("Back hides this", substring = true)).fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -230,20 +226,6 @@ class PlayerKeysUiTest {
         press(Key.Menu)
         waitGone("Picture:")
         assertTrue(navigator.current.screen is Screen.Player) // still playing
-    }
-
-    @Test
-    fun `menu with the channel guide open brings up the controls on More in its place`() {
-        show(Screen.Player(playlistId, 101, ChannelFilter.All))
-        waitFor("Channel guide")
-        press(Key.Guide)
-        waitForFocus("Now on one.uk")
-        compose.waitAdvancingClock { guideShown() }
-        press(Key.Menu)
-        waitForFocus("More")
-        // The guide's own parts, not "Now on one.uk": the controls show that text too, until they hide after 5 s.
-        compose.waitAdvancingClock { !guideShown() }
-        assertTrue("the panel isn't open yet", compose.onAllNodes(hasText("Picture:", substring = true)).fetchSemanticsNodes().isEmpty())
     }
 
     @Test

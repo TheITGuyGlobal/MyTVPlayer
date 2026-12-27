@@ -109,19 +109,21 @@ class GuideGridKeysUiTest {
     }
 
     @Test
-    fun `holding down moves one channel per repeat, and stays in the guide`() {
+    fun `all channels shows how many there are, and holding down moves one channel per repeat and stays on the last`() {
         guide()
+        // All channels shows how many there are. Checked before the highlight moves: a row shows its channel's number too.
+        // (Each category has 20: only All channels can say 40.)
+        compose.waitAdvancingClock(50) { compose.onAllNodes(hasText("$CHANNELS")).fetchSemanticsNodes().isNotEmpty() }
+
+        // Holding down moves one channel per repeat, and stays in the guide.
         hold(NativeKeyEvent.KEYCODE_DPAD_DOWN, repeats = 29)
         compose.waitAdvancingClock(50) { compose.focusedText() == "Now on c31.uk" }
         // And back up again, held for longer: it stops on the first channel (leaving for the filter box takes a press of
         // its own).
         hold(NativeKeyEvent.KEYCODE_DPAD_UP, repeats = 39)
         compose.waitAdvancingClock(50) { compose.focusedText() == "Now on c1.uk" }
-    }
 
-    @Test
-    fun `holding down at the last channel stays on it`() {
-        guide()
+        // Holding down at the last channel stays on it.
         hold(NativeKeyEvent.KEYCODE_DPAD_DOWN, repeats = CHANNELS + 10)
         compose.waitAdvancingClock(50) { compose.focusedText() == "Now on c$CHANNELS.uk" }
     }
@@ -215,13 +217,6 @@ class GuideGridKeysUiTest {
         compose.waitAdvancingClock(50) { compose.onAllNodes(hasText("Channel 02")).fetchSemanticsNodes().isNotEmpty() }
         compose.settle()
         assertTrue(compose.onAllNodes(hasText("Channel 02")).fetchSemanticsNodes().isNotEmpty())
-    }
-
-    @Test
-    fun `all channels shows how many there are`() {
-        guide()
-        // (Each category has 20: only All channels can say 40.)
-        compose.waitAdvancingClock(50) { compose.onAllNodes(hasText("$CHANNELS")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private companion object {

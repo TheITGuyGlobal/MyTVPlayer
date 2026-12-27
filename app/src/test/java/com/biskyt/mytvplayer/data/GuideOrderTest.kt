@@ -45,26 +45,31 @@ class GuideOrderTest {
     fun tearDown() = provider.close()
 
     @Test
-    fun `until the user sets an order, guides stay at place 0 and the provider's is shown first, and after it a new guide goes last`() =
+    fun `guides stay at place 0 until one moves, a move up changes the guide used and is synced, and a new guide then goes last`() =
         runBlocking<Unit> {
+            // Until the user sets an order, guides stay at place 0 and the provider's is shown first.
             assertEquals(listOf(0, 0), c.db.epg().links(pid).map { it.position })
             assertEquals(listOf(providers, extra), c.db.epg().guideOrder(pid))
             assertEquals(providers, c.guideOf(pid, 101))
 
-            c.epg.moveSource(pid, extra, up = true)
+            // A guide at the end of the order does not move further.
+            assertFalse(c.epg.moveSource(pid, providers, up = true))
+            assertFalse(c.epg.moveSource(pid, extra, up = false))
+            assertEquals(listOf(providers, extra), c.db.epg().guideOrder(pid))
+            assertEquals(listOf(0, 0), c.db.epg().links(pid).map { it.position })
+
+            // Moving a guide up makes it the one used for channels both have, and is synced.
+            assertTrue(c.epg.moveSource(pid, extra, up = true))
+            assertEquals(listOf(extra, providers), c.db.epg().guideOrder(pid))
+            c.epg.rematch(pid)
+            assertEquals(extra, c.guideOf(pid, 101))
+            val order = c.db.choices().all().filter { it.kind == ChoiceKinds.GUIDE_ORDER }.associate { it.itemId to it.value }
+            assertEquals(mapOf(c.db.epg().source(extra)!!.url to "0", "" to "1"), order)
+
+            // After the user sets an order, a new guide goes last.
             val third = c.epg.addSource("Third", provider.url + "xmltv.php?username=me&password=secret&extra=2", pid)
             assertEquals(listOf(extra, providers, third), c.db.epg().guideOrder(pid))
         }
-
-    @Test
-    fun `moving a guide up makes it the one used for channels both have, and is synced`() = runBlocking<Unit> {
-        assertTrue(c.epg.moveSource(pid, extra, up = true))
-        assertEquals(listOf(extra, providers), c.db.epg().guideOrder(pid))
-        c.epg.rematch(pid)
-        assertEquals(extra, c.guideOf(pid, 101))
-        val order = c.db.choices().all().filter { it.kind == ChoiceKinds.GUIDE_ORDER }.associate { it.itemId to it.value }
-        assertEquals(mapOf(c.db.epg().source(extra)!!.url to "0", "" to "1"), order)
-    }
 
     @Test
     fun `once after the matching rules change, the next update matches every channel again`() = runBlocking<Unit> {
@@ -91,13 +96,6 @@ class GuideOrderTest {
         assertEquals(listOf(providers, extra, third), c.db.epg().guideOrder(pid))
         c.epg.moveSource(pid, providers, up = false)
         assertEquals(listOf(extra, providers, third), c.db.epg().guideOrder(pid))
-    }
-
-    @Test
-    fun `a guide at the end of the order does not move further`() = runBlocking<Unit> {
-        assertFalse(c.epg.moveSource(pid, providers, up = true))
-        assertFalse(c.epg.moveSource(pid, extra, up = false))
-        assertEquals(listOf(providers, extra), c.db.epg().guideOrder(pid))
     }
 
     @Test

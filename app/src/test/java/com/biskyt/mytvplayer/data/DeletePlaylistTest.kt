@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mytvplayer.data.db.AppDatabase
+import com.biskyt.mytvplayer.data.db.CAT_LIVE
+import com.biskyt.mytvplayer.data.db.CAT_MOVIE
+import com.biskyt.mytvplayer.data.db.CAT_SERIES
 import com.biskyt.mytvplayer.testutil.FakeProvider
 import com.biskyt.mytvplayer.testutil.PlainApp
 import java.util.Locale
@@ -66,11 +69,7 @@ class DeletePlaylistTest {
     fun `a deleted playlist goes at once, and its lists and guide go afterwards in pieces`() = runBlocking {
         val id = addPlaylist()
         val other = playlists.add("Other", provider.url, "me", "secret")
-        for (pid in listOf(id, other)) {
-            playlists.syncChannels(pid)
-            val p = playlists.get(pid)!!
-            epg.ensureProviderSource(p, playlists.client(p).xmltvUrl())
-        }
+        for (pid in listOf(id, other)) playlists.syncChannels(pid)
         epg.importAll(listOf(id, other))
         vod.sync(playlists.get(id)!!)
         vod.sync(playlists.get(other)!!)
@@ -81,6 +80,9 @@ class DeletePlaylistTest {
         val kept = db.epg().providerSource(other)!!.id
         val rows = suspend { rowsOf(id) }
         assertTrue(rows().all { it.value > 0 })
+        // The keys of its three lists, which a refresh saves.
+        val keys = suspend { listOf(CAT_LIVE, CAT_MOVIE, CAT_SERIES).mapNotNull { db.listSums().key(id, it) } }
+        assertEquals(3, keys().size)
 
         playlists.remove(id)
         // The playlist, and what the user made in it, are gone. The other playlist is the one in use.
@@ -88,6 +90,7 @@ class DeletePlaylistTest {
         assertEquals(other, settings.current().activePlaylistId)
         assertTrue(channels.observeFavouriteIds(id).first().isEmpty())
         assertNull(channels.observeResumePoint(id, 101).first())
+        assertEquals("its list keys go with it", emptyList<Long>(), keys())
         // Its lists and its guide are still there, for the background.
         assertTrue(rows().all { it.value > 0 })
         assertEquals(listOf(id), db.playlists().deletedWithRows())
@@ -117,8 +120,6 @@ class DeletePlaylistTest {
         // As after a backup restored while the rest of a deleted playlist went: the same id, with new rows.
         val id = addPlaylist()
         playlists.syncChannels(id)
-        val p = playlists.get(id)!!
-        epg.ensureProviderSource(p, playlists.client(p).xmltvUrl())
         epg.importAll(listOf(id))
         val guide = db.epg().providerSource(id)!!.id
         val before = rowsOf(id)

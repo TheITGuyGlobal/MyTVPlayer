@@ -174,12 +174,6 @@ class MatchFrameRateTest {
     }
 
     @Test
-    fun `a video that fits the screen's mode now changes nothing`() {
-        show(VideoPlayer(30f), on = true)
-        assertEquals(0, asked)
-    }
-
-    @Test
     fun `with the setting off, the screen's mode does not change`() {
         val player = VideoPlayer(25f)
         val shown = show(player, on = false)

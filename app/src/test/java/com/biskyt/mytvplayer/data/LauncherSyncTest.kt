@@ -224,10 +224,10 @@ class LauncherSyncTest {
         c.vod.saveProgress(WatchProgressEntity(pid, VOD_MOVIE, 701, 900_000, 6_000_000, now, "Heat", null), trim = true)
         // Sooner than the 20 s that changes otherwise wait for.
         eventually("written again") { app.launcherWrites.drop(before).any { r -> r.playNext.any { it.key == "$pid:$VOD_MOVIE:701" } } }
-        // Stopped again with nothing changed: nothing written again (a launcher that asks gets the cards again).
+        // Stopped again with nothing changed: nothing written again (a launcher that asks gets the cards again). This
+        // is the call that a stop makes, and it returns once its write is done.
         val after = app.launcherWrites.size
-        c.launcherSync.playbackStopped()
-        delay(1_000)
+        c.launcherSync.refresh(again = false)
         assertEquals(after, app.launcherWrites.size)
         c.launcherSync.republish()
         eventually("written again when asked") { app.launcherWrites.size > after }

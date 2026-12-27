@@ -63,20 +63,16 @@ class ReadAheadTest {
 
     @Test
     fun `closing it stops reading the source`() {
-        var reads = 0
         val endless = object : InputStream() {
-            override fun read(): Int {
-                reads++
-                return 1
-            }
+            override fun read(): Int = 1
         }
         val input = ReadAhead(endless, pieceSize = 16, pieces = 2, name = "test-read-ahead")
         input.read()
+        // The thread that reads the source: it waits for room, as the source never ends.
+        val readers = Thread.getAllStackTraces().keys.filter { it.name == "test-read-ahead" }
+        assertEquals(1, readers.size)
         input.close()
-        Thread.sleep(300)
-        val after = reads
-        Thread.sleep(300)
-        assertEquals(after, reads)
-        assertTrue(Thread.getAllStackTraces().keys.none { it.name == "test-read-ahead" && it.isAlive })
+        readers.forEach { it.join(5_000) }
+        assertTrue(readers.none { it.isAlive })
     }
 }

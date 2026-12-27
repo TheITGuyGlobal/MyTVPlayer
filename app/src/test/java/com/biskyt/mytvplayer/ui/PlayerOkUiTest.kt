@@ -2,9 +2,6 @@ package com.biskyt.mytvplayer.ui
 
 import android.view.KeyEvent as NativeKeyEvent
 import androidx.compose.runtime.remember
-import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.performKeyPress
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mytvplayer.core.player.OverlayState
@@ -16,7 +13,7 @@ import com.biskyt.mytvplayer.testutil.addHomeTv
 import com.biskyt.mytvplayer.testutil.createUiComposeRule
 import com.biskyt.mytvplayer.testutil.focusedText
 import com.biskyt.mytvplayer.testutil.idleFrames
-import com.biskyt.mytvplayer.testutil.topRoot
+import com.biskyt.mytvplayer.testutil.sendKey
 import com.biskyt.mytvplayer.testutil.waitAdvancingClock
 import com.biskyt.mytvplayer.ui.player.PlayerViewModel
 import com.biskyt.mytvplayer.ui.theme.MyTvTheme
@@ -36,7 +33,6 @@ import org.robolectric.annotation.Config
  * OK on the video: it pauses and brings up the controls, unless up and down change channel (then it's the way to the
  * controls, and only shows them). Its release, or holding it, must not then press the button the controls focus.
  */
-@OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestApp::class, qualifiers = "+w960dp-h540dp-tvdpi")
 class PlayerOkUiTest {
@@ -76,8 +72,7 @@ class PlayerOkUiTest {
 
     /** A remote key: down ([repeat] > 0 while held) or up. The clock isn't moved on (see [idleFrames]). */
     private fun key(action: Int, code: Int = NativeKeyEvent.KEYCODE_DPAD_CENTER, repeat: Int = 0) {
-        compose.topRoot().performKeyPress(KeyEvent(NativeKeyEvent(0, 0, action, code, repeat)))
-        compose.idleFrames()
+        compose.sendKey(code, action, repeat)
     }
 
     /** OK held for [repeats] repeats, then let go. */
@@ -92,15 +87,6 @@ class PlayerOkUiTest {
         compose.waitAdvancingClock { vm.overlay == OverlayState.CONTROLS }
         compose.idleFrames()
         holdOk(repeats)
-    }
-
-    @Test
-    fun `ok pauses and brings up the controls, and letting go doesn't play again`() {
-        playerWithoutControls()
-        assertTrue(playWhenReady)
-        pressOkSlowly()
-        assertEquals(OverlayState.CONTROLS, vm.overlay)
-        assertFalse("paused", playWhenReady)
     }
 
     @Test
@@ -133,9 +119,14 @@ class PlayerOkUiTest {
     }
 
     @Test
-    fun `a fresh ok on the focused play-pause button still works`() {
+    fun `ok pauses and brings up the controls, letting go doesn't play again, and a fresh ok on play-pause plays`() {
         playerWithoutControls()
+        assertTrue(playWhenReady)
+        // OK pauses and brings up the controls, and letting go does not play again.
         pressOkSlowly() // paused, with focus on play/pause
+        assertEquals(OverlayState.CONTROLS, vm.overlay)
+        assertFalse("paused", playWhenReady)
+        // A fresh OK on the focused play/pause button still works.
         key(NativeKeyEvent.ACTION_DOWN)
         key(NativeKeyEvent.ACTION_UP)
         assertTrue("playing again", playWhenReady)

@@ -246,6 +246,8 @@ See also:
     `lintDebug`).
   - A test that waits in real time is slow for every run: hold a fake server's reply and release it from the test
     (`FakeProvider.onGuide`, `onMovies`), in place of a delay in milliseconds.
+  - A test that needs the same costly set-up as another test of its class, for one more assertion, is a step of that
+    test. A test of plain logic is in a class with no Robolectric runner. A normal run leaves `StoreAssetsTest` out.
 - **Detekt limits:**
   - `AppUiTest` is near `LargeClass` (600 lines), so put new UI tests in their own class.
   - Composables near the complexity limit: `CategoryColumn`, `GuideGrid`, `AppRoot`.

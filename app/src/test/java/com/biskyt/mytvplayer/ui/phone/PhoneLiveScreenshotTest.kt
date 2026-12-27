@@ -69,14 +69,10 @@ class PhoneLiveScreenshotTest {
     }
 
     @Test
-    fun `the channel list on a phone`() {
+    fun `the channel list on a phone, where a long press opens the channel's options`() {
         start()
         compose.onRoot().captureRoboImage("screenshots/phone-live.png")
-    }
-
-    @Test
-    fun `a long press opens the channel's options`() {
-        start()
+        // A long press opens the channel's options.
         compose.onNode(hasText("KITE KIDZ") and hasClickAction(), useUnmergedTree = false).performTouchInput { longClick() }
         compose.waitAdvancingClock(stepMs = 50) { compose.onAllNodes(isRoot()).fetchSemanticsNodes().size > 1 }
         compose.onAllNodes(isRoot())[1].captureRoboImage("screenshots/phone-live-options.png")

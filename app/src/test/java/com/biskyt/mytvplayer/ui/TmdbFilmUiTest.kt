@@ -77,7 +77,7 @@ class TmdbFilmUiTest {
     private fun click(text: String) = compose.onNode(hasText(text) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
 
     @Test
-    fun `with a TMDB key, the page shows the cast, who made it, the score and the trailer`() {
+    fun `with a TMDB key, the page shows the cast, who made it, the score, the original title, the date and the trailer`() {
         tmdb.use(app.container)
         open()
         compose.waitForText("Directed by Denis Villeneuve · Written by Jon Spaihts")
@@ -89,6 +89,9 @@ class TmdbFilmUiTest {
         assertTrue(shown("A story."))
         assertTrue(shown("Drama", substring = true))
         assertTrue(!shown("Cast: Someone"))
+        // The original title, and the release date in place of the year: "15 Sept 2021 · …".
+        compose.waitForText("Original title: Dune: Part One")
+        compose.waitAdvancingClock { shown(formatDate(LocalDate.of(2021, 9, 15)), substring = true) }
         // Play, Trailer, More…: the favourite has moved into More….
         compose.waitForText("Trailer")
         assertTrue(!shown("Favourite"))
@@ -98,7 +101,7 @@ class TmdbFilmUiTest {
     }
 
     @Test
-    fun `with a TMDB key, More lists the favourite, Cast and crew and the links, with no About`() {
+    fun `with a TMDB key, More lists the favourite, Cast and crew and the links, with no About, and a link shows its QR code first`() {
         tmdb.use(app.container)
         open()
         compose.waitForText("Trailer")
@@ -109,23 +112,7 @@ class TmdbFilmUiTest {
         assertFalse(shown("About this film"))
         compose.waitAdvancingClock { compose.onAllNodes(hasContentDescription("IMDb")).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, compose.onAllNodes(hasContentDescription("TMDB") and hasClickAction()).fetchSemanticsNodes().size)
-    }
-
-    @Test
-    fun `with a TMDB key, the page shows the original title and the release date`() {
-        tmdb.use(app.container)
-        open()
-        compose.waitForText("Original title: Dune: Part One")
-        // In place of the year: "15 Sept 2021 · …".
-        compose.waitAdvancingClock { shown(formatDate(LocalDate.of(2021, 9, 15)), substring = true) }
-    }
-
-    @Test
-    fun `a link shows its QR code first, and opens nothing by itself`() {
-        tmdb.use(app.container)
-        open()
-        compose.waitForText("Trailer")
-        click("More…")
+        // A link shows its QR code first, and opens nothing by itself.
         compose.waitAdvancingClock {
             compose.onAllNodes(hasContentDescription("IMDb") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
         }
@@ -149,21 +136,7 @@ class TmdbFilmUiTest {
     }
 
     @Test
-    fun `More's Other trailers lists every trailer, with its country, and plays the one chosen`() {
-        tmdb.use(app.container)
-        open()
-        compose.waitForText("Trailer")
-        click("More…")
-        compose.waitForEnabled("Other trailers")
-        click("Other trailers")
-        compose.waitForText("Teaser · GB")
-        click("Teaser · GB")
-        compose.waitAdvancingClock { shadowOf(app).peekNextStartedActivity() != null }
-        assertEquals("https://www.youtube.com/watch?v=${FakeTmdb.TEASER}", shadowOf(app).nextStartedActivity.dataString)
-    }
-
-    @Test
-    fun `Cast and crew lists the cast, then who directed and wrote it`() {
+    fun `More's Cast and crew lists the cast and who made it, and its Other trailers lists every trailer and plays the one chosen`() {
         tmdb.use(app.container)
         open()
         compose.waitForText("Trailer")
@@ -177,6 +150,13 @@ class TmdbFilmUiTest {
         compose.backOnPanel()
         compose.waitForFocus("Cast and crew")
         compose.waitForText("Add to favourites")
+        // More's Other trailers lists every trailer, with its country, and plays the one chosen.
+        compose.waitForEnabled("Other trailers")
+        click("Other trailers")
+        compose.waitForText("Teaser · GB")
+        click("Teaser · GB")
+        compose.waitAdvancingClock { shadowOf(app).peekNextStartedActivity() != null }
+        assertEquals("https://www.youtube.com/watch?v=${FakeTmdb.TEASER}", shadowOf(app).nextStartedActivity.dataString)
     }
 
     @Test
@@ -189,12 +169,6 @@ class TmdbFilmUiTest {
         compose.settle()
         assertTrue(!shown("Trailer"))
         assertTrue(!shown("Directed by", substring = true))
-        assertEquals(emptyList<String>(), tmdb.requests)
-        // More… still has the favourite, and TMDB's options, which ask for a key (see TmdbOptionsUiTest).
-        click("More…")
-        compose.waitForText("Add to favourites")
-        compose.waitForText("Cast and crew")
-        compose.waitForText("Links")
         assertEquals(emptyList<String>(), tmdb.requests)
     }
 

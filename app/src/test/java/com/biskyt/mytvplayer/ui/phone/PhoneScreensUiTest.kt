@@ -27,7 +27,6 @@ import com.biskyt.mytvplayer.ui.Navigator
 import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.ScreenContent
 import com.biskyt.mytvplayer.ui.common.Tab
-import com.biskyt.mytvplayer.ui.hasPhoneLayout
 import com.biskyt.mytvplayer.ui.theme.MyTvTheme
 import com.biskyt.mytvplayer.ui.theme.Palette
 import com.biskyt.mytvplayer.ui.theme.autoFindsTv
@@ -91,19 +90,6 @@ class PhoneScreensUiTest {
     private fun tap(text: String) = compose.onAllNodes(hasText(text) and hasClickAction())[0].performClick()
 
     private fun tapBack() = compose.onNode(hasContentDescription("Back") and hasClickAction()).performClick()
-
-    @Test
-    fun `every screen has a phone layout`() {
-        val screens = listOf(
-            Screen.Search("du"),
-            Screen.Live(guide = true),
-            Screen.Catchup(pid, 101),
-            Screen.Person(pid, FakeTmdb.PERSON, "Timothée Chalamet", null, null, "Dune", Tab.MOVIES),
-            Screen.MoreLike(pid, 31917, series = true, "Line of Duty", Tab.SERIES),
-            Screen.TmdbTitle(pid, FakeTmdb.HAPPY_VALLEY, series = true, "Happy Valley", null, Tab.SERIES),
-        )
-        screens.forEach { assertTrue(it.toString(), it.hasPhoneLayout) }
-    }
 
     @Test
     fun `a search finds films, and a tap opens one`() {

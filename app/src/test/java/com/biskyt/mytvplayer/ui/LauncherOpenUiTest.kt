@@ -92,12 +92,10 @@ class LauncherOpenUiTest {
     }
 
     @Test
-    fun `a favourite film's card opens its page over Home`() =
+    fun `a favourite film's card opens its page over Home, and Back goes back to the launcher, with Home under it`() {
+        // A favourite film's card opens its page over Home.
         opens(LauncherTarget(LauncherTarget.MOVIE_PAGE, pid, 701), Screen.Home, Screen.MovieDetails(pid, 701))
-
-    @Test
-    fun `Back from a card's page goes back to the launcher, with Home under it`() {
-        opens(LauncherTarget(LauncherTarget.MOVIE_PAGE, pid, 701), Screen.Home, Screen.MovieDetails(pid, 701))
+        // Back from a card's page goes back to the launcher, with Home under it.
         val nav = checkNotNull(navigator())
         val leave = checkNotNull(nav.onLeave) { "AppRoot takes the app back to the launcher" }
         var left = false

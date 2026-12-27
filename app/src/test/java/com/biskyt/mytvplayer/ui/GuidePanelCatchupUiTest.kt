@@ -66,17 +66,15 @@ class GuidePanelCatchupUiTest {
     }
 
     @Test
-    fun `it opens on what is on now, with what was on before it above`() {
+    fun `it opens on what is on now, with what was on before it above, and a programme that was on replays from its start`() {
         guidePanel()
+        // It opens on what is on now, with what was on before it above.
         compose.waitAdvancingClock { compose.focusedText().contains("Now on one.uk") }
         val earlier = compose.onAllNodes(hasText("Earlier Today"))[0].fetchSemanticsNode().boundsInRoot.top
         val now = compose.onAllNodes(hasText("Now on one.uk"))[0].fetchSemanticsNode().boundsInRoot.top
         assertTrue(earlier < now)
-    }
 
-    @Test
-    fun `a programme that was on replays from its start`() {
-        guidePanel()
+        // A programme that was on replays from its start.
         compose.onAllNodes(hasText("Earlier Today") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
         compose.waitAdvancingClock { navigator.current.screen is Screen.CatchupPlayer }
         val screen = navigator.current.screen as Screen.CatchupPlayer

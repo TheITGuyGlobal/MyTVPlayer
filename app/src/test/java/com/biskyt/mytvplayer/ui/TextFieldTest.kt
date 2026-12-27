@@ -16,7 +16,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import com.biskyt.mytvplayer.testutil.TestApp
 import com.biskyt.mytvplayer.testutil.createUiComposeRule
-import com.biskyt.mytvplayer.testutil.sendKey
+import com.biskyt.mytvplayer.testutil.press
 import com.biskyt.mytvplayer.ui.common.PillButton
 import com.biskyt.mytvplayer.ui.common.TvTextField
 import com.biskyt.mytvplayer.ui.theme.MyTvTheme
@@ -70,17 +70,12 @@ class TextFieldTest {
         // Some TVs (a Chromecast with Google TV) close the keyboard and leave the box focused: the keys then reach it.
         compose.onNode(hasText("Search")).performSemanticsAction(SemanticsActions.OnClick)
         compose.onNode(hasSetTextAction()).assertIsFocused().performTextInput("news")
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        compose.press(KeyEvent.KEYCODE_DPAD_DOWN)
         compose.onNode(hasText("Below") and hasClickAction()).assertIsFocused()
         compose.onNode(hasSetTextAction()).assertDoesNotExist() // editing ended; what was typed stays
         compose.onNode(hasText("news")).assertExists().performSemanticsAction(SemanticsActions.OnClick)
         compose.onNode(hasSetTextAction()).assertIsFocused()
-        press(KeyEvent.KEYCODE_DPAD_UP)
+        compose.press(KeyEvent.KEYCODE_DPAD_UP)
         compose.onNode(hasText("Above") and hasClickAction()).assertIsFocused()
-    }
-
-    private fun press(code: Int) {
-        compose.sendKey(code, KeyEvent.ACTION_DOWN)
-        compose.sendKey(code, KeyEvent.ACTION_UP)
     }
 }

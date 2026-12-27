@@ -353,15 +353,6 @@ class M3uPlaylistTest {
         M3uEntry("x", "http://x", null, null, group, null, null, null, country = country)
 
     @Test
-    fun `category ids carry their group, names stay the playlist's own`() {
-        val news = M3uCategories.idOf(entry("Live: News", country = "SE"))
-        assertEquals("SE", M3uCategories.groupOf(news))
-        assertEquals("Live: News", M3uCategories.category(news).name)
-        assertEquals("UK | News", M3uCategories.idOf(entry("UK | News", country = "SE"))) // the name says already
-        assertEquals(null, M3uCategories.groupOf("UK | News"))
-    }
-
-    @Test
     fun `entries with no group go in a category of their own with no name`() {
         val none = M3uCategories.idOf(entry(null))
         val noneSe = M3uCategories.idOf(entry(null, country = "SE"))

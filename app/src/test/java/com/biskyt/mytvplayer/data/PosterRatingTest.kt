@@ -56,17 +56,15 @@ class PosterRatingTest {
     }
 
     @Test
-    fun `a film's card has its rating, in favourites and in search too`() = runBlocking {
+    fun `a film's card has its rating, in favourites and in search too, and the badge shows it out of 10 with one decimal`() = runBlocking {
         vod.setFavourite(pid, CAT_MOVIE, 701, true)
         assertEquals(6.5, vod.favouriteCard(pid, CAT_MOVIE, 701)?.rating)
         assertEquals(6.5, db.vod().searchMovies(pid, "Heat", 10).single { it.id == 701L }.card.rating)
         // A film with no rating has none.
         val others = db.vod().searchMovies(pid, "", 50).filter { it.id != 701L }
         assertEquals(listOf<Double?>(null), others.map { it.rating }.distinct())
-    }
 
-    @Test
-    fun `the badge shows a rating out of 10, with one decimal`() {
+        // The badge shows a rating out of 10, with one decimal.
         assertEquals("★ 6.5", ratingText(6.5))
         assertEquals("★ 7.0", ratingText(7.0))
         // None for no rating, 0, or a value that is not out of 10 (seen in a provider's list: 2025).

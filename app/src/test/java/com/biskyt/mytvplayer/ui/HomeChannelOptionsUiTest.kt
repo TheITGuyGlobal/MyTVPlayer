@@ -73,8 +73,9 @@ class HomeChannelOptionsUiTest {
     }
 
     @Test
-    fun `a favourite channel's options are Live TV's, with Move`() {
+    fun `a favourite channel's options are Live TV's, with Move, and Hide channel hides it and closes them, and its card stays`() {
         openOptions()
+        // A favourite channel's options are Live TV's, with Move.
         assertEquals(
             listOf(
                 "Watch",
@@ -89,11 +90,7 @@ class HomeChannelOptionsUiTest {
             ),
             options()
         )
-    }
-
-    @Test
-    fun `Hide channel hides it from the channel lists and closes the options, and its card stays`() {
-        openOptions()
+        // Hide channel hides it from the channel lists and closes the options, and its card stays.
         compose.onAllNodes(hasText("Hide channel") and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick)
         compose.waitAdvancingClock(50) { options().isEmpty() }
         compose.waitAdvancingClock(50) { runBlocking { app.container.db.channels().get(playlistId, 101)?.hidden == true } }

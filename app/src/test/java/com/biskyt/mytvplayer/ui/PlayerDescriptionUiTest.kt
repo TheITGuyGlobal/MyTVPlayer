@@ -5,8 +5,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
-import com.biskyt.mytvplayer.R
-import com.biskyt.mytvplayer.appString
 import com.biskyt.mytvplayer.testutil.FakeProvider
 import com.biskyt.mytvplayer.testutil.FakeTmdb
 import com.biskyt.mytvplayer.testutil.Navigators
@@ -32,7 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** An episode's description, from the player's More menu, over the video; only for episodes with a description or a date. */
+/** An episode's description and its other options, from the player's More menu, over the video. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestApp::class, qualifiers = "+w960dp-h540dp-tvdpi")
 class PlayerDescriptionUiTest {
@@ -79,23 +77,18 @@ class PlayerDescriptionUiTest {
     }
 
     @Test
-    fun `with TMDB, More offers what the series page offers for the episode and its show, but no trailers`() {
+    fun `with TMDB, More has the series page's options but no trailers, and the description and Cast and crew open over the video`() {
         tmdb.use(app.container)
         val vm = play(9001)
         compose.waitAdvancingClock { vm.menuActions().count { it.label == "Cast and crew" && (it as ItemAction.Run).enabled } == 2 }
+        // With TMDB, More offers what the series page offers for the episode and its show, but no trailers.
         val labels = vm.menuActions().map { it.label }
         // This episode: its description and its own cast and crew; the show: its options, its links, no trailers.
         assertEquals(listOf("This episode", "Episode description", "Cast and crew", "The show"), labels.take(4))
         assertTrue(labels.containsAll(listOf("Go to series", "More like this", "About this show", "Links")))
         assertTrue(labels.none { "trailer" in it.lowercase() })
         assertEquals("Episode 1", vm.menuTitle())
-    }
-
-    @Test
-    fun `the episode's description and its own Cast and crew open over the video, as on the series page`() {
-        tmdb.use(app.container)
-        val vm = play(9001)
-        compose.waitAdvancingClock { vm.menuActions().count { it.label == "Cast and crew" && (it as ItemAction.Run).enabled } == 2 }
+        // The episode's description and its own Cast and crew open over the video, as on the series page.
         vm.sheet = PlaybackViewModel.Sheet.MORE
         compose.waitForText("Episode description")
         compose.onAllNodes(hasText("Episode description"))[0].performClick()
@@ -149,14 +142,8 @@ class PlayerDescriptionUiTest {
     }
 
     @Test
-    fun `an episode with only a date has the item too`() {
-        val vm = play(9003)
-        assertTrue(vm.menuActions().any { it.label == "Episode description" })
-    }
-
-    @Test
     fun `an episode with no description or date has no Episode description item`() {
         val vm = play(9002)
-        assertTrue(vm.menuActions().none { it.label == appString(R.string.player_description) })
+        assertTrue(vm.menuActions().none { it.label == "Episode description" })
     }
 }

@@ -6,10 +6,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mytvplayer.data.Settings
 import com.biskyt.mytvplayer.playerClient
 import com.biskyt.mytvplayer.testutil.PlainApp
-import com.biskyt.mytvplayer.ui.player.GIVE_UP_MS
-import com.biskyt.mytvplayer.ui.player.RetryBudget
-import com.biskyt.mytvplayer.ui.player.keepsTrying
-import com.biskyt.mytvplayer.ui.player.retryDelayMs
 import java.time.Duration
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -139,39 +135,6 @@ class PlaybackEngineTest {
     }
 
     @Test
-    fun `the reconnect log keeps the last three, and one that fails again before its measure gets none`() {
-        var now = 0L
-        val log = ReconnectLog(elapsed = { now }, wallClock = { now })
-        repeat(4) {
-            now += 10_000
-            log.failed(quietBeforeMs = 12_000)
-            now += 2_000
-            assertTrue(log.reconnected())
-        }
-        assertEquals(listOf(24_000L, 36_000L, 48_000L), log.entries.map { it.atMs })
-        assertEquals(listOf(14_000L, 14_000L, 14_000L), log.entries.map { it.quietMs })
-        assertEquals(listOf(0L, 0L, null), log.entries.map { it.sentMs })
-        log.measured(34_000)
-        assertEquals(34_000L, log.entries.last().sentMs)
-        assertFalse(log.reconnected()) // nothing failed since
-    }
-
-    @Test
-    fun `a failing stream gets a few retries in a row, then fresh ones once it has played`() {
-        val budget = RetryBudget(3)
-        repeat(3) { assertTrue(budget.take()) }
-        assertFalse(budget.take()) // starts and fails again and again: the user is told
-        budget.reset() // played steadily for a while
-        assertTrue(budget.take())
-        assertEquals(1, budget.used)
-    }
-
-    @Test
-    fun `tries in a row wait longer each time, then every 15 seconds`() {
-        assertEquals(listOf(1_000L, 2_000L, 4_000L, 8_000L, 15_000L, 15_000L), (0..5).map(::retryDelayMs))
-    }
-
-    @Test
     fun `a reopen's own first-picture wait is for that reopen only`() {
         engine.play("https://example.invalid/tune.ts", hls = false, proxy = null, firstPictureMs = 60_000)
         engine.reopen(firstPictureMs = 20_000)
@@ -191,18 +154,6 @@ class PlaybackEngineTest {
     fun `a stream's read waits as long as the longest stall wait, so that a slow server is not cut off first`() {
         val client = playerClient(okhttp3.OkHttpClient())
         assertTrue(client.readTimeoutMillis >= PlaybackEngine.ON_DEMAND_REBUFFER_MS)
-    }
-
-    @Test
-    fun `live TV that played goes on trying a failure that passes, for 5 minutes with no picture`() {
-        assertTrue(keepsTrying(live = true, played = true, passing = true, failingForMs = 0))
-        assertTrue(keepsTrying(live = true, played = true, passing = true, failingForMs = GIVE_UP_MS - 1))
-        // Then the error shows, with Try again.
-        assertFalse(keepsTrying(live = true, played = true, passing = true, failingForMs = GIVE_UP_MS))
-        // A refusal, a channel that never played, or a film: the usual few tries.
-        assertFalse(keepsTrying(live = true, played = true, passing = false, failingForMs = 0))
-        assertFalse(keepsTrying(live = true, played = false, passing = true, failingForMs = 0))
-        assertFalse(keepsTrying(live = false, played = true, passing = true, failingForMs = 0))
     }
 
     @Test

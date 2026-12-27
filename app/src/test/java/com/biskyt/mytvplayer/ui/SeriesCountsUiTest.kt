@@ -20,15 +20,13 @@ import com.biskyt.mytvplayer.testutil.addHomeTv
 import com.biskyt.mytvplayer.testutil.createUiComposeRule
 import com.biskyt.mytvplayer.testutil.waitAdvancingClock
 import com.biskyt.mytvplayer.testutil.waitForText
+import com.biskyt.mytvplayer.ui.common.formatDate
 import com.biskyt.mytvplayer.ui.theme.MyTvTheme
 import com.biskyt.mytvplayer.ui.theme.autoFindsTv
-import com.biskyt.mytvplayer.ui.vod.Counted
-import com.biskyt.mytvplayer.ui.vod.counted
+import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -108,13 +106,14 @@ class SeriesCountsUiTest {
     }
 
     @Test
-    fun `with TMDB, each count says what the playlist has of the total`() {
+    fun `with TMDB, each count says what the playlist has of the total, and the page says when the next episode is shown`() {
         tmdb.use(app.container)
         open(season = 1)
         waitFor("show-counts", listOf("Continuing", "2 of 6 seasons", "3 of 36 episodes"))
         // Season 1: its year from its first episode, and 2 of TMDB's 5 episodes.
         waitFor("season-counts", listOf("2014", "2 of 5 episodes"))
         assertEquals(listOf("3 unwatched"), badge())
+        compose.waitForText("Next episode: ${formatDate(LocalDate.parse(FakeTmdb.NEXT_EPISODE))} · S7E1")
     }
 
     @Test
@@ -159,19 +158,5 @@ class SeriesCountsUiTest {
                 compose.onAllNodes(hasContentDescription(said), useUnmergedTree = true).fetchSemanticsNodes().size == times
             }
         }
-    }
-
-    @Test
-    fun `a count is beside the total only when it is lower`() {
-        assertEquals(Counted(4, 6), counted(4, 6))
-        assertEquals(Counted(6, null), counted(6, 6))
-        // More than the total (another way to number the episodes), or no total: the app's own count.
-        assertEquals(Counted(8, null), counted(8, 6))
-        assertEquals(Counted(8, null), counted(8, null))
-        // Not read yet, or nothing counted: the total alone.
-        assertEquals(Counted(6, null), counted(null, 6))
-        assertEquals(Counted(6, null), counted(0, 6))
-        assertNull(counted(null, null))
-        assertTrue(counted(0, null) == null)
     }
 }

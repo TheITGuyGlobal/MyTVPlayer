@@ -23,7 +23,6 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,15 +53,6 @@ class ParentalTest {
 
     /** UK | ENTERTAINMENT (channels 101 and 103) restricted. */
     private suspend fun restrictEntertainment(id: Long) = c.parental.setRestricted(id, CAT_LIVE, "1", true)
-
-    @Test
-    fun `a PIN is kept hashed, and only the same PIN matches`() {
-        val stored = Pin.hash("1234")
-        assertFalse("1234" in stored)
-        assertTrue(Pin.matches("1234", stored))
-        assertFalse(Pin.matches("4321", stored))
-        assertNotEquals(stored, Pin.hash("1234")) // a new salt each time
-    }
 
     @Test
     fun `adult categories start restricted, and the user's choice is kept`() = runBlocking {

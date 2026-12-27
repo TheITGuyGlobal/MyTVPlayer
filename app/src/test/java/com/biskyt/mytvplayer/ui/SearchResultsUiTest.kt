@@ -52,15 +52,6 @@ class SearchResultsUiTest {
     }
 
     @Test
-    fun `films and series show their category`() {
-        // "du": the film Dune (in UK | MOVIES) and the series Line of Duty (in UK | DRAMA).
-        show(Screen.Search("du"))
-        compose.waitForText("Dune")
-        compose.waitForText("UK | MOVIES")
-        compose.waitForText("UK | DRAMA")
-    }
-
-    @Test
     fun `channels show their category, and their options have Channel info`() {
         // The owner, 2026-11-26: a channel found says where it is from, on its card and in Channel info.
         show(Screen.Search("CHANNEL ONE"))
@@ -76,9 +67,13 @@ class SearchResultsUiTest {
     }
 
     @Test
-    fun `back from a film, the focus is on it again`() {
+    fun `films and series show their category, and back from a film, the focus is on it again`() {
+        // "du": the film Dune (in UK | MOVIES) and the series Line of Duty (in UK | DRAMA).
         show(Screen.Search("du"))
         compose.waitForText("Dune")
+        compose.waitForText("UK | MOVIES")
+        compose.waitForText("UK | DRAMA")
+        // Back from a film, the focus is on it again.
         val dune = hasText("Dune") and hasClickAction()
         compose.onNode(dune).performSemanticsAction(SemanticsActions.RequestFocus)
         compose.onNode(dune).performSemanticsAction(SemanticsActions.OnClick)

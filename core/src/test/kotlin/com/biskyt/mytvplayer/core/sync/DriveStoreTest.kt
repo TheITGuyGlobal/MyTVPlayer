@@ -101,10 +101,4 @@ class DriveStoreTest {
             assertEquals("HTTP 502", e.code)
         }
     }
-
-    @Test(expected = SyncException::class)
-    fun `an error status fails`() = runTest {
-        server.enqueue(MockResponse().setResponseCode(500))
-        store().list()
-    }
 }

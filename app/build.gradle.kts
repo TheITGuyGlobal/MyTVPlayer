@@ -118,6 +118,8 @@ android {
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
             // Store graphics and screenshots (StoreAssetsTest) are only made when asked for: -PstoreAssets
             it.systemProperty("storeAssets", project.hasProperty("storeAssets").toString())
+            // Without it, the class is left out: each of its tests started the test app only to be skipped.
+            if (!project.hasProperty("storeAssets")) it.exclude("**/StoreAssetsTest*")
             it.systemProperty("storeLanguage", project.findProperty("storeLanguage")?.toString().orEmpty())
         }
     }

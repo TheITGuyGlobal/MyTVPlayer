@@ -386,15 +386,15 @@ class RepositoriesTest {
     }
 
     @Test
-    fun `manual guide choice wins over automatic matching and survives re-import`() = runBlocking {
+    fun `manual guide choice wins over automatic matching, and survives a re-import and its guide switched off and on`() = runBlocking {
         val id = addPlaylist()
         playlists.syncChannels(id)
         val p = playlists.get(id)!!
         epg.ensureProviderSource(p, playlists.client(p).xmltvUrl())
         epg.importAll(listOf(id))
-        val source = db.epg().sourcesFor(listOf(id)).first().id
+        val source = db.epg().sourcesFor(listOf(id)).first()
 
-        epg.setManual(id, 103, source, "cine.fr", offsetMinutes = 60)
+        epg.setManual(id, 103, source.id, "cine.fr", offsetMinutes = 60)
         val now = System.currentTimeMillis()
         suspend fun chosen() = epg.programmes(id, listOf(103), now - 4 * 3_600_000, now + 4 * 3_600_000)[103].orEmpty()
         // The choice's programmes are loaded shortly after (debounced, in case of more choices).
@@ -405,21 +405,17 @@ class RepositoriesTest {
         epg.importAll(listOf(id))
         assertEquals("cine.fr", db.epg().mapping(id, 103)!!.xmlId)
 
+        // A guide channel chosen by hand comes back with its guide: the guide switched off, then on again.
+        val before = chosen().map { it.startMs to it.title }
+        epg.setSourceOn(id, source, false)
+        epg.setSourceOn(id, source, true)
+        epg.importAll(listOf(id)) // an ordinary update, the guide unchanged on the server
+        assertEquals("Now on cine.fr", chosen().first().title)
+        assertEquals(before, chosen().map { it.startMs to it.title })
+
         epg.setNoGuide(id, 102)
         epg.importAll(listOf(id))
         assertNull(epg.programmes(id, listOf(102), now, now + 3_600_000)[102])
-    }
-
-    @Test
-    fun `deleting a playlist removes its data and guide`() = runBlocking {
-        val id = addPlaylist()
-        playlists.syncChannels(id)
-        val p = playlists.get(id)!!
-        epg.ensureProviderSource(p, playlists.client(p).xmltvUrl())
-        playlists.delete(id)
-        assertTrue(channels.ids(id, ChannelFilter.All).isEmpty())
-        assertTrue(db.epg().allSourceIds().isEmpty())
-        assertEquals(0L, settings.current().activePlaylistId)
     }
 
     @Test

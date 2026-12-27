@@ -56,17 +56,15 @@ class TopBarScreensUiTest {
 
     private fun topBars() = compose.onAllNodes(hasContentDescription("Search")).fetchSemanticsNodes().size
 
-    private fun hasTopBar(screen: Screen, text: String) {
-        show(screen)
+    private fun hasTopBar(screen: Screen, text: String): Navigator {
+        val navigator = show(screen)
         compose.waitForText(text)
         compose.waitAdvancingClock { topBars() == 1 }
+        return navigator
     }
 
     @Test
-    fun `a film's page has the top bar`() = hasTopBar(Screen.MovieDetails(playlistId, 501), "Dune")
-
-    @Test
-    fun `a film's art goes behind the top bar, its details below it`() {
+    fun `a film's page has the top bar, with its art behind the bar and its details below it`() {
         hasTopBar(Screen.MovieDetails(playlistId, 501), "Dune")
         compose.waitAdvancingClock { compose.onAllNodes(hasTestTag("backdrop")).fetchSemanticsNodes().isNotEmpty() }
         val art = compose.onNode(hasTestTag("backdrop")).fetchSemanticsNode().boundsInRoot
@@ -77,25 +75,29 @@ class TopBarScreensUiTest {
     }
 
     @Test
-    fun `a series' page has the top bar`() = hasTopBar(Screen.SeriesDetails(playlistId, 77), "Line of Duty")
-
-    @Test
-    fun `settings has the top bar`() = hasTopBar(Screen.Settings, "Playlists")
-
-    @Test
-    fun `a playlist's settings have the top bar`() = hasTopBar(Screen.PlaylistEdit(playlistId), "Home TV")
-
-    @Test
-    fun `languages and categories have the top bar`() = hasTopBar(Screen.Categories(playlistId), "ENTERTAINMENT")
-
-    @Test
-    fun `appearance has the top bar`() = hasTopBar(Screen.Appearance, "Appearance")
-
-    @Test
-    fun `backup has the top bar`() = hasTopBar(Screen.Backup, "Back up")
-
-    @Test
-    fun `guide matching has the top bar`() = hasTopBar(Screen.GuideMatching(playlistId), "CHANNEL ONE HD")
+    fun `a series' page, settings and the pages under it each have the top bar`() {
+        // A series' page has the top bar.
+        val navigator = hasTopBar(Screen.SeriesDetails(playlistId, 77), "Line of Duty")
+        // Each text is on its own screen only: the screen before stays until the new one shows, and it has a top bar too.
+        listOf(
+            // Settings has the top bar.
+            Screen.Settings to "Playlists",
+            // A playlist's settings have the top bar. (The bar itself has the playlist's name.)
+            Screen.PlaylistEdit(playlistId) to "Edit playlist",
+            // Languages and categories have the top bar.
+            Screen.Categories(playlistId) to "ENTERTAINMENT",
+            // Appearance has the top bar. ("Appearance" is also a row of Settings.)
+            Screen.Appearance to "Large text",
+            // Backup has the top bar.
+            Screen.Backup to "Back up",
+            // Guide matching has the top bar.
+            Screen.GuideMatching(playlistId) to "CHANNEL ONE HD",
+        ).forEach { (screen, text) ->
+            compose.runOnUiThread { navigator.reset(screen) }
+            compose.waitForText(text)
+            compose.waitAdvancingClock { topBars() == 1 }
+        }
+    }
 
     @Test
     fun `first-run set-up has no top bar`() {

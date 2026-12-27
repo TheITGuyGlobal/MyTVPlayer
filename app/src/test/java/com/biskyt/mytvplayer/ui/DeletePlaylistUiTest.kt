@@ -67,6 +67,7 @@ class DeletePlaylistUiTest {
         // No playlist is left: the first page.
         compose.waitAdvancingClock { navigator.current.screen == Screen.Welcome }
         assertTrue(runBlocking { app.container.playlists.allIds() }.isEmpty())
+        assertEquals("no playlist is in use", 0L, runBlocking { app.container.settings.current().activePlaylistId })
         compose.waitAdvancingClock { left().isEmpty() }
         assertEquals(0, channels())
         assertTrue(runBlocking { db.epg().allSourceIds() }.isEmpty())

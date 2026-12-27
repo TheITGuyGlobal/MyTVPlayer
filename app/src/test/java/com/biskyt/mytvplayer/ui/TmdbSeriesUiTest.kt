@@ -4,7 +4,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isFocused
@@ -22,9 +21,7 @@ import com.biskyt.mytvplayer.testutil.waitAdvancingClock
 import com.biskyt.mytvplayer.testutil.waitForEnabled
 import com.biskyt.mytvplayer.testutil.waitForFocus
 import com.biskyt.mytvplayer.testutil.waitForText
-import com.biskyt.mytvplayer.ui.common.formatDate
 import com.biskyt.mytvplayer.ui.theme.MyTvTheme
-import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -101,7 +98,7 @@ class TmdbSeriesUiTest {
     }
 
     @Test
-    fun `the provider's own plot wins over TMDB's`() {
+    fun `the provider's own plot wins over TMDB's, and the description says who directed and wrote the episode`() {
         tmdb.use(app.container)
         options("Episode 1")
         // The show's options come once TMDB has answered; its season's episodes are asked for too.
@@ -109,14 +106,17 @@ class TmdbSeriesUiTest {
         compose.waitAdvancingClock { "tv/31917/season/1" in tmdb.requests }
         click("Episode description")
         compose.waitForText("First.")
+        // An episode's description says who directed and wrote it.
+        compose.waitForText("Directed by David Caffrey · Written by Jed Mercurio")
         compose.settle()
         assertTrue(!shown("TMDB's first."))
     }
 
     @Test
-    fun `an episode's options end with the show's Cast and crew, About and links`() {
+    fun `an episode's options have the show's Cast and crew, About and links, its own Cast and crew, and Play trailer`() {
         tmdb.use(app.container)
         options("Episode 1")
+        // An episode's options end with the show's Cast and crew, About and links.
         compose.waitForText("THIS EPISODE") // headings are in upper case
         compose.waitForText("THE SHOW")
         compose.waitForText("Cast and crew")
@@ -128,13 +128,7 @@ class TmdbSeriesUiTest {
         compose.backOnPanel()
         compose.waitForFocus("About this show")
         compose.waitForText("THIS EPISODE")
-    }
-
-    @Test
-    fun `an episode's own Cast and crew lists who is in it and who made it, and its description who directed and wrote it`() {
-        tmdb.use(app.container)
-        options("Episode 1")
-        compose.waitForText("THE SHOW")
+        // The episode's own Cast and crew lists who is in it and who made it.
         // Two Cast and crew: the episode's (first, under This episode) and the show's.
         compose.waitAdvancingClock { compose.onAllNodes(hasText("Cast and crew") and isEnabled()).fetchSemanticsNodes().size == 2 }
         compose.onAllNodes(hasText("Cast and crew") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
@@ -149,33 +143,7 @@ class TmdbSeriesUiTest {
         compose.waitForText("Martin Compston")
         compose.backOnPanel()
         compose.waitAdvancingClock(stepMs = 50) { focusedCastAndCrew() == 1 }
-    }
-
-    @Test
-    fun `an episode's description says who directed and wrote it`() {
-        tmdb.use(app.container)
-        options("Episode 1")
-        click("Episode description")
-        compose.waitForText("Directed by David Caffrey · Written by Jed Mercurio")
-    }
-
-    @Test
-    fun `the page says whether the series goes on, its seasons and episodes, and when the next episode is shown`() {
-        tmdb.use(app.container)
-        val navigator = navigators.new(Screen.SeriesDetails(playlistId, 77, season = 1))
-        compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
-        compose.waitForText("Continuing")
-        // The playlist has 2 of the show's 6 seasons, and 3 of its 36 episodes.
-        listOf("2 of 6 seasons", "3 of 36 episodes").forEach { said ->
-            compose.waitAdvancingClock { compose.onAllNodes(hasContentDescription(said)).fetchSemanticsNodes().isNotEmpty() }
-        }
-        compose.waitForText("Next episode: ${formatDate(LocalDate.parse(FakeTmdb.NEXT_EPISODE))} · S7E1")
-    }
-
-    @Test
-    fun `a series with a TMDB trailer offers Play trailer, which opens its YouTube page`() {
-        tmdb.use(app.container)
-        options("Episode 1")
+        // A series with a TMDB trailer offers Play trailer, which opens its YouTube page.
         compose.waitForEnabled("Play trailer")
         click("Play trailer")
         val started = shadowOf(app).nextStartedActivity
@@ -183,7 +151,7 @@ class TmdbSeriesUiTest {
     }
 
     @Test
-    fun `without a TMDB key, the episode's options have TMDB's under both headings`() {
+    fun `without a TMDB key, the episode's options have TMDB's under both headings, and More like this asks for a key`() {
         tmdb.use(app.container, key = null)
         options("Episode 2")
         compose.waitForText("THIS EPISODE") // headings are in upper case
@@ -191,6 +159,11 @@ class TmdbSeriesUiTest {
         compose.waitForText("About this show")
         compose.settle()
         assertTrue(!shown("Episode description"))
+        assertEquals(emptyList<String>(), tmdb.requests)
+        // More like this asks for a key, and TMDB is still not asked.
+        compose.waitForEnabled("More like this")
+        compose.onAllNodes(hasText("More like this") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitAdvancingClock { app.container.askTmdbKey.value }
         assertEquals(emptyList<String>(), tmdb.requests)
     }
 }

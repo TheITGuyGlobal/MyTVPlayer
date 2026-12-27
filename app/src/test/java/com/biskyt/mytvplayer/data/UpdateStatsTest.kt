@@ -44,7 +44,7 @@ class UpdateStatsTest {
     }
 
     @Test
-    fun `an update records each part, and the stats last after a restart`() = runBlocking {
+    fun `an update records each part, the stats last after a restart, and a guide update with nothing to do keeps them`() = runBlocking {
         val id = c.addHomeTv(server)
         val stats = UpdateStatsStore(dir.root)
         val sync = SyncManager(scope, c.playlists, c.vod, c.epg, c.settings, stats = stats)
@@ -62,19 +62,10 @@ class UpdateStatsTest {
         assertNotNull(s.guide)
         assertTrue("each guide's steps: ${s.guides}", s.guides.isNotEmpty() && s.guides.all { it.times.download != null })
         assertEquals("after a restart", s, UpdateStatsStore(dir.root).stats.value)
-    }
 
-    @Test
-    fun `a guide update that finds every guide up to date keeps the last one's stats`() = runBlocking {
-        val id = c.addHomeTv(server)
-        val stats = UpdateStatsStore(dir.root)
-        val sync = SyncManager(scope, c.playlists, c.vod, c.epg, c.settings, stats = stats)
-        assertTrue(sync.refreshNow(id).isSuccess)
-        val before = stats.stats.value
-
+        // A guide update that finds every guide up to date keeps the last one's stats.
         assertTrue(sync.updateOutOfDateGuides(id).isSuccess)
-
-        assertSame(before, stats.stats.value)
+        assertSame(s, stats.stats.value)
     }
 
     @Test
