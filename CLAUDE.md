@@ -60,14 +60,15 @@ See also:
    - CI runs on pull requests only (or by hand), not on `main` after a merge (the owner, 2026-11-24). A push to a
      branch without a PR runs nothing, so open the PR to get CI. The release run on `main` saves the caches that the
      PR runs read.
-   - CI runs `:core:test :app:recordRoborazziDebug` (the unit tests, recording screenshots to `app/screenshots/`; don't
-     commit those unless meant to). The emulator runs are on PRs (or started by hand), and skipped when every
+   - CI has two jobs that run at the same time (2026-12-27; one after the other, they took 9.5 to 13 minutes):
+     `checks` (`ktlintCheck detekt lintDebug`) and `tests` (`:core:test :app:recordRoborazziDebug`: the unit tests,
+     recording screenshots to `app/screenshots/`; don't commit those unless meant to). The emulator runs are on PRs (or started by hand), and skipped when every
      changed file is one that can't reach the app: `.md`, `docs/`, `store/`, JVM tests and screenshots, the benchmarks
      (`baselineprofile/`), or the other workflows and their scripts (the list is `paths-ignore` in `emulator.yml`).
 8. Releases are built only for a tag, never for a plain merge to `main`. After each merged app change (see the standing
    instructions), start `release.yml` for `v<versionName>` on `main`. It signs and publishes the GitHub release with the APK and SHA256SUMS.
    - **It does not run the checks and tests again** (the owner, 2026-11-24, as MyTVLauncher): the PR's CI ran them on
-     the same code. Its first step checks that the PR merged as that commit has CI (`build`) and every other check run
+     the same code. Its first step checks that the PR merged as that commit has CI (`checks` and `tests`) and every other check run
      green, and refuses a commit that came from no PR (for example, a change made on `main` in GitHub's editor: release
      after the next merged PR instead). It also refuses a PR whose last commit was behind `main` when it was merged
      (the owner, 2026-11-25, as MyPlexPlayer): merge `main` into a PR that is behind, and let CI pass, before the merge.
@@ -236,6 +237,15 @@ See also:
   its rowids (`@Insert` that returns a list): Room then asks SQLite after each row, and a first load took 6 times as
   long. A retry of the guide matching writes no row for a channel that still has no match (`unmatchedStreamIds`):
   68,708 statements and 4 s for 34,000 channels before, 0.65 s now.
+- **What keeps CI fast** (the owner's review, 2026-12-27; measured on CI's logs and on a machine of a runner's size):
+  - The app's tests run in 3 JVMs on 4 cores (`maxParallelForks`): 236 s with 2, 160 s with 3, and 160 s with 4.
+  - No coverage reports (Kover is removed: nobody read them, and `koverXmlReport` compiled three release variants of
+    the app in each CI run).
+  - Lint does not read the test code (`ignoreTestSources`: 80 s; ktlint still checks all of it, and detekt the JVM
+    tests), and a release build does not run lint again (`checkReleaseBuilds = false`: 54 s; the pull request ran
+    `lintDebug`).
+  - A test that waits in real time is slow for every run: hold a fake server's reply and release it from the test
+    (`FakeProvider.onGuide`, `onMovies`), in place of a delay in milliseconds.
 - **Detekt limits:**
   - `AppUiTest` is near `LargeClass` (600 lines), so put new UI tests in their own class.
   - Composables near the complexity limit: `CategoryColumn`, `GuideGrid`, `AppRoot`.
@@ -243,7 +253,7 @@ See also:
   in CI and release (see `ProgrammeKindTest`).
 - **Reproducing a flaky test:** Gradle's build cache replays test results. Use `--no-build-cache` with
   `:core:cleanTest :app:cleanTestDebugUnitTest`, and run core and app tests together, as release does.
-  - App tests run in a JVM per two cores (`maxParallelForks` in `app/build.gradle.kts`), so which classes ran before
+  - App tests run in three JVMs on four cores (`maxParallelForks` in `app/build.gradle.kts`), so which classes ran before
     a test in its JVM can differ from run to run. Process-wide state (settings, `AndroidUiDispatcher.Main`) is per JVM.
 - **M3U category ids** carry history from before 1.1.0 (see `M3uCategories`).
   - If you change how M3U titles are filed or given ids, map the new ids to the old ones (as `M3uCategories.oldId` /
