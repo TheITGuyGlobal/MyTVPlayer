@@ -90,8 +90,10 @@ jobs:
           runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/check-runs?per_page=100" \
             --jq '.check_runs[] | "\(.name)=\(.status)/\(.conclusion)"') || fail "Couldn't read the check runs of $head"
           echo "$runs"
-          # CI itself must be there and green: other runs (the emulators) alone are not enough.
-          echo "$runs" | grep -qx 'build=completed/success' || fail "CI (build) did not pass on the pull request's head $head"
+          # CI's two jobs must be there and green: other runs (the emulators) alone are not enough.
+          for job in checks tests; do
+            echo "$runs" | grep -qx "$job=completed/success" || fail "CI ($job) did not pass on the pull request's head $head"
+          done
           bad=$(echo "$runs" | grep -v -E '=completed/(success|skipped|neutral)$' || true)
           [ -z "$bad" ] || fail "The pull request's checks did not all pass: $bad"
 
@@ -165,12 +167,11 @@ jobs:
           fi
 
       # One small test for each SDK level in the cache key (robolectric-cache-key.sh: the tests' @Config(sdk = ...)):
-      # BackupFileTest 28, AllAudioChannelsTest 30 and 31, CastPanelUiTest 34. A test with a new level needs one here.
+      # BackupFileTest 28, CastPanelUiTest 34. A test with a new level needs one here.
       - name: Fill the Robolectric cache
         if: github.ref == 'refs/heads/main' && steps.robolectric-cache.outputs.cache-hit != 'true'
         run: >-
-          ./gradlew :app:testDebugUnitTest --tests '*BackupFileTest*' --tests '*AllAudioChannelsTest*'
-          --tests '*CastPanelUiTest*'
+          ./gradlew :app:testDebugUnitTest --tests '*BackupFileTest*' --tests '*CastPanelUiTest*'
 
       # From main only: a run from a tag push would save it under the tag, where pull requests cannot read it.
       - uses: actions/cache/save@v5

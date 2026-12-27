@@ -10,16 +10,11 @@ plugins {
     alias(libs.plugins.roborazzi) apply false
     alias(libs.plugins.detekt)
     alias(libs.plugins.ktlint) apply false
-    alias(libs.plugins.kover)
 }
 
 subprojects {
     apply(plugin = "org.jlleitschuh.gradle.ktlint")
     apply(plugin = "io.gitlab.arturbosch.detekt")
-    // Coverage for the app and core only: the benchmarks are not tested code, and their variants would build the app
-    // with R8 in each CI run.
-    if (name != "baselineprofile") apply(plugin = "org.jetbrains.kotlinx.kover")
-
     extensions.configure<io.gitlab.arturbosch.detekt.extensions.DetektExtension> {
         buildUponDefaultConfig = true
         config.setFrom(rootProject.file("config/detekt.yml"))
@@ -28,9 +23,4 @@ subprojects {
         source.from("src/testFixtures/kotlin", "src/sharedTest/java")
         parallel = true
     }
-}
-
-dependencies {
-    kover(project(":core"))
-    kover(project(":app"))
 }
