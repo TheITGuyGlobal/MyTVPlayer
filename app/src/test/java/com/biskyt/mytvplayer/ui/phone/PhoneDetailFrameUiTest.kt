@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mytvplayer.testutil.FakeProvider
@@ -18,6 +20,7 @@ import com.biskyt.mytvplayer.testutil.createUiComposeRule
 import com.biskyt.mytvplayer.testutil.waitAdvancingClock
 import com.biskyt.mytvplayer.testutil.waitForText
 import com.biskyt.mytvplayer.ui.NavHost
+import com.biskyt.mytvplayer.ui.Navigator
 import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.ScreenContent
 import com.biskyt.mytvplayer.ui.theme.MyTvTheme
@@ -57,19 +60,14 @@ class PhoneDetailFrameUiTest {
     @After
     fun tearDown() = provider.close()
 
-    private fun show(screen: Screen) {
+    private fun show(screen: Screen): Navigator {
         val navigator = navigators.new(screen)
         compose.setContent {
             MyTvTheme {
                 Box(Modifier.fillMaxSize().background(Palette.background)) { NavHost(remember { navigator }) { ScreenContent(it) } }
             }
         }
-    }
-
-    @Test
-    fun `a film's page has the tabs`() {
-        show(Screen.MovieDetails(pid, 501))
-        compose.waitForText("Live TV", stepMs = 50)
+        return navigator
     }
 
     @Test
@@ -79,15 +77,24 @@ class PhoneDetailFrameUiTest {
     }
 
     @Test
-    fun `when its backdrop does not load, the poster and title come up under the back button`() {
+    fun `a film's page has the tabs, its title comes up under the back button with no backdrop, and Back goes to Home`() {
+        // A film's page has the tabs.
+        val navigator = show(Screen.MovieDetails(pid, 501))
+        compose.waitForText("Live TV", stepMs = 50)
+        // When its backdrop does not load, the poster and title come up under the back button.
         // The provider gives a backdrop's address, which fails at once, and TMDB is off: with no backdrop that loads, the
         // space goes once the page's look-ups are done.
-        show(Screen.MovieDetails(pid, 501))
         compose.waitForText("Dune", stepMs = 50)
         // Under the space, the title ends at about 155 (its box is 230 - 70 high); under the back button, at about 105.
         // Until 1.64.1 this waited for 240, which both meet: the check below then raced the failed backdrop's load.
         compose.waitAdvancingClock(stepMs = 50) { titleBottom() < px(130) }
         assertTrue(compose.onAllNodes(hasTestTag("backdrop")).fetchSemanticsNodes().isEmpty())
+        // Back on a film page with nothing under it goes to Home.
+        // As when a film is opened from the TV's home screen or a link: the page is the only one.
+        val back = hasContentDescription("Back")
+        compose.waitAdvancingClock(stepMs = 50) { compose.onAllNodes(back).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(back)[0].performClick()
+        compose.waitAdvancingClock(stepMs = 50) { navigator.current.screen == Screen.Home }
     }
 
     private fun px(dp: Int) = with(compose.density) { dp.dp.toPx() }

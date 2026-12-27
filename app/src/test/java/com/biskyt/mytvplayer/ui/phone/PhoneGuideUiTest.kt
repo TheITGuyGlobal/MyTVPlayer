@@ -86,16 +86,6 @@ class PhoneGuideUiTest {
     }
 
     @Test
-    fun `the guide on a phone is drawn for touch, with a back arrow and the category chips`() {
-        openGuide()
-        // The TV's guide (drawn as on a TV) has neither.
-        compose.onNode(hasContentDescription("Back")).assertExists()
-        compose.onNode(hasText("All channels") and hasClickAction()).assertExists()
-        // Each programme is a block of its own, with its times.
-        compose.onNode(hasText("Next on one.uk") and hasClickAction()).assertExists()
-    }
-
-    @Test
     fun `a tap on a programme on now plays its channel`() {
         openGuide()
         compose.onNode(hasText("Now on one.uk") and hasClickAction()).performClick()
@@ -104,8 +94,14 @@ class PhoneGuideUiTest {
     }
 
     @Test
-    fun `the back arrow returns to the channel list`() {
+    fun `the guide on a phone is drawn for touch, with the category chips and a back arrow, which returns to the channel list`() {
         openGuide()
+        // The TV's guide (drawn as on a TV) has neither.
+        compose.onNode(hasContentDescription("Back")).assertExists()
+        compose.onNode(hasText("All channels") and hasClickAction()).assertExists()
+        // Each programme is a block of its own, with its times.
+        compose.onNode(hasText("Next on one.uk") and hasClickAction()).assertExists()
+        // The back arrow returns to the channel list.
         compose.onNode(hasContentDescription("Back")).performClick()
         compose.waitAdvancingClock(stepMs = 50) { navigator.current.screen == Screen.Live(ChannelFilter.All) }
         assertEquals(1, navigator.stack.size)

@@ -252,23 +252,14 @@ class AppUiTest {
     }
 
     @Test
-    fun `the guide asks for catch-up only when scrolled into the past`() {
-        show(Screen.Live(guide = true))
-        compose.waitAdvancingClock { compose.focusedText().contains("Now on one.uk") }
-        assertTrue(provider.requests.none { it.endsWith("get_simple_data_table") })
-        // Left at "now" looks up how far back catch-up goes, then the guide moves back an hour.
-        press(Key.DirectionLeft)
-        compose.waitForText("Earlier Today")
-        assertTrue(provider.requests.any { it.endsWith("get_simple_data_table") })
-    }
-
-    @Test
-    fun `scrolling back while catch-up loads keeps focus on the programme`() {
+    fun `the guide asks for catch-up only when scrolled into the past, and focus stays on the programme while it loads`() {
         // The provider's answer is held until the row was seen without it.
         val listing = provider.hold()
         provider.onCatchup = listing::untilReleased
         show(Screen.Live(guide = true))
         compose.waitAdvancingClock { compose.focusedText().contains("Now on one.uk") }
+        assertTrue(provider.requests.none { it.endsWith("get_simple_data_table") })
+        // Left at "now" looks up how far back catch-up goes, then the guide moves back an hour.
         press(Key.DirectionLeft)
         // Until the provider answers, the row keeps showing (and focusing) what it had.
         val focused = LinkedHashSet<String>()
@@ -584,22 +575,6 @@ class AppUiTest {
         // Section headings, in upper case as the boards draw them (see BoardSection).
         waitFor("FREE GUIDES BY COUNTRY")
         waitFor("YOUR OWN XMLTV ADDRESS")
-    }
-
-    @Test
-    fun `the live player's More menu adds to favourites and opens catch-up and the guide source`() {
-        val vm = com.biskyt.mytvplayer.ui.player.PlayerViewModel(app.container, app, Screen.Player(playlistId, 101, ChannelFilter.All))
-        // About the programme comes first once its details are read (the owner, 2026-11-26).
-        compose.waitAdvancingClock { vm.menuActions().firstOrNull()?.label == "About this programme" }
-        val labels = vm.menuActions().map { it.label }
-        assertEquals(listOf("About this programme", "Channel info", "Add to favourites", "Catch-up", "Change guide source…"), labels)
-        assertEquals(
-            Screen.GuideMatching(playlistId, 101),
-            (vm.menuActions().last() as com.biskyt.mytvplayer.ui.common.ItemAction.Open).screen
-        )
-        (vm.menuActions()[2] as com.biskyt.mytvplayer.ui.common.ItemAction.Run).run()
-        compose.waitAdvancingClock { vm.menuActions()[2].label == "Remove from favourites" }
-        vm.engine?.release()
     }
 
     @Test

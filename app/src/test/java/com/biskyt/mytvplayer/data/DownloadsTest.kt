@@ -4,7 +4,7 @@ import android.app.DownloadManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mytvplayer.core.vod.DownloadNames
-import com.biskyt.mytvplayer.testutil.TestApp
+import com.biskyt.mytvplayer.testutil.PlainApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 
 /** A download goes to Android's download manager: to the Download folder, in its title's folder, with the app's User-Agent. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = TestApp::class)
+@Config(sdk = [34], application = PlainApp::class)
 class DownloadsTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val manager = context.getSystemService(DownloadManager::class.java)

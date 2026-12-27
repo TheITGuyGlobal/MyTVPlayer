@@ -81,13 +81,7 @@ class BackFromHomeTest {
     }
 
     @Test
-    fun `back on the home screen closes the app and takes it off the recent apps`() {
-        openHome()
-        assertBackCloses()
-    }
-
-    @Test
-    fun `back on another screen goes to the home screen first`() {
+    fun `back on another screen goes to the home screen first, and back there closes the app and takes it off the recent apps`() {
         openHome()
         compose.onNode(hasText("Live TV") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForText("CHANNEL ONE HD", stepMs = 50)

@@ -103,11 +103,17 @@ class ParentalUiTest {
     }
 
     @Test
-    fun `a new PIN is typed twice, and must be the same both times`() {
+    fun `a new PIN is typed twice, the same both times, and Back on its second step goes back to the first`() {
         runBlocking { app.container.parental.setPin("") }
         show(Screen.Parental)
         waitFor("Set PIN")
         compose.onNode(hasText("Set PIN") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        // Back on the second step of a new PIN goes back to the first.
+        // The owner, 2026-11-26: Back goes back to the panel before.
+        typePin("2468", title = "Choose a 4-digit PIN")
+        waitFor("Enter the new PIN again")
+        compose.backOnPanel()
+        // A new PIN is typed twice, and must be the same both times.
         typePin("2468", title = "Choose a 4-digit PIN")
         typePin("1357", title = "Enter the new PIN again")
         waitFor("The PINs are different. Choose a PIN again.")
@@ -117,19 +123,6 @@ class ParentalUiTest {
             runBlocking { com.biskyt.mytvplayer.data.Pin.matches("2468", app.container.settings.current().pinHash) }
         }
         waitFor("Change PIN")
-    }
-
-    @Test
-    fun `Back on the second step of a new PIN goes back to the first`() {
-        // The owner, 2026-11-26: Back goes back to the panel before.
-        runBlocking { app.container.parental.setPin("") }
-        show(Screen.Parental)
-        waitFor("Set PIN")
-        compose.onNode(hasText("Set PIN") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
-        typePin("2468", title = "Choose a 4-digit PIN")
-        waitFor("Enter the new PIN again")
-        compose.backOnPanel()
-        waitFor("Choose a 4-digit PIN")
     }
 
     @Test

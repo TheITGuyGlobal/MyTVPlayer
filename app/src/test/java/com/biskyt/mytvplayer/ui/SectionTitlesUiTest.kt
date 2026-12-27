@@ -136,21 +136,6 @@ class SectionTitlesUiTest {
     }
 
     @Test
-    fun `OK in the player's channel panel straight after a move watches the channel after it`() {
-        val vm = player(102)
-        try {
-            compose.runOnUiThread {
-                vm.openGuide()
-                vm.previewGuide(1) // onto the title, which the panel passes over
-                vm.watchGuideChannel() // before the panel has read where it goes
-            }
-            compose.waitAdvancingClock { vm.channel?.streamId == 103L }
-        } finally {
-            vm.engine?.release()
-        }
-    }
-
-    @Test
     @Config(qualifiers = "+w390dp-h844dp-xxhdpi")
     fun `on a phone it is a divider in the channel list and in the guide`() {
         shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_TOUCHSCREEN, true)

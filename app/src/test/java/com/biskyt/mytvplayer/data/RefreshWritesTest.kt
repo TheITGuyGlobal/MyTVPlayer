@@ -88,23 +88,23 @@ class RefreshWritesTest {
     }
 
     @Test
-    fun `a refresh with nothing new writes no channels, films, series or categories`() = runBlocking {
+    fun `the first refresh gives short names, and one with nothing new writes no rows and counts no category again`() = runBlocking {
         val id = playlists.add("Home", provider.url, "me", "secret")
         refresh(id)
         assertTrue(written().keys.containsAll(listOf("channel", "movie", "series")))
-
-        refresh(id)
-        assertEquals(emptyMap<String, Long>(), written() - "playlist") // the time of the last refresh is saved
-    }
-
-    @Test
-    fun `a refresh with nothing new does not count the items of each category again`() = runBlocking {
-        val id = playlists.add("Home", provider.url, "me", "secret")
-        refresh(id)
         assertTrue(statements.any { "SET channelCount" in it })
 
+        // A channel is shown without what its category says, and keeps the provider's name.
+        val one = db.channels().get(id, 101)!!
+        assertEquals("CHANNEL ONE HD", one.shownName) // in "UK | ENTERTAINMENT"
+        assertEquals("UK: CHANNEL ONE HD", one.name) // for the guide matching
+        assertEquals("ARENA SPRTS 1 FHD", db.channels().get(id, 102)!!.shownName) // in "UK | SPORT"
+
+        // A refresh with nothing new writes no channels, films, series or categories.
         statements.clear()
         refresh(id)
+        assertEquals(emptyMap<String, Long>(), written() - "playlist") // the time of the last refresh is saved
+        // It does not count the items of each category again.
         assertEquals(emptyList<String>(), statements.filter { "SET channelCount" in it })
     }
 
@@ -127,16 +127,6 @@ class RefreshWritesTest {
         assertEquals(listOf("UK: CHANNEL ONE FHD", "UK: KITE KIDZ", "UK: NEW ONE"), channels.map { it.name })
         assertTrue("a channel hidden by the user stays hidden", channels.single { it.streamId == 103L }.hidden)
         assertEquals("Dune Part One", vod.movie(id, 501)!!.title)
-    }
-
-    @Test
-    fun `a channel is shown without what its category says, and keeps the provider's name`() = runBlocking {
-        val id = playlists.add("Home", provider.url, "me", "secret")
-        refresh(id)
-        val one = db.channels().get(id, 101)!!
-        assertEquals("CHANNEL ONE HD", one.shownName) // in "UK | ENTERTAINMENT"
-        assertEquals("UK: CHANNEL ONE HD", one.name) // for the guide matching
-        assertEquals("ARENA SPRTS 1 FHD", db.channels().get(id, 102)!!.shownName) // in "UK | SPORT"
     }
 
     @Test

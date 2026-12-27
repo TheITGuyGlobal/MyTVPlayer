@@ -60,25 +60,20 @@ class GuideMatchingUiTest {
     }
 
     @Test
-    fun `opened for a channel, focus is on that channel`() {
+    fun `focus starts on the channel, its guide id shows, and each guide channel says what is on now`() {
         show()
+        // Opened for a channel, focus is on that channel.
         compose.waitAdvancingClock(stepMs = 50) { compose.focusedText().isNotEmpty() }
         // The channel's row, with its guide channel under its name: not the filter box, which holds the name too.
         val row = compose.onAllNodes(
             isFocused() and hasText("CHANNEL ONE HD", substring = true) and hasText("Channel One (", substring = true)
         )
         assertTrue("Focus is on: ${compose.focusedText()}", row.fetchSemanticsNodes().isNotEmpty())
-    }
 
-    @Test
-    fun `the channel's own guide id shows under its name`() {
-        show()
+        // The channel's own guide id shows under its name.
         compose.waitForText(appString(R.string.live_guide_channel_id, "one.uk"), stepMs = 50)
-    }
 
-    @Test
-    fun `each guide channel offered says what is on now, and choosing one shows it at once`() {
-        show()
+        // Each guide channel offered says what is on now, and choosing one shows it at once.
         compose.waitForText("Channel One Extra", stepMs = 50)
         // Read from its guide's file for the choice: it was not stored.
         compose.waitAdvancingClock(stepMs = 50) { shown("On now: Now on one.extra (", substring = true) > 0 }

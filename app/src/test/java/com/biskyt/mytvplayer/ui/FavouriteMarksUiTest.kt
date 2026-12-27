@@ -40,6 +40,7 @@ class FavouriteMarksUiTest {
 
     private val provider = FakeProvider()
     private val app = ApplicationProvider.getApplicationContext<TestApp>()
+    private lateinit var navigator: Navigator
 
     @Before
     fun setUp() = runBlocking {
@@ -54,9 +55,12 @@ class FavouriteMarksUiTest {
     fun tearDown() = provider.close()
 
     private fun show(start: Screen) {
-        val navigator = navigators.new(start)
+        navigator = navigators.new(start)
         compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
     }
+
+    /** Shows [screen] in place of the screen shown, as a tab of the top bar does. */
+    private fun open(screen: Screen) = compose.runOnUiThread { navigator.reset(screen) }
 
     private fun waitFor(text: String) = compose.waitForText(text, stepMs = 50)
 
@@ -70,53 +74,42 @@ class FavouriteMarksUiTest {
     private fun top(text: String) = compose.onNode(hasText(text)).fetchSemanticsNode().boundsInRoot.top
 
     @Test
-    fun `the tv guide marks favourite channels`() {
-        show(Screen.Live(ChannelFilter.All, guide = true))
-        waitFor("KITE KIDZ")
-        waitForHearts(2)
-    }
-
-    @Test
-    fun `the channel list marks favourite channels`() {
+    fun `favourites have a heart in every list, series come before movies, and Settings shows the version`() {
+        // The channel list marks favourite channels.
         show(Screen.Live(ChannelFilter.All))
         waitFor("KITE KIDZ")
         waitForHearts(2)
-    }
 
-    @Test
-    fun `the movie grid marks favourite movies`() {
-        show(Screen.Movies())
+        // The movie grid marks favourite movies.
+        open(Screen.Movies())
         waitFor("Paddington 2")
         waitForHearts(1)
-    }
 
-    @Test
-    fun `search marks favourite series and movies, and lists series before movies`() {
+        // The TV guide marks favourite channels.
+        open(Screen.Live(ChannelFilter.All, guide = true))
+        waitFor("KITE KIDZ")
+        waitForHearts(2)
+
+        // Search marks favourite series and movies, and lists series before movies.
         // "du": Dune (a movie) and Line of Duty (a favourite series).
-        show(Screen.Search("du"))
+        open(Screen.Search("du"))
         waitFor("Dune")
         waitFor("Line of Duty")
         waitForHearts(1)
         assertTrue(top("Line of Duty") < top("Dune"))
-    }
 
-    @Test
-    fun `search marks favourite channels`() {
-        show(Screen.Search("kite"))
+        // Search marks favourite channels.
+        open(Screen.Search("kite"))
         waitFor("KITE KIDZ")
         waitForHearts(1)
-    }
 
-    @Test
-    fun `the top bar lists series before movies`() {
-        show(Screen.Home)
+        // The top bar lists series before movies.
+        open(Screen.Home)
         waitFor("Series")
         assertTrue(left("Series") < left("Movies"))
-    }
 
-    @Test
-    fun `settings shows the app's version on the About row`() {
-        show(Screen.Settings)
+        // Settings shows the app's version on the About row.
+        open(Screen.Settings)
         waitFor("Playlists")
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("About"))
         waitFor("Version ${BuildConfig.VERSION_NAME},")

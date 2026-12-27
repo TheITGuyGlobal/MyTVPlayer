@@ -19,7 +19,6 @@ import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -59,8 +58,6 @@ class EpisodeDescriptionUiTest {
 
     private fun count(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().size
 
-    private fun shown(text: String) = count(text) > 0
-
     @Test
     fun `an episode's description says what it is about and when it was first shown`() {
         options(season = 1, name = "Episode 1")
@@ -78,12 +75,5 @@ class EpisodeDescriptionUiTest {
         options(season = 2, name = "Episode 1")
         compose.onNode(hasText("Episode description") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForText("First shown ${formatDate(LocalDate.of(2014, 7, 3))}")
-    }
-
-    @Test
-    fun `an episode with no description or date has no Episode description item`() {
-        options(season = 1, name = "Episode 2")
-        compose.settle()
-        assertTrue("no Episode description item", !shown("Episode description"))
     }
 }

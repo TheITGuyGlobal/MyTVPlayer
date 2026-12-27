@@ -46,6 +46,7 @@ class ChannelNameLinesUiTest {
 
     private val provider = FakeProvider()
     private val app = ApplicationProvider.getApplicationContext<TestApp>()
+    private lateinit var navigator: Navigator
 
     @Before
     fun setUp() = runBlocking {
@@ -59,8 +60,14 @@ class ChannelNameLinesUiTest {
     fun tearDown() = provider.close()
 
     private fun show(screen: Screen) {
-        val navigator = navigators.new(screen)
+        navigator = navigators.new(screen)
         compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
+        compose.waitForText(LONG, stepMs = 50)
+    }
+
+    /** Shows [screen] in place of the screen shown, as a tab of the top bar does. */
+    private fun open(screen: Screen) {
+        compose.runOnUiThread { navigator.reset(screen) }
         compose.waitForText(LONG, stepMs = 50)
     }
 
@@ -88,29 +95,24 @@ class ChannelNameLinesUiTest {
     }
 
     @Test
-    fun `in the TV guide`() {
+    fun `two lines in the TV guide, the channel list and Home's cards, and three on Search's cards`() {
+        // In the TV guide.
         show(Screen.Live(ChannelFilter.All, guide = true))
         assertFullLines()
-    }
 
-    @Test
-    fun `in the channel list`() {
-        show(Screen.Live(ChannelFilter.All))
+        // In the channel list.
+        open(Screen.Live(ChannelFilter.All))
         assertFullLines()
-    }
 
-    @Test
-    fun `on Home's cards, which keep one height`() {
-        show(Screen.Home)
+        // On Home's cards, which keep one height.
+        open(Screen.Home)
         compose.waitForText("KITE KIDZ", stepMs = 50)
         assertFullLines()
         assertEquals(cardHeight(LONG), cardHeight("KITE KIDZ"), 0.5f)
-    }
 
-    @Test
-    fun `on Search's cards, three lines over the category, and a longer name scrolls with focus`() {
+        // On Search's cards, three lines over the category, and a longer name scrolls with focus.
         // In both names: "KITE" and "Detroit".
-        show(Screen.Search("it"))
+        open(Screen.Search("it"))
         compose.waitForText("KITE KIDZ", stepMs = 50)
         compose.waitForText("UK | ENTERTAINMENT", stepMs = 50)
         assertFullLines(lines = 3)

@@ -74,7 +74,7 @@ class PlayerVpnUiTest {
     }
 
     @Test
-    fun `on, the player shows whether a VPN is connected as it changes`() {
+    fun `on, the player shows whether a VPN is connected as it changes, and only with the controls`() {
         runBlocking { app.container.settings.update { it.copy(warnVpn = true) } }
         play()
         compose.waitForText("VPN not connected")
@@ -85,13 +85,7 @@ class PlayerVpnUiTest {
         compose.waitForText("VPN on")
         connectivity.reportNetwork(vpn = null)
         compose.waitForText("VPN not connected")
-    }
-
-    @Test
-    fun `the status shows only with the controls, as the clock does`() {
-        runBlocking { app.container.settings.update { it.copy(warnVpn = true) } }
-        play()
-        compose.waitForText("VPN not connected")
+        // The status shows only with the controls, as the clock does.
         compose.runOnIdle { vm.hideOverlay() }
         compose.waitAdvancingClock { !shown("VPN not connected") }
     }

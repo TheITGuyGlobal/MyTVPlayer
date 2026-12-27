@@ -73,10 +73,12 @@ class DownloadOptionUiTest {
     }
 
     @Test
-    fun `on, Download starts the film's download, to its own folder`() {
+    fun `on, Download starts the film's download, to its own folder, with no warning without a proxy`() {
         runBlocking { app.container.settings.update { it.copy(downloads = true) } }
         more()
         compose.waitForText("Download")
+        // Without a proxy, there is no warning.
+        assertTrue(!shown("WARNING. Will not use proxy"))
         compose.onAllNodes(hasText("Download") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
         val m = runBlocking { app.container.vod.movie(pid, 501)!! }
         val place = DownloadNames.movie(m.title, m.year, m.extension)
@@ -131,13 +133,5 @@ class DownloadOptionUiTest {
         }
         more()
         compose.waitForText("WARNING. Will not use proxy")
-    }
-
-    @Test
-    fun `without a proxy, there is no warning`() {
-        runBlocking { app.container.settings.update { it.copy(downloads = true) } }
-        more()
-        compose.waitForText("Download")
-        assertTrue(!shown("WARNING. Will not use proxy"))
     }
 }

@@ -99,7 +99,7 @@ class CatchupPartsTest {
     private fun fromProvider(asked: List<String>) = asked.filter { it.startsWith("provider") }
 
     @Test
-    fun `a stream asks the provider's address once, and goes to the second asked for with one request to the file`() {
+    fun `a stream asks the provider's address once, and each skip is one request to the file, the first one too`() {
         open(20)
         untilAt(20)
         val asked = provider.catchupAsked.toList()
@@ -108,16 +108,11 @@ class CatchupPartsTest {
         assertEquals(asked.toString(), 1, fromProvider(asked).size)
         assertEquals(asked.toString(), 5, asked.size)
         assertTrue(asked.toString(), asked.last().startsWith("file from ") && !asked.last().endsWith(" 0"))
-    }
-
-    @Test
-    fun `each skip is one request to the file, also a skip straight after another one`() {
-        open(20)
-        untilAt(20)
+        // Each skip is one request to the file, also a skip straight after another one.
         for (to in listOf(80, 110, 140, 45, 75)) {
-            val asked = skipTo(to)
-            assertEquals("to $to s: $asked", 1, asked.size)
-            assertTrue("to $to s: $asked", asked.single().startsWith("file from "))
+            val skip = skipTo(to)
+            assertEquals("to $to s: $skip", 1, skip.size)
+            assertTrue("to $to s: $skip", skip.single().startsWith("file from "))
         }
     }
 

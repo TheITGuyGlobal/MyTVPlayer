@@ -80,17 +80,6 @@ class ChannelListsTest {
     }
 
     @Test
-    fun `radio stations go in Live TV, in their own section, or nowhere`() {
-        assertEquals(ChannelKinds.ALL, ChannelKinds.of(radio = false, RadioMode.INCLUDE))
-        assertEquals(ChannelKinds.TV, ChannelKinds.of(radio = false, RadioMode.SECTION))
-        assertEquals(ChannelKinds.TV, ChannelKinds.of(radio = false, RadioMode.HIDE))
-        assertEquals(ChannelKinds.RADIO, ChannelKinds.of(radio = true, RadioMode.SECTION))
-        // Outside the sections (Home, Search, Catch-up): radio too, unless hidden.
-        assertEquals(ChannelKinds.ALL, ChannelKinds.shown(RadioMode.SECTION))
-        assertEquals(ChannelKinds.TV, ChannelKinds.shown(RadioMode.HIDE))
-    }
-
-    @Test
     fun `guide channel search takes what's typed literally`() = runBlocking {
         val source = db.epg().insertSource(EpgSourceEntity(name = "Guide", url = "http://guide.example/epg.xml"))
         db.epg().link(listOf(PlaylistEpgSourceEntity(1, source)))

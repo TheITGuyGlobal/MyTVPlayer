@@ -49,8 +49,14 @@ class PlaylistsScreenTest {
     @After
     fun tearDown() = provider.close()
 
+    private fun open() = compose.setContent { MyTvTheme { NavHost(remember { navigators.new(Screen.Playlists) }) { ScreenContent(it) } } }
+
     private fun updateNow() {
-        compose.setContent { MyTvTheme { NavHost(remember { navigators.new(Screen.Playlists) }) { ScreenContent(it) } } }
+        open()
+        pressUpdateNow()
+    }
+
+    private fun pressUpdateNow() {
         compose.waitAdvancingClock { compose.onAllNodes(hasText("Update now") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasText("Update now") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
     }
@@ -58,16 +64,13 @@ class PlaylistsScreenTest {
     private fun waitFor(text: String) = compose.waitForText(text, stepMs = 50)
 
     @Test
-    fun `a provider's playlist shows the connections in use of those its account allows`() {
+    fun `a provider's playlist shows the connections in use of those its account allows, and update now says when it is up to date`() {
         provider.maxConnections = 3
         provider.activeConnections = 2
-        compose.setContent { MyTvTheme { NavHost(remember { navigators.new(Screen.Playlists) }) { ScreenContent(it) } } }
+        open()
         waitFor("Connections in use: 2 of 3")
-    }
-
-    @Test
-    fun `update now says when the playlist is up to date`() {
-        updateNow()
+        // Update now says when the playlist is up to date.
+        pressUpdateNow()
         waitFor("Home TV updated")
     }
 

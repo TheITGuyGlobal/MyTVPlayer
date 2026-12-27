@@ -73,20 +73,6 @@ class ProgrammeInfoUiTest {
     private fun count(text: String) = compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().size
 
     @Test
-    fun `while watching, the controls tell of the programme, and About, first in More, tells all of it`() {
-        show(Screen.Player(playlistId, 101, ChannelFilter.All))
-        waitFor("Spring Planting · S2 E5")
-        waitFor("Two neighbours turn a bare yard")
-        // Not a button on the controls (the owner, 2026-11-26), but the More menu's first entry, with the focus.
-        assertEquals(0, count("About this programme"))
-        tap("More")
-        compose.waitAdvancingClock { compose.focusedText().contains("About this programme") }
-        tap("About this programme")
-        // The panel too: the episode and description a second time.
-        compose.waitAdvancingClock(stepMs = 50) { count("Two neighbours turn a bare yard") >= 2 && count("Spring Planting") >= 2 }
-    }
-
-    @Test
     fun `while watching, Channel info in More tells the channel's category`() {
         // The owner, 2026-11-26: during live TV and catch-up too.
         show(Screen.Player(playlistId, 101, ChannelFilter.All))
@@ -107,19 +93,41 @@ class ProgrammeInfoUiTest {
     }
 
     @Test
-    fun `while watching, About goes back to More when the guide has nothing on`() {
+    fun `while watching, the controls tell of the programme, About tells all of it, and goes back to More when the guide has nothing on`() {
         show(Screen.Player(playlistId, 101, ChannelFilter.All))
         waitFor("Spring Planting · S2 E5")
+        waitFor("Two neighbours turn a bare yard")
+        // Not a button on the controls (the owner, 2026-11-26), but the More menu's first entry, with the focus.
+        assertEquals(0, count("About this programme"))
         tap("More")
-        waitFor("About this programme")
+        compose.waitAdvancingClock { compose.focusedText().contains("About this programme") }
         tap("About this programme")
-        compose.waitAdvancingClock(stepMs = 50) { count("Two neighbours turn a bare yard") >= 2 }
+        // The panel too: the episode and description a second time.
+        compose.waitAdvancingClock(stepMs = 50) { count("Two neighbours turn a bare yard") >= 2 && count("Spring Planting") >= 2 }
+
+        // About goes back to More when the guide has nothing on.
         // A gap in the guide: its programmes now start in half an hour.
         provider.guideShiftMin = mapOf("one.uk" to 60)
         runBlocking { app.container.epg.importAll(listOf(playlistId)) }
         // More again, which opened About, not the player on its own.
         compose.waitForFocus("Channel info")
         assertEquals(0, count("About this programme"))
+    }
+
+    @Test
+    fun `the live player's More menu adds to favourites and opens catch-up and the guide source`() {
+        val vm = com.biskyt.mytvplayer.ui.player.PlayerViewModel(app.container, app, Screen.Player(playlistId, 101, ChannelFilter.All))
+        // About the programme comes first once its details are read (the owner, 2026-11-26).
+        compose.waitAdvancingClock { vm.menuActions().firstOrNull()?.label == "About this programme" }
+        val labels = vm.menuActions().map { it.label }
+        assertEquals(listOf("About this programme", "Channel info", "Add to favourites", "Catch-up", "Change guide source…"), labels)
+        assertEquals(
+            Screen.GuideMatching(playlistId, 101),
+            (vm.menuActions().last() as com.biskyt.mytvplayer.ui.common.ItemAction.Open).screen
+        )
+        (vm.menuActions()[2] as com.biskyt.mytvplayer.ui.common.ItemAction.Run).run()
+        compose.waitAdvancingClock { vm.menuActions()[2].label == "Remove from favourites" }
+        vm.engine?.release()
     }
 
     @Test

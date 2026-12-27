@@ -68,26 +68,30 @@ class GuideImportTest {
     }
 
     @Test
-    fun `every programme is stored once, in batches, also when the guide is read again`() = runBlocking {
+    fun `every programme is stored once, an update writes again only those that changed, and each step's time is kept`() = runBlocking {
         val id = playlists.add("Home", provider.url, "me", "secret")
         playlists.syncChannels(id)
         epg.importAll(listOf(id))
         val now = System.currentTimeMillis()
-        // Now, next and 40 later ones.
-        val first = epg.programmes(id, listOf(101), now - 3_600_000, now + 50 * 3_600_000).getValue(101)
+        suspend fun channelOne() = epg.programmes(id, listOf(101), now - 3_600_000, now + 50 * 3_600_000).getValue(101)
+        // Every programme is stored once, in batches: now, next and 40 later ones.
+        val first = channelOne()
         assertEquals(42, first.size)
         assertEquals(first.size, first.distinctBy { it.startMs }.size)
 
-        epg.importAll(listOf(id))
-        val again = epg.programmes(id, listOf(101), now - 3_600_000, now + 50 * 3_600_000).getValue(101)
-        assertEquals(first.map { it.startMs to it.title }, again.map { it.startMs to it.title })
-    }
+        // An update keeps how long each of its steps took.
+        val t = epg.times.value.getValue(db.epg().sourcesFor(listOf(id)).single().id)
+        assertNotNull(t.download)
+        assertNotNull(t.channels)
+        assertNotNull(t.matching)
+        assertNotNull(t.programmes)
+        assertNotNull(t.saving)
 
-    @Test
-    fun `an update writes again only the programmes that changed`() = runBlocking {
-        val id = playlists.add("Home", provider.url, "me", "secret")
-        playlists.syncChannels(id)
+        // Every programme is still stored once when the guide is read again with nothing changed.
         epg.importAll(listOf(id))
+        assertEquals(first.map { it.startMs to it.title }, channelOne().map { it.startMs to it.title })
+
+        // An update writes again only the programmes that changed.
         val before = storedRows()
         provider.nextTitle = mapOf("one.uk" to "Changed")
         epg.importAll(listOf(id))
@@ -100,6 +104,10 @@ class GuideImportTest {
         assertEquals(setOf(next), rewritten)
         // Only the changed one has the update's stamp. The others keep theirs, and the clean-up removes none.
         assertEquals(setOf(next), after.filter { (key, row) -> row.third != before.getValue(key).third }.keys)
+
+        // Every programme is still stored once, now that the guide is read again.
+        val again = channelOne()
+        assertEquals(first.map { it.startMs }, again.map { it.startMs })
     }
 
     /** Each stored programme, by guide channel and start: its rowid, title and stamp. */
@@ -151,19 +159,5 @@ class GuideImportTest {
         val sources = db.epg().sourcesFor(listOf(id))
         assertEquals(2, sources.size)
         sources.forEach { assertNotNull("${it.name} read", epg.times.value.getValue(it.id).programmes) }
-    }
-
-    @Test
-    fun `an update keeps how long each of its steps took`() = runBlocking {
-        val id = playlists.add("Home", provider.url, "me", "secret")
-        playlists.syncChannels(id)
-        epg.importAll(listOf(id))
-        val source = db.epg().sourcesFor(listOf(id)).single()
-        val t = epg.times.value.getValue(source.id)
-        assertNotNull(t.download)
-        assertNotNull(t.channels)
-        assertNotNull(t.matching)
-        assertNotNull(t.programmes)
-        assertNotNull(t.saving)
     }
 }

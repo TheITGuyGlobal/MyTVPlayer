@@ -73,15 +73,11 @@ class StreamDiagnosticsUiTest {
     }
 
     @Test
-    fun `a film that sends data the player cannot read still says so`() {
+    fun `a film that the player cannot read says so, and Stream info, in the More panel, shows the stream's address`() {
         // The fake server answers a film's address with its account details: data, but not a film.
         val vm = playUntilError()
         assertTrue(vm.error.toString(), vm.error?.reason.orEmpty().startsWith(appString(R.string.player_error_parsing)))
-    }
-
-    @Test
-    fun `Stream info, in the More panel, shows the stream's address`() {
-        val vm = playUntilError()
+        // Stream info, in the More panel, shows the stream's address.
         vm.sheet = PlaybackViewModel.Sheet.MORE
         compose.waitForText(appString(R.string.player_stream_info))
         compose.onAllNodes(hasText(appString(R.string.player_stream_info)))[0].performClick()

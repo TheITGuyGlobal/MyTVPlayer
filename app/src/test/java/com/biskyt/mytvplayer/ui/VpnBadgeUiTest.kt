@@ -82,18 +82,7 @@ class VpnBadgeUiTest {
     }
 
     @Test
-    fun `the setting is in the Misc settings`() {
-        val navigator = navigators.new(Screen.MiscSettings)
-        compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
-        compose.waitForText("Radio stations")
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Warn if VPN is not connected"))
-        compose.onNode(hasText("Warn if VPN is not connected") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitAdvancingClock { runBlocking { app.container.settings.current().warnVpn } }
-        compose.waitForText("VPN not connected")
-    }
-
-    @Test
-    fun `the external IP setting shows only while the VPN warning is on, and is off by default`() {
+    fun `the VPN warning is in the Misc settings, and the external IP setting shows only while it is on, off by default`() {
         val navigator = navigators.new(Screen.MiscSettings)
         compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
         compose.waitForText("Radio stations")
@@ -103,6 +92,8 @@ class VpnBadgeUiTest {
         // The row shows once the setting is saved and read back: scrolling to it before then could miss it (a race,
         // seen when other test JVMs slow this one down).
         compose.waitAdvancingClock { runBlocking { app.container.settings.current().warnVpn } }
+        // The top bar then says that no VPN is connected.
+        compose.waitForText("VPN not connected")
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Show your external IP address"))
         assertFalse(runBlocking { app.container.settings.current().showExternalIp })
         compose.onNode(hasText("Show your external IP address") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)

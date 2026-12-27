@@ -1,6 +1,5 @@
 package com.biskyt.mytvplayer.ui
 
-import androidx.activity.ComponentDialog
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
@@ -14,6 +13,7 @@ import com.biskyt.mytvplayer.testutil.FakeProvider
 import com.biskyt.mytvplayer.testutil.Navigators
 import com.biskyt.mytvplayer.testutil.TestApp
 import com.biskyt.mytvplayer.testutil.addHomeTv
+import com.biskyt.mytvplayer.testutil.backOnPanel
 import com.biskyt.mytvplayer.testutil.createUiComposeRule
 import com.biskyt.mytvplayer.testutil.focusedText
 import com.biskyt.mytvplayer.testutil.idleFrames
@@ -30,7 +30,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowDialog
 
 /** A film's controls: the time of day in the corner; play/pause in the middle; no From the start or Next episode buttons, and no key hints. */
 @RunWith(RobolectricTestRunner::class)
@@ -57,7 +56,7 @@ class VodControlsUiTest {
         compose.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().size
 
     @Test
-    fun `the controls show the clock, and only the buttons that are wanted`() {
+    fun `the controls show the clock and only the buttons that are wanted, and the play bar opens at where playback is now`() {
         val navigator = navigators.new(Screen.VodPlayer(playlistId, 501))
         compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
         val vm = ViewModelProvider(navigator.current)[VodPlayerViewModel::class.java]
@@ -71,14 +70,7 @@ class VodControlsUiTest {
         val play = compose.onNode(hasContentDescription("Pause") or hasContentDescription("Play")).fetchSemanticsNode().boundsInRoot
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
         assertEquals(screen.center.x, play.center.x, 1f)
-    }
-
-    @Test
-    fun `the play bar opens at where playback is now, not where it was last shown`() {
-        val navigator = navigators.new(Screen.VodPlayer(playlistId, 501))
-        compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
-        val vm = ViewModelProvider(navigator.current)[VodPlayerViewModel::class.java]
-        compose.waitAdvancingClock { vm.engine?.player?.currentMediaItem != null && shown("More") > 0 }
+        // The play bar opens at where playback is now, not where it was last shown.
         compose.runOnUiThread {
             vm.hideOverlay()
             vm.engine!!.player.seekTo(90_000) // played on while the controls were hidden
@@ -105,7 +97,7 @@ class VodControlsUiTest {
         compose.onNode(hasText("Subtitles") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitAdvancingClock { shown("Off") > 0 }
         // The remote's Back, as the panel's window gets it.
-        compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        compose.backOnPanel()
         compose.waitAdvancingClock { shown("Off") == 0 }
         compose.idleFrames()
         assertEquals("Subtitles", compose.focusedText())

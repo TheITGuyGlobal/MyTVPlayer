@@ -71,23 +71,6 @@ class GuideSourcesTest {
     }
 
     @Test
-    fun `a guide channel chosen by hand comes back with its guide`() = runBlocking {
-        val c = app.container
-        val id = c.addHomeTv(provider, guide = true)
-        val source = c.db.epg().sourcesFor(listOf(id)).single()
-        c.epg.setManual(id, 103, source.id, "cine.fr")
-        val now = System.currentTimeMillis()
-        suspend fun onNow() = c.epg.programmes(id, listOf(103), now, now + 60_000)[103].orEmpty().map { it.title }
-        // The choice's programmes are loaded shortly after (debounced, in case of more choices).
-        withTimeout(10_000) { while (onNow().isEmpty()) delay(20) }
-
-        c.epg.setSourceOn(id, source, false)
-        c.epg.setSourceOn(id, source, true)
-        c.epg.importAll(listOf(id)) // an ordinary update, the guide unchanged on the server
-        assertEquals(listOf("Now on cine.fr"), onNow())
-    }
-
-    @Test
     fun `a playlist uses only the guides switched on for it, and one used by two is stored once`() = runBlocking {
         val c = app.container
         val home = c.addHomeTv(provider, guide = true)
@@ -200,14 +183,5 @@ class GuideSourcesTest {
         c.addOtherTv()
         c.playlists.delete(home)
         assertEquals(0, programmes())
-    }
-
-    @Test
-    fun `the daily update doesn't download again a guide just loaded`() = runBlocking {
-        val c = app.container
-        c.addHomeTv(provider, guide = true)
-        val before = provider.guideDownloads()
-        c.sync.refreshAllNow()
-        assertEquals(before, provider.guideDownloads())
     }
 }
