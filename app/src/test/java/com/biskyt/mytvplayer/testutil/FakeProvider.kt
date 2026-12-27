@@ -35,11 +35,14 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
         Stream(301, 301, "AR: NEWS 24", "4", null),
     )
 
-    /** How long catch-up listings take to arrive (a slow provider). */
-    var catchupDelayMs = 0L
+    /**
+     * Runs on the server's thread before a catch-up listing is sent: a test can hold it (a slow provider) until it has
+     * seen the app without it, and so waits no fixed time. See [Hold].
+     */
+    @Volatile var onCatchup: () -> Unit = {}
 
-    /** How long a series' details (get_series_info) take to arrive. */
-    var seriesInfoDelayMs = 0L
+    /** Runs on the server's thread before a series' details (get_series_info) are sent: a test can hold them. */
+    @Volatile var onSeriesInfo: () -> Unit = {}
 
     /** How long the channel list (get_live_streams) takes to arrive. Under 5 s: [close] waits that long at most. */
     var streamsDelayMs = 0L
@@ -63,6 +66,12 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
 
     /** Live streams that connect but then send next to nothing (a few bytes a second), never enough to play. */
     var streamsTrickle = false
+
+    /**
+     * Catch-up streams that do the same. Without it, and with no [catchupFile], the reply to a catch-up stream is not a
+     * stream. Its load then fails a moment after it starts: too soon for a test of what shows during the load.
+     */
+    var catchupTrickles = false
 
     /** Films whose server answers "OK" with an empty file, as a provider does for a copy it no longer has. */
     var emptyFilms = false
@@ -146,18 +155,20 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
         catchupReply(request)?.let { return it }
         val path = request.requestUrl!!.encodedPath
         val live = path.startsWith("/live/")
+        if (catchupTrickles && path.startsWith("/timeshift/")) return trickle()
         if (!live && !path.startsWith("/movie/")) return null
         return when {
-            streamsTrickle && live ->
-                // MPEG-TS sync bytes: the player takes it for a transport stream and waits for more, never getting a picture.
-                MockResponse().setBody(Buffer().write(ByteArray(10_000) { 0x47 }))
-                    .throttleBody(1, 200, java.util.concurrent.TimeUnit.MILLISECONDS)
+            streamsTrickle && live -> trickle()
             emptyFilms && !live -> MockResponse().setBody("")
             silentFilms && !live -> MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
             liveTsFails && live && path.endsWith(".ts") -> MockResponse().setResponseCode(500)
             else -> null
         }
     }
+
+    /** A reply of MPEG-TS sync bytes, 5 each second: the player takes it for a transport stream, waits for more, and gets no picture. */
+    private fun trickle() = MockResponse().setBody(Buffer().write(ByteArray(10_000) { 0x47 }))
+        .throttleBody(1, 200, java.util.concurrent.TimeUnit.MILLISECONDS)
 
     /** The address of an image served at /art/<name>. */
     fun art(name: String) = "${url}art/$name"
@@ -302,7 +313,7 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
                 ).setBodyDelay(streamsDelayMs, java.util.concurrent.TimeUnit.MILLISECONDS)
             }
             url.queryParameter("action") == "get_simple_data_table" ->
-                MockResponse().setBody(catchupListing()).setBodyDelay(catchupDelayMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+                catchupListingReply()
             else -> vodResponse(url) ?: MockResponse().setResponseCode(404)
         }
     }
@@ -336,9 +347,20 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
             )
         }
         "get_vod_info" -> MockResponse().setBody(movieInfo(url.queryParameter("vod_id")!!))
-        "get_series_info" -> MockResponse().setBody(seriesInfo(url.queryParameter("series_id")!!))
-            .setBodyDelay(seriesInfoDelayMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        "get_series_info" -> seriesInfoReply(url.queryParameter("series_id")!!)
         else -> null
+    }
+
+    /** A catch-up listing, once the test lets it go ([onCatchup]). */
+    private fun catchupListingReply(): MockResponse {
+        onCatchup()
+        return MockResponse().setBody(catchupListing())
+    }
+
+    /** A series' details, once the test lets them go ([onSeriesInfo]). */
+    private fun seriesInfoReply(id: String): MockResponse {
+        onSeriesInfo()
+        return MockResponse().setBody(seriesInfo(id))
     }
 
     private fun categoryList(list: List<Pair<String, String>>) =
@@ -411,5 +433,14 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
         GZIPOutputStream(out).use { it.write(text.toByteArray()) }
     }.toByteArray()
 
-    fun close() = server.shutdown()
+    private val holds = java.util.concurrent.CopyOnWriteArrayList<Hold>()
+
+    /** A hold for one of this server's replies (`onCatchup = hold::untilReleased`). [close] lets go of those still held. */
+    fun hold() = Hold().also { holds += it }
+
+    fun close() {
+        // A test that failed before it let a reply go: the server's thread must not keep the shutdown waiting.
+        holds.forEach { it.release() }
+        server.shutdown()
+    }
 }

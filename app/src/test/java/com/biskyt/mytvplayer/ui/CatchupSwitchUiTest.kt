@@ -40,8 +40,12 @@ class CatchupSwitchUiTest {
     @get:Rule(order = Navigators.ORDER)
     val navigators = Navigators()
 
-    // A stream that loads without end (no error panel over the player to take the keys).
-    private val provider = FakeProvider().apply { streamsTrickle = true }
+    // Streams that load without end. No error panel comes over the player to take the keys. The catch-up that a test
+    // switches to keeps loading, so the test can see what shows during the load.
+    private val provider = FakeProvider().apply {
+        streamsTrickle = true
+        catchupTrickles = true
+    }
     private val app = ApplicationProvider.getApplicationContext<TestApp>()
     private var playlistId = 0L
     private lateinit var navigator: Navigator

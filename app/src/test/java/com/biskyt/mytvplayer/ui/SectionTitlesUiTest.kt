@@ -128,7 +128,7 @@ class SectionTitlesUiTest {
         val vm = player(101)
         try {
             // Two presses before any channel is read: to channel 2, then past the title to channel 3.
-            compose.runOnIdle { repeat(2) { vm.onKey(RemoteKey.CHANNEL_DOWN) } }
+            compose.runOnUiThread { repeat(2) { vm.onKey(RemoteKey.CHANNEL_DOWN) } }
             compose.waitAdvancingClock { vm.channel?.streamId == 103L } // a lost press would leave it on channel 2
         } finally {
             vm.engine?.release()
@@ -139,7 +139,7 @@ class SectionTitlesUiTest {
     fun `OK in the player's channel panel straight after a move watches the channel after it`() {
         val vm = player(102)
         try {
-            compose.runOnIdle {
+            compose.runOnUiThread {
                 vm.openGuide()
                 vm.previewGuide(1) // onto the title, which the panel passes over
                 vm.watchGuideChannel() // before the panel has read where it goes

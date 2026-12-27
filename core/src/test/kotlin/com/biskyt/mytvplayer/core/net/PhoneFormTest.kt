@@ -48,7 +48,7 @@ class PhoneFormTest {
         get(wrong).use { assertEquals(404, it.code) }
         val post = Request.Builder().url(wrong).post(FormBody.Builder().add("value", "x").build()).build()
         http.newCall(post).execute().use { assertEquals(404, it.code) }
-        assertNull(received.poll(200, TimeUnit.MILLISECONDS))
+        assertNull(received.poll()) // (the server passes a value on before it replies, so none is on its way)
     }
 
     @Test
@@ -144,7 +144,7 @@ class PhoneFormTest {
     fun `a broken value, or a request too long, does not stop the server`() {
         val bad = Request.Builder().url(form.url).post(FormBody.Builder().addEncoded("value", "%zz").build()).build()
         http.newCall(bad).execute().use { assertEquals(200, it.code) }
-        assertNull(received.poll(200, TimeUnit.MILLISECONDS))
+        assertNull(received.poll()) // (the server passes a value on before it replies, so none is on its way)
         val huge = Request.Builder().url(form.url).header("X-Long", "a".repeat(20_000)).build()
         runCatching { http.newCall(huge).execute().close() }
         // Still serving.
@@ -225,7 +225,7 @@ class PhoneFormTest {
             assertEquals(mapOf("name" to "", "server" to ""), sent.poll(5, TimeUnit.SECONDS))
             val none = FormBody.Builder().add("other", "x").build()
             http.newCall(Request.Builder().url(many.url).post(none).build()).execute().use { assertEquals(200, it.code) }
-            assertNull(sent.poll(200, TimeUnit.MILLISECONDS))
+            assertNull(sent.poll()) // (passed on before the reply, as above)
             // A box sent as it opened is left out: the TV keeps its own value, not trimmed. A changed one is passed on.
             val same = FormBody.Builder().add("name", "pass ").add("was.name", "pass ").add("server", "").add("was.server", "x").build()
             http.newCall(Request.Builder().url(many.url).post(same).build()).execute().use { assertEquals(200, it.code) }

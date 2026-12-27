@@ -66,6 +66,10 @@ class PlayerKeysUiTest {
 
     private fun waitFor(text: String) = compose.waitForText(text)
 
+    /** Whether the channel guide shows: its hint for the remote, or on a touch screen its buttons. */
+    private fun guideShown() = compose.onAllNodes(hasText("other channels", substring = true) or hasText("Previous", substring = true))
+        .fetchSemanticsNodes().isNotEmpty()
+
     private fun waitGone(text: String) =
         compose.waitAdvancingClock { compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isEmpty() }
 
@@ -210,10 +214,7 @@ class PlayerKeysUiTest {
         press(Key.Guide)
         // The panel gives way to the channel guide, as with no panel open (not the TV's own guide).
         // Its hint for the remote, or on a touch screen its buttons.
-        compose.waitAdvancingClock {
-            compose.onAllNodes(hasText("other channels", substring = true) or hasText("Previous", substring = true))
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        compose.waitAdvancingClock { guideShown() }
         assertTrue(compose.onAllNodes(hasText("Picture:", substring = true)).fetchSemanticsNodes().isEmpty())
     }
 
@@ -237,9 +238,11 @@ class PlayerKeysUiTest {
         waitFor("Channel guide")
         press(Key.Guide)
         waitForFocus("Now on one.uk")
+        compose.waitAdvancingClock { guideShown() }
         press(Key.Menu)
         waitForFocus("More")
-        waitGone("Now on one.uk")
+        // The guide's own parts, not "Now on one.uk": the controls show that text too, until they hide after 5 s.
+        compose.waitAdvancingClock { !guideShown() }
         assertTrue("the panel isn't open yet", compose.onAllNodes(hasText("Picture:", substring = true)).fetchSemanticsNodes().isEmpty())
     }
 

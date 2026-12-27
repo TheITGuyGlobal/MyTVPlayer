@@ -38,17 +38,23 @@ class PlayerShownUiTest {
     val navigators = Navigators()
 
     private val provider = FakeProvider()
+
+    /** Holds the episode's details (a slow provider) until the test has done what must come before them. */
+    private val details = provider.hold()
     private val app = ApplicationProvider.getApplicationContext<TestApp>()
     private var playlistId = 0L
 
     @Before
     fun setUp() = runBlocking {
         playlistId = app.container.addHomeTv(provider, vod = true)
-        provider.seriesInfoDelayMs = 1_500
+        provider.onSeriesInfo = details::untilReleased
     }
 
     @After
-    fun tearDown() = provider.close()
+    fun tearDown() {
+        details.release()
+        provider.close()
+    }
 
     /**
      * The episode's player opened (its details still on their way). Its player is made before the screen is shown,
@@ -66,8 +72,10 @@ class PlayerShownUiTest {
         return vm
     }
 
-    /** Waits (in real time) for the episode's details: its stream in the player, unless the player closed first. */
+    /** Lets the episode's details go, and waits for its stream in the player, unless the player closed first. */
     private fun VodPlayerViewModel.awaitStream() {
+        assertFalse("closed itself before its details came", exit)
+        details.release()
         compose.waitAdvancingClock { exit || engine?.player?.mediaItemCount == 1 }
         assertFalse("closed itself", exit)
         assertTrue("not playing", compose.runOnIdle { engine!!.player.playWhenReady })

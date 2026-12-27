@@ -77,7 +77,11 @@ class AmbientUiTest {
     @Test
     fun `a red poster with focus tints the background red`() {
         openMovies()
-        compose.waitAdvancingClock(stepMs = 50) { edge().let { Color.red(it) > Color.green(it) + 20 } }
+        compose.waitAdvancingClock(stepMs = 50) { FILMS.any { it in compose.focusedText() } }
+        // The first look is after the settle delay and into the fade (10 steps of 50 ms): each look draws the whole
+        // window, which is slow.
+        var steps = 0
+        compose.waitAdvancingClock(stepMs = 50) { ++steps > 10 && edge().let { Color.red(it) > Color.green(it) + 20 } }
     }
 
     @Test

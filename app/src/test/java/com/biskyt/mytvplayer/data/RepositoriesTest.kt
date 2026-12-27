@@ -23,6 +23,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -394,12 +395,12 @@ class RepositoriesTest {
         val source = db.epg().sourcesFor(listOf(id)).first().id
 
         epg.setManual(id, 103, source, "cine.fr", offsetMinutes = 60)
-        delay(2_500) // debounced programme import
         val now = System.currentTimeMillis()
-        val list = epg.programmes(id, listOf(103), now - 4 * 3_600_000, now + 4 * 3_600_000).getValue(103)
-        assertEquals("Now on cine.fr", list.first().title)
+        suspend fun chosen() = epg.programmes(id, listOf(103), now - 4 * 3_600_000, now + 4 * 3_600_000)[103].orEmpty()
+        // The choice's programmes are loaded shortly after (debounced, in case of more choices).
+        withTimeout(10_000) { while (chosen().firstOrNull()?.title != "Now on cine.fr") delay(20) }
         // The guide has it starting 30 min ago; the +1 h time shift moves it to 30 min from now.
-        assertTrue(kotlin.math.abs(list.first().startMs - (now + 30 * 60_000)) < 120_000)
+        assertTrue(kotlin.math.abs(chosen().first().startMs - (now + 30 * 60_000)) < 120_000)
 
         epg.importAll(listOf(id))
         assertEquals("cine.fr", db.epg().mapping(id, 103)!!.xmlId)

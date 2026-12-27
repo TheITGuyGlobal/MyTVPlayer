@@ -264,12 +264,27 @@ class AppUiTest {
 
     @Test
     fun `scrolling back while catch-up loads keeps focus on the programme`() {
-        provider.catchupDelayMs = 1_500
+        // The provider's answer is held until the row was seen without it.
+        val listing = provider.hold()
+        provider.onCatchup = listing::untilReleased
         show(Screen.Live(guide = true))
         compose.waitAdvancingClock { compose.focusedText().contains("Now on one.uk") }
         press(Key.DirectionLeft)
         // Until the provider answers, the row keeps showing (and focusing) what it had.
         val focused = LinkedHashSet<String>()
+        compose.waitAdvancingClock {
+            focused += compose.focusedText()
+            provider.requests.any { it.endsWith("get_simple_data_table") }
+        }
+        repeat(20) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            focused += compose.focusedText()
+        }
+        assertTrue(
+            "the past shows before the provider's answer",
+            compose.onAllNodes(hasText("Earlier Today", substring = true)).fetchSemanticsNodes().isEmpty()
+        )
+        listing.release()
         try {
             compose.waitUntil(8_000) {
                 org.robolectric.shadows.ShadowLooper.idleMainLooper()

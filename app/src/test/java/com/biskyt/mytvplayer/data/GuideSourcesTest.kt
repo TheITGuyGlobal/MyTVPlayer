@@ -79,7 +79,7 @@ class GuideSourcesTest {
         val now = System.currentTimeMillis()
         suspend fun onNow() = c.epg.programmes(id, listOf(103), now, now + 60_000)[103].orEmpty().map { it.title }
         // The choice's programmes are loaded shortly after (debounced, in case of more choices).
-        withTimeout(10_000) { while (onNow().isEmpty()) delay(100) }
+        withTimeout(10_000) { while (onNow().isEmpty()) delay(20) }
 
         c.epg.setSourceOn(id, source, false)
         c.epg.setSourceOn(id, source, true)
@@ -196,7 +196,7 @@ class GuideSourcesTest {
             it.moveToFirst()
             it.getInt(0)
         }
-        withTimeout(10_000) { while (programmes() == 0) delay(100) }
+        withTimeout(10_000) { while (programmes() == 0) delay(20) }
         c.addOtherTv()
         c.playlists.delete(home)
         assertEquals(0, programmes())

@@ -129,12 +129,22 @@ class PlayerDescriptionUiTest {
     fun `the description opened before TMDB answers fills in when it does`() {
         // MyPlexPlayer's review, 2026-11-24: the panel kept the episode as it was when it opened.
         tmdb.use(app.container)
-        tmdb.seasonDelayMs = 3_000
-        val vm = play(9001) // the provider's plot: the item is there before TMDB answers
-        vm.sheet = PlaybackViewModel.Sheet.MORE
-        compose.waitForText("Episode description")
-        compose.onAllNodes(hasText("Episode description"))[0].performClick()
-        compose.waitForText("First.")
+        // TMDB's episodes are held until the panel shows the provider's plot alone.
+        val answer = tmdb.hold()
+        tmdb.onSeason = answer::untilReleased
+        try {
+            val vm = play(9001) // the provider's plot: the item is there before TMDB answers
+            vm.sheet = PlaybackViewModel.Sheet.MORE
+            compose.waitForText("Episode description")
+            compose.onAllNodes(hasText("Episode description"))[0].performClick()
+            compose.waitForText("First.")
+            assertTrue(
+                "TMDB's part is not there yet",
+                compose.onAllNodes(hasText("Directed by", substring = true)).fetchSemanticsNodes().isEmpty()
+            )
+        } finally {
+            answer.release()
+        }
         compose.waitForText("Directed by David Caffrey · Written by Jed Mercurio")
     }
 
