@@ -627,6 +627,9 @@ These are built in already. Keep them when changing the areas they cover.
     focus ("Injecting to another application requires INJECT_EVENTS permission", 2026-12-23). The cause was not found:
     83 more runs with the focus recorded did not show it. A failure now names the window that has the focus, and a
     failed run saves the device's log (`logcat.txt` in its report).
+  - MyPlexPlayer's log of the same kind of failure showed a probable cause (2026-12-27): the image's own Live Channels
+    app (`com.android.tv`) crashed 4 s after the boot, and its error window kept the focus. `start-emulator.sh` now
+    turns that app off, as MyPlexPlayer's does.
 - **Baseline profile** (1.49.0, the owner's choice, 2026-12-03): `app/src/release/generated/baselineProfiles/` is
   committed, and release builds include it. The **Benchmarks** workflow (`benchmark.yml`, started by hand only) makes
   it again with `:baselineprofile` on an emulator, and measures start-up, the TV guide and channel changes. If the
