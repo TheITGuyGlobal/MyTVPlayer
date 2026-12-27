@@ -55,6 +55,18 @@ object ChoiceKinds {
      */
     const val RESTORED = "restored"
 
+    /** A playlist's id for the sync of the playlists themselves (see PlaylistLog): never sent as a choice. */
+    const val PLAYLIST = "playlist"
+
+    /** A row (playlist 0, never sent as a choice) for a deleted playlist: the item is its id for the sync. */
+    const val PLAYLIST_GONE = "playlist-gone"
+
+    /**
+     * A row (playlist 0, never sent) for when this TV began to sync its playlists: its time. A backup that is restored
+     * takes it away, so the time is then new.
+     */
+    const val PLAYLISTS_SINCE = "playlists-since"
+
     /** The time of a category's tick that has a row only from the seed: any choice that the user made is later. */
     const val SEEDED_AT = 1L
 

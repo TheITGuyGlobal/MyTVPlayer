@@ -136,7 +136,10 @@ restrict, and your TV guide choices.
 - Sync includes your place in films and episodes, your favourite channels, films and series (in your order),
   recently watched channels, hidden channels, the categories that you tick in Settings › Categories, the categories
   that the parental controls restrict, the TV guides that you add, and the guide channel that you choose for a
-  channel. It does not include your playlists, your parental controls PIN or your other settings.
+  channel. It does not include your parental controls PIN or your other settings.
+- **Your playlists** are not included unless you also turn on **Sync playlists too**, on each TV that is to have the same
+  ones. A new TV can start from them: select "Get playlists from another TV" on its first page. A playlist that you
+  add, change or delete on one of these TVs is then added, changed or deleted on the others.
 - When you change a choice on one TV, the newest change wins on every TV.
 
 **What MyTVPlayer asks Google for, and why**
@@ -155,8 +158,11 @@ MyTVPlayer asks for no new Android permissions for the sync.
 - The file holds the titles, poster addresses, how far you got, and when. It also holds your choices: the provider's
   ids of your favourites, channels and categories, and the addresses and names of the TV guides that you added. Each
   playlist is named by a scrambled id of its name and server, not by its address or user name: give a playlist the
-  same name on each TV. A provider's own TV guide is never sent, because its address holds your login. **Your playlist
-  logins and passwords never go to Google.**
+  same name on each TV. A provider's own TV guide is never sent, because its address holds your login. Your playlist
+  logins and passwords do not go to Google, unless you turn on **Sync playlists too**.
+- **With "Sync playlists too" on,** the file also holds your playlists: their names, addresses, user names, passwords and
+  proxies. They are encoded, but **not encrypted**: anyone who can open the files in your Google Drive can read them.
+  Turn it off on a TV to take them out of that TV's file.
 - **To stop:** select Stop syncing. This signs the TV out and deletes its file from your Drive. What you watched stays
   on the TV.
 - **To delete everything:** delete the MyTVPlayer folder in [Google Drive](https://drive.google.com). To remove the

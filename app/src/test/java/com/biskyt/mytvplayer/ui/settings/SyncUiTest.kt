@@ -1,6 +1,7 @@
 package com.biskyt.mytvplayer.ui.settings
 
 import android.content.Context
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -20,6 +21,9 @@ import com.biskyt.mytvplayer.testutil.TestApp
 import com.biskyt.mytvplayer.testutil.createUiComposeRule
 import com.biskyt.mytvplayer.testutil.waitAdvancingClock
 import com.biskyt.mytvplayer.testutil.waitForText
+import com.biskyt.mytvplayer.ui.NavHost
+import com.biskyt.mytvplayer.ui.Navigator
+import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.theme.MyTvTheme
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
@@ -27,12 +31,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -112,12 +122,20 @@ class SyncUiTest {
         db.close()
     }
 
+    private lateinit var navigator: Navigator
+
+    /** The sync's page over [start], or [start] being that page. */
+    private fun show(start: Screen = Screen.Sync, hasPlaylist: Flow<Boolean> = flowOf(false)) {
+        val vm = SyncViewModel(sync, hasPlaylist)
+        navigator = navigators.new(start)
+        compose.setContent { MyTvTheme { NavHost(remember { navigator }) { if (it == Screen.Sync) SyncScreen(vm) } } }
+    }
+
     private fun click(text: String) = compose.onNode(hasText(text) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
 
     @Test
     fun `the code and its QR code show, signing in turns the sync on, stopping keeps the sign-in, and signing out forgets it`() {
-        val vm = SyncViewModel(sync)
-        compose.setContent { MyTvTheme { SyncScreen(vm) } }
+        show()
         click("Sign in with Google")
         compose.waitForText("ABCD-EFGH")
         compose.waitForText("On your phone or computer, go to www.google.com/device and enter this code:")
@@ -131,6 +149,12 @@ class SyncUiTest {
         compose.waitForText("Signed in as me@example.com")
         // The first sync sends this TV's file.
         compose.waitAdvancingClock { folder.isNotEmpty() }
+
+        // The playlists, with their logins, only once the user turns that on.
+        assertFalse(runBlocking { sync.account.state.first() }.playlistsToo)
+        compose.waitForText("With their logins. Your Google Drive keeps them without encryption.")
+        click("Sync playlists too")
+        compose.waitAdvancingClock { sync.syncsPlaylists }
 
         click("Stop syncing")
         // The sign-in is kept, for a backup in Drive.
@@ -147,9 +171,18 @@ class SyncUiTest {
     }
 
     @Test
+    fun `a new TV that gets its playlists from another one goes to Home once they are here`() {
+        val hasPlaylist = MutableStateFlow(false)
+        show(Screen.Welcome, hasPlaylist)
+        compose.runOnUiThread { navigator.push(Screen.Sync) }
+        compose.waitForText("Sign in with Google")
+        hasPlaylist.value = true
+        compose.waitAdvancingClock { navigator.current.screen == Screen.Home }
+    }
+
+    @Test
     fun `cancel goes back to the sign-in button`() {
-        val vm = SyncViewModel(sync)
-        compose.setContent { MyTvTheme { SyncScreen(vm) } }
+        show()
         click("Sign in with Google")
         compose.waitForText("ABCD-EFGH")
         click("Cancel")
@@ -159,8 +192,7 @@ class SyncUiTest {
     @Test
     fun `a refused sign-in shows Google's reason`() {
         refuse = true
-        val vm = SyncViewModel(sync)
-        compose.setContent { MyTvTheme { SyncScreen(vm) } }
+        show()
         click("Sign in with Google")
         compose.waitForText("Google refused the sign-in (invalid_scope).")
     }

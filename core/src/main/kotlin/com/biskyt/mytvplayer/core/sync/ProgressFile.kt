@@ -67,6 +67,8 @@ data class ProgressFile(
     val deleted: List<SyncedDelete> = emptyList(),
     /** Since 1.12.0: the user's choices on this TV (favourites, ticked categories and more). Not the lists themselves. */
     val choices: List<SyncedChoice> = emptyList(),
+    /** Since 1.68.0, only from a TV with "Sync playlists too" on: its playlists, with their logins. */
+    val playlists: List<SyncedPlaylist> = emptyList(),
 ) {
     /** Compressed JSON. */
     fun encode(): ByteArray {
@@ -137,8 +139,8 @@ data class ProgressFile(
         const val KEY_FORMAT = 3
 
         /**
-         * The same playlist on every TV: the same kind, server and [name]. Hashed, so the file holds no name or server
-         * address.
+         * The same playlist on every TV: the same kind, server and [name]. Hashed, so the progress and the choices hold no
+         * name or server address (only [playlists] does, when the user turns that on).
          * - The name tells apart playlists for the same account (one for each person in a family, each with their own
          *   progress). Capitals and spaces at the ends do not matter.
          * - The user name and password are not part of it: a renewed account often has a new user name, and its

@@ -110,6 +110,7 @@
     <string name="settings_welcome_intro">Agrega el servicio de TV al que estás suscrito: un acceso Xtream Codes o la dirección de una lista M3U. Puedes agregar más cuando quieras en Configuración › Listas de reproducción.</string>
     <string name="settings_welcome_add_provider">Agregar mi proveedor de TV</string>
     <string name="settings_welcome_restore">Restaurar una copia de seguridad</string>
+    <string name="settings_welcome_sync">Traer listas de otro televisor</string>
 
     <string name="settings_backup_permission_denied">Sin permiso de almacenamiento no se puede guardar la copia de seguridad. Permítelo en la configuración del dispositivo: Configuración › Apps › MyTVPlayer › Permisos.</string>
     <string name="settings_backup_saving">Guardando…</string>
@@ -208,6 +209,8 @@
     <string name="settings_playlist_save">Guardar</string>
     <string name="settings_playlist_test">Probar conexión</string>
     <string name="settings_playlist_delete">Borrar lista</string>
+    <string name="settings_playlist_delete_everywhere">Esto también borra la lista en tus otros televisores que sincronizan listas.</string>
+    <string name="settings_playlist_keep">Conservarla</string>
     <string name="settings_warn_vpn">Avisar si la VPN no está conectada</string>
     <string name="settings_warn_vpn_help">Muestra en la barra superior si Android indica una VPN en este dispositivo. No se puede detectar una VPN configurada en el router o en otro dispositivo.</string>
     <string name="settings_external_ip">Mostrar tu dirección IP externa</string>

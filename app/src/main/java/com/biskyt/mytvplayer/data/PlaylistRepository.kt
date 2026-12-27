@@ -1,5 +1,6 @@
 package com.biskyt.mytvplayer.data
 
+import android.util.Log
 import androidx.room.withTransaction
 import com.biskyt.mytvplayer.R
 import com.biskyt.mytvplayer.appString
@@ -63,6 +64,8 @@ class PlaylistRepository(
     val proxies: ProxyClients = ProxyClients(http),
     /** The limit of downloads from each server (see ServerSlots). */
     private val serverSlots: ServerSlots = ServerSlots(),
+    /** Notes the user's changes to the playlists, for the sync between TVs. */
+    private val log: PlaylistLog = PlaylistLog(db),
 ) {
     private val playlists = db.playlists()
     private val categories = db.categories()
@@ -207,7 +210,37 @@ class PlaylistRepository(
             ).also { categoryStore.store(it, CAT_LIVE, remote, groupByName = p.isM3u) }
         }
         settings.update { it.copy(activePlaylistId = id) }
+        log.added(id)
         return id
+    }
+
+    /**
+     * A playlist from another TV is here now, as [id]. That TV checked it: nothing is asked of the user, and no answer
+     * is needed now. It is the active one only when this TV has no other. Its categories come first when they can, so
+     * that the other TV's ticks count before its lists download.
+     */
+    suspend fun addedSynced(id: Long) {
+        if (playlists.get(settings.current().activePlaylistId) == null) settings.update { it.copy(activePlaylistId = id) }
+        val p = playlists.get(id) ?: return
+        try {
+            refreshCategories(id)
+            if (!p.isM3u) {
+                categoryStore.store(id, CAT_MOVIE, client(p).movieCategories())
+                categoryStore.store(id, CAT_SERIES, client(p).seriesCategories())
+            }
+        } catch (e: IOException) {
+            // (Not the error itself: its text can hold the address, with the login.)
+            Log.i("Playlists", "No categories yet for a playlist from another TV: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /** Saves [p] as another TV changed it. Returns whether its server, login, addresses or proxy are others now. */
+    suspend fun updateSynced(p: PlaylistEntity): Boolean {
+        val old = playlists.get(p.id) ?: return false
+        val moved = moved(old, p)
+        if (moved) settings.forgetStreamFormat(p.id)
+        store(p, moved)
+        return moved || old.moviesUrl != p.moviesUrl || old.seriesUrl != p.seriesUrl
     }
 
     /** Checks an M3U URL can be downloaded and looks like a playlist, reading only its first line. */
@@ -221,18 +254,29 @@ class PlaylistRepository(
 
     suspend fun update(p: PlaylistEntity) {
         val old = playlists.get(p.id)
-        val moved = old != null &&
-            (old.server != p.server || old.username != p.username || old.password != p.password || old.proxy != p.proxy)
+        val moved = old != null && moved(old, p)
         if (moved) {
             testConnection(p.isM3u, p.server, p.username, p.password, p.proxy)
             // Perhaps another provider now: what the old one fell back to may not apply.
             settings.forgetStreamFormat(p.id)
         }
+        if (old == null) return store(p, moved)
+        // The connection test takes a while: a sync can have changed, or deleted, the playlist meanwhile.
         db.withTransaction {
-            // Another provider or login: the next refresh reads every list.
-            if (moved) db.listSums().forgetPlaylist(p.id)
-            playlists.upsert(p)
+            val now = playlists.get(p.id) ?: return@withTransaction
+            val new = now.with(old.details().changed(p.details(), now.details()))
+            store(new, moved)
+            log.edited(now, new)
         }
+    }
+
+    private fun moved(old: PlaylistEntity, p: PlaylistEntity) =
+        old.server != p.server || old.username != p.username || old.password != p.password || old.proxy != p.proxy
+
+    private suspend fun store(p: PlaylistEntity, moved: Boolean) = db.withTransaction {
+        // Another provider or login: the next refresh reads every list.
+        if (moved) db.listSums().forgetPlaylist(p.id)
+        playlists.upsert(p)
     }
 
     /**
@@ -266,6 +310,13 @@ class PlaylistRepository(
      * SOURCES_OF_DELETED in Daos.kt).
      */
     suspend fun remove(id: Long) {
+        log.deleting(id)
+        removeSynced(id)
+        log.deleted()
+    }
+
+    /** [remove], for a playlist that another TV deleted. */
+    suspend fun removeSynced(id: Long) {
         db.withTransaction {
             playlists.deleteFavourites(id)
             playlists.deleteRecents(id)

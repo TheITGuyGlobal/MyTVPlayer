@@ -74,6 +74,25 @@ class DeletePlaylistUiTest {
     }
 
     @Test
+    fun `with the playlists synced, a delete asks first, as it reaches the other TVs`() {
+        val account = app.container.progressSync.account
+        runBlocking {
+            account.setPlaylistsToo(true)
+            account.signIn("refresh", null)
+        }
+        compose.waitAdvancingClock { app.container.progressSync.syncsPlaylists }
+        val navigator = navigators.new(Screen.PlaylistEdit(playlistId))
+        compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
+        compose.waitForText("Delete playlist")
+        compose.onAllNodes(hasText("Delete playlist")).onLast().performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForText("This also deletes the playlist on your other TVs that sync playlists.")
+        compose.onAllNodes(hasText("Keep it")).onLast().performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForText("Test connection")
+        assertEquals(listOf(playlistId), runBlocking { app.container.playlists.allIds() })
+        runBlocking { account.signOut() }
+    }
+
+    @Test
     fun `what a deleted playlist left when the app closed goes when the app starts`() {
         // As when the app closed straight after the delete: only the playlist itself is gone.
         runBlocking { app.container.playlists.remove(playlistId) }

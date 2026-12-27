@@ -616,7 +616,7 @@ These are built in already. Keep them when changing the areas they cover.
   - It does not need to be instant. Saves during playback only mark a change.
   - Leaving the app with changes not sent finishes the sync in the background (`ProgressSyncWorker`).
   - Since 1.12.0 it also syncs the user's choices (the owner, 2026-11-04): favourites, recently watched channels,
-    hidden channels, ticked and restricted categories, and guide choices. Not the playlists, their logins or the PIN.
+    hidden channels, ticked and restricted categories, and guide choices. Not the PIN, and the playlists only as below.
     - A repository records each user change through `ChoiceLog` (table `sync_choice`), also while the sync is off;
       `SyncedChoices` applies other TVs' choices through the same repositories. The newest change wins.
     - In a whole refresh (as when the app opens), movies and series wait for a sync that runs before they read their
@@ -628,6 +628,26 @@ These are built in already. Keep them when changing the areas they cover.
       `SyncManager.unlessCovered` drops a request for the channels, or for movies and series, that a later update covers.
     - A new kind of choice needs a `ChoiceKinds` name, a record call where the user changes it, a branch in
       `SyncedChoices.apply`, and a seed if choices from before can exist.
+  - **Sync playlists too** (1.68.0, the owner, 2026-12-27: "an option to sync playlists between TVs … this includes the
+    credentials. The creds can be base64 encoded, but not encrypted. This feature can be off by default"):
+    `SyncedPlaylists`, `PlaylistLog`, core's `SyncedPlaylist`.
+    - A setting of each TV (`SyncAccount.State.playlistsToo`). Only a TV with it on puts its playlists in its file, or
+      takes the others'. Turned off, they leave its file, and stay on every TV.
+    - What the user typed syncs: the name, address, login, film and series addresses, and proxy. The newest change wins, for
+      the whole playlist. A playlist has an id for this that stays when its name or server change (a row of
+      `sync_choice`, so there is no new database version).
+    - A sync takes the playlists first: a playlist's name and server make its key for the progress and the choices. A new
+      one gets its categories before the choices, so that the other TV's ticks count before the lists download.
+    - A delete reaches the other TVs, so "Delete playlist" then asks first. A playlist that a TV had when it turned the
+      setting on, or that a backup brought back, is not deleted by an older delete (`ChoiceKinds.PLAYLISTS_SINCE`): it
+      goes back to the others.
+    - Two accounts at one provider with the same name stay two: the first id has the user name in it (`firstId`). A
+      change by the user always counts as newer than what it changes, also when the other TV's clock is ahead.
+    - A TV that takes a change writes its own file again, so that an old login or a deleted playlist leaves it. Signing out
+      or stopping with no connection cannot delete the file: another TV deletes it after 60 days (`removeOld`).
+    - The first page's "Get playlists from another TV" opens the sign-in, which then turns the setting on.
+    - Never put a playlist's details in a log: `toString` leaves the login out.
+    - The README and `docs/privacy.html` say what goes to Google Drive: change them with it.
 
 ## Open items (as of 1.1.0, released)
 - **Google Play:** each release uploads the `.aab` to closed testing (`alpha`); set-up is in RELEASING.md. Production is

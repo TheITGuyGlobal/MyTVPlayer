@@ -19,6 +19,7 @@ import com.biskyt.mytvplayer.core.sync.SyncKey
 import com.biskyt.mytvplayer.core.sync.SyncStore
 import com.biskyt.mytvplayer.core.sync.SyncedChoice
 import com.biskyt.mytvplayer.core.sync.SyncedDelete
+import com.biskyt.mytvplayer.core.sync.SyncedPlaylist
 import com.biskyt.mytvplayer.core.sync.SyncedProgress
 import com.biskyt.mytvplayer.data.db.AppDatabase
 import com.biskyt.mytvplayer.data.db.CAT_SERIES
@@ -63,7 +64,9 @@ class SyncAccount(private val prefs: DataStore<Preferences>) {
         val email: String? = null,
         val lastSyncedAt: Long = 0,
         val pending: Boolean = false,
-        val syncOn: Boolean = true
+        val syncOn: Boolean = true,
+        /** "Sync playlists too": also the playlists, with their logins (off unless the user turns it on). */
+        val playlistsToo: Boolean = false
     ) {
         val signedIn: Boolean get() = refreshToken != null
         val on: Boolean get() = signedIn && syncOn
@@ -79,13 +82,15 @@ class SyncAccount(private val prefs: DataStore<Preferences>) {
         /** Not there: on, as before 1.25.0 a sign-in always turned the sync on. */
         val on = booleanPreferencesKey("sync_on")
 
+        val playlists = booleanPreferencesKey("sync_playlists")
+
         /** The [ProgressFile.KEY_FORMAT] of this TV's last file (none: 1). */
         val keys = intPreferencesKey("sync_key_format")
     }
 
     val state: Flow<State> = prefs.data.map {
         val oldKeys = it[K.token] != null && (it[K.keys] ?: 1) < ProgressFile.KEY_FORMAT
-        State(it[K.token], it[K.email], it[K.last] ?: 0, it[K.pending] == true || oldKeys, it[K.on] != false)
+        State(it[K.token], it[K.email], it[K.last] ?: 0, it[K.pending] == true || oldKeys, it[K.on] != false, it[K.playlists] == true)
     }.distinctUntilChanged()
 
     suspend fun signIn(refreshToken: String, email: String?, syncOn: Boolean = true) {
@@ -106,8 +111,13 @@ class SyncAccount(private val prefs: DataStore<Preferences>) {
         }
     }
 
+    suspend fun setPlaylistsToo(on: Boolean) {
+        prefs.edit { if (on) it[K.playlists] = true else it.remove(K.playlists) }
+    }
+
     suspend fun signOut() {
         prefs.edit {
+            it.remove(K.playlists)
             it.remove(K.token)
             it.remove(K.email)
             it.remove(K.last)
@@ -151,6 +161,8 @@ class SyncAccount(private val prefs: DataStore<Preferences>) {
  * - **A sync** reads the other TVs' files that changed since the last sync, keeps the newest change to each item, then
  *   sends this TV's file if this TV has changes. Items of playlists this TV does not have are left out. Open pages show
  *   what a sync brings in, as their lists come from the database.
+ * - **The playlists themselves**, with their logins, only while the user has that on ([setPlaylistsToo]; the owner,
+ *   2026-12-27). A sync takes them first ([playlistTarget]): a playlist's name and server make its key for the rest.
  * - **When:** when the app opens, when Home or a film or series page opens, and when playback stops or the user
  *   forgets something. While a film plays, saves only mark that there are changes. Leaving the app with changes not
  *   sent finishes the sync in the background ([finish], from ProgressSyncWorker).
@@ -171,6 +183,8 @@ class ProgressSync(
     private val choices: () -> ChoiceTarget = { ChoiceTarget.NONE },
     /** Choices from another TV changed what a playlist downloads (see [ChoiceTarget.apply]). */
     private val onChoices: (playlistId: Long, reload: Reload) -> Unit = { _, _ -> },
+    /** This TV's playlists, asked for as [choices] is. */
+    private val playlistTarget: () -> PlaylistTarget = { PlaylistTarget.NONE },
 ) : ProgressListener {
     val available: Boolean get() = auth != null
 
@@ -178,6 +192,9 @@ class ProgressSync(
     private val state = account.state.stateIn(scope, SharingStarted.Eagerly, null)
 
     override val on: Boolean get() = state.value?.on == true
+
+    /** Whether this TV syncs its playlists too. */
+    val syncsPlaylists: Boolean get() = state.value?.let { it.on && it.playlistsToo } == true
 
     /** This TV has changes that the other TVs may not have yet: not sent, or a sync is sending them. */
     val hasChanges: Boolean get() = on && (dirty.get() || synchronized(this) { running?.isActive == true })
@@ -235,8 +252,26 @@ class ProgressSync(
 
     /** Turns the sync on with the sign-in that is kept (made for a backup in Drive, or kept when the sync stopped). */
     suspend fun turnOn() {
+        // What another TV deleted while the sync was off does not go from this one.
+        playlistTarget().turnedOn()
         account.setSyncOn(true)
         started()
+    }
+
+    /**
+     * Turns the sync of the playlists on or off, and syncs. Turned off, this TV's playlists leave its file, and stay on
+     * every TV. It can be turned on before the sign-in (a new TV that is to get its playlists from another one).
+     */
+    fun setPlaylistsToo(on: Boolean) = scope.launch {
+        if (on) playlistTarget().turnedOn()
+        account.setPlaylistsToo(on)
+        state.first { it?.playlistsToo == on }
+        if (!this@ProgressSync.on) return@launch
+        // A sync that runs may have read or written its files with the setting as it was.
+        awaitRunning()
+        forgetSeen()
+        markChanged()
+        syncSoon(force = true)
     }
 
     private suspend fun started() {
@@ -390,27 +425,58 @@ class ProgressSync(
         if (account.state.first().pending) dirty.set(true)
         val s = store(::token)
         val own = ownName()
+        val files = s.list()
+        val others = files.filter { ProgressFile.isProgressFile(it.name) && it.name != own }
+        val (changed, readable) = read(s, others)
+        val withPlaylists = syncsPlaylists
+        val taken = if (withPlaylists) playlistTarget().take(SyncedPlaylist.newest(readable)) else PlaylistsTaken()
+        // This TV's file must have it too: the old login, or a deleted playlist, leaves it.
+        if (taken.kept || taken.changed) markChanged()
+        try {
+            syncRest(s, own, files, others, changed to readable, taken, withPlaylists)
+        } finally {
+            // Also when the rest fails: the next sync finds nothing new to take.
+            if (taken.changed) playlistTarget().done(taken)
+        }
+    }
+
+    /** The progress and the choices, then this TV's file. [read]: the changed files of the [others], and what they hold. */
+    @Suppress("LongParameterList")
+    private suspend fun syncRest(
+        s: SyncStore,
+        own: String,
+        files: List<SyncFile>,
+        others: List<SyncFile>,
+        read: Pair<List<SyncFile>, List<ProgressFile>>,
+        taken: PlaylistsTaken,
+        withPlaylists: Boolean
+    ) {
+        var (changed, readable) = read
         val playlists = playlistKeys()
         // A playlist, or a type of category, added since: the other TVs' files may hold its progress or choices.
         // A playlist added since: the other TVs' files may hold its progress and its choices.
-        if (!lastPlaylists.containsAll(playlists.values)) forgetSeen()
+        if (!lastPlaylists.containsAll(playlists.values) && seen.isNotEmpty()) {
+            forgetSeen()
+            read(s, others).let { (c, r) ->
+                changed = c
+                readable = r
+            }
+        }
         lastPlaylists = playlists.values.toSet()
         // Before the merge, so that this TV's older choices count against the other TVs'.
         choices().seed()
-        val files = s.list()
-        val changed = files.filter { ProgressFile.isProgressFile(it.name) && it.name != own && seen[it.id] != it.modifiedTime }
-        // A failed download fails the sync. A file this version cannot read is left out until it changes.
-        val read = changed.map { f -> s.download(f.id).let { quietly { ProgressFile.decode(it) } } }
-        val readable = read.filterNotNull()
-        if (read.isNotEmpty() && merge(ProgressFile.newest(readable), playlists)) markChanged()
+        if (changed.isNotEmpty() && merge(ProgressFile.newest(readable), playlists)) markChanged()
         val choices = ProgressFile.newestChoices(readable).toMutableMap()
         waiting.forEach { (key, c) -> if ((choices[key]?.at ?: Long.MIN_VALUE) < c.at) choices[key] = c }
-        mergeChoices(choices, playlists).forEach { (pid, reload) -> onChoices(pid, reload) }
+        mergeChoices(choices, playlists).forEach { (pid, reload) ->
+            // (A playlist that downloads everything after this anyway: see PlaylistTarget.done.)
+            if (pid !in taken.refresh) onChoices(pid, reload)
+        }
         changed.forEach { seen[it.id] = it.modifiedTime }
         val ownFile = files.firstOrNull { it.name == own }
         if (dirty.getAndSet(false) || ownFile == null) {
             try {
-                val bytes = localFile(playlists).encode()
+                val bytes = localFile(playlists, withPlaylists && syncsPlaylists).encode()
                 if (ownFile == null) s.create(own, bytes) else s.update(ownFile.id, bytes)
             } catch (e: SyncException) {
                 dirty.set(true)
@@ -419,6 +485,15 @@ class ProgressSync(
         }
         removeOld(s, files, own)
         account.synced(clock(), pending = dirty.get())
+    }
+
+    /**
+     * Those of [others] that changed since they were last read, and what they hold. A failed download fails the sync. A
+     * file this version cannot read is left out until it changes.
+     */
+    private suspend fun read(s: SyncStore, others: List<SyncFile>): Pair<List<SyncFile>, List<ProgressFile>> {
+        val changed = others.filter { seen[it.id] != it.modifiedTime }
+        return changed to changed.mapNotNull { f -> s.download(f.id).let { quietly { ProgressFile.decode(it) } } }
     }
 
     /**
@@ -438,14 +513,16 @@ class ProgressSync(
 
     private suspend fun ownName(): String = ownName ?: ProgressFile.fileName(account.device()).also { ownName = it }
 
-    private suspend fun localFile(keys: Map<Long, String>): ProgressFile {
+    private suspend fun localFile(keys: Map<Long, String>, withPlaylists: Boolean): ProgressFile {
         val keep = clock() - TimeUnit.DAYS.toMillis(SyncTombstoneEntity.KEEP_DAYS)
         vod.pruneTombstones(keep)
         db.choices().pruneNone(keep)
         return ProgressFile(
             rows = db.backup().progress().mapNotNull { r -> keys[r.playlistId]?.let { r.toSynced(it) } },
             deleted = vod.tombstones().mapNotNull { t -> keys[t.playlistId]?.let { SyncedDelete(it, t.kind, t.itemId, t.deletedAt) } },
-            choices = choices().local().mapNotNull { c -> keys[c.playlistId]?.let { SyncedChoice(it, c.kind, c.itemId, c.value, c.at) } }
+            choices = choices().local().filter { it.kind != ChoiceKinds.PLAYLIST }
+                .mapNotNull { c -> keys[c.playlistId]?.let { SyncedChoice(it, c.kind, c.itemId, c.value, c.at) } },
+            playlists = if (withPlaylists) playlistTarget().local() else emptyList()
         )
     }
 

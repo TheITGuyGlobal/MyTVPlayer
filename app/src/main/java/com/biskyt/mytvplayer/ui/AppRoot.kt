@@ -95,6 +95,7 @@ import com.biskyt.mytvplayer.ui.vod.SeriesDetailsScreen
 import com.biskyt.mytvplayer.ui.vod.TmdbTitleScreen
 import com.biskyt.mytvplayer.ui.vod.VodBrowseScreen
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
@@ -158,6 +159,13 @@ fun AppRoot() {
         // Home. Lists hide it by themselves; other screens (a backup's file picker, say) stay.
         LaunchedEffect(nav) {
             container.parental.relocked.collect { if (nav.current.screen.showsTitle) nav.reset(Screen.Home) }
+        }
+        // Another TV deleted the last playlist: as after a delete here.
+        LaunchedEffect(nav) {
+            container.lastPlaylistGone.filter { it }.collect {
+                container.lastPlaylistGone.value = false
+                nav.reset(Screen.Welcome)
+            }
         }
         val activity = LocalActivity.current
         // Closing what a card on the TV's home screen opened goes back there (see openFromLauncher). The app stays in
