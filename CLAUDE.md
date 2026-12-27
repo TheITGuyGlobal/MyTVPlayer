@@ -463,6 +463,21 @@ These are built in already. Keep them when changing the areas they cover.
     decoders), and `FakeProvider.catchupFile` serves it as the provider does (a redirect to the file's own address,
     `catchupOnce` for the refusal). `DirectRangesTest` and `CatchupSkipTest` test the parts. The counts further up came
     from temporary tests with a real sample and the real provider, which are not in the repository.
+- **A provider that refuses catch-up** (1.67.6, the owner, 2026-12-27; `PlaybackViewModel.answered`). Measured with the
+  owner's accounts at two upstreams:
+  - One allows one stream, and holds the account for 26 to 136 s after it gives out a catch-up address: each request then
+    gets 401, for the same channel and for live TV too. No open connection causes it, so there is nothing to close, and
+    asking again does not make it longer. The player asks again every 5 s for 150 s (`RefusalWait`) and says why it
+    waits. Live TV waits only when catch-up was asked for in the last 150 s (`CatchupRepository.askedLately`), so that a
+    login that ended still shows its error soon. Films and episodes do not wait.
+  - The same upstream lists catch-up for channels with no recording (404: 6 of 8 USA channels tried), and the other one
+    answers those with nothing at all (200 and no bytes). Both are final at once: "This programme has no recording." A
+    second try would get 401 and hide the answer, so the engine's own tries are off for 401 and 404 in catch-up
+    (`answersPolicy`: ExoPlayer asks four times). A stream that played already, or that carries on after the one before
+    ran out, gets the usual tries: its next minute can come later.
+  - A catch-up address uses the provider's own clock. A channel with an empty listing does not tell it (5 of 35 tried), so
+    `CatchupRepository.listing` then asks the account (`XtreamAccount.clockOffsetMs`). Before, UTC was taken, and a
+    provider in Amsterdam played from an hour too early.
 - **Phone pages** (the owner, 2026-12-21): on a TV, the TMDB key panel and the playlist form (first launch, Add and
   Edit) show a QR code of a page that the TV serves on the home network while they are open (`ui/common/PhoneEntry.kt`,
   core's `PhoneForm`). The playlist page has the boxes of the type chosen on the TV, then the proxy's type and boxes

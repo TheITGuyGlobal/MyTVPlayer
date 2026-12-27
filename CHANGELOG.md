@@ -3,6 +3,12 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.67.6
+
+- Catch-up says when the provider has no recording of a programme.
+- Catch-up of a channel with no programme list starts at the right time.
+- When a provider allows only one stream at a time, catch-up waits and then starts by itself.
+
 ## 1.67.5
 
 - A series shows every season that has episodes.

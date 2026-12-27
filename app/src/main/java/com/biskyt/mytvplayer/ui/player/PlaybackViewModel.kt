@@ -31,9 +31,12 @@ import com.biskyt.mytvplayer.data.ChannelKinds
 import com.biskyt.mytvplayer.data.Settings
 import com.biskyt.mytvplayer.data.db.ChannelEntity
 import com.biskyt.mytvplayer.data.db.ChannelProgramme
+import com.biskyt.mytvplayer.player.HTTP_GONE
+import com.biskyt.mytvplayer.player.HTTP_REFUSED
 import com.biskyt.mytvplayer.player.PlaybackEngine
 import com.biskyt.mytvplayer.player.PlaybackError
 import com.biskyt.mytvplayer.player.explainFailure
+import com.biskyt.mytvplayer.player.httpStatus
 import com.biskyt.mytvplayer.player.isPassing
 import com.biskyt.mytvplayer.ui.common.ItemAction
 import com.biskyt.mytvplayer.ui.common.OptionPlace
@@ -198,6 +201,7 @@ abstract class PlaybackViewModel(protected val c: AppContainer, private val appC
             if (state == Player.STATE_READY) {
                 error = null
                 reconnecting = false
+                refusalOver()
             }
             if (state == Player.STATE_ENDED) onEnded()
             // Paused again after a retry or a stop (which ended the countdown): the dimming counts from now. A
@@ -214,6 +218,8 @@ abstract class PlaybackViewModel(protected val c: AppContainer, private val appC
         override fun onPlayerError(e: PlaybackException) {
             // A late error, after Back or Home (see cancelRetry): nothing is tried again.
             if (exit || hidden || engine == null) return
+            if (answered(e)) return
+            refusalOver() // another failure: the picture does not wait for the provider now
             // A stream that failed again after a retry, before it ever played, may play another way.
             if (engine?.retryAsHls(e) == true || (!hasPlayed && retries.used > 0 && tryOtherFormat())) return
             // Streams drop out now and then; retry a few times before showing an error.
@@ -243,6 +249,56 @@ abstract class PlaybackViewModel(protected val c: AppContainer, private val appC
                 reconnectIfShown()
             }
         }
+    }
+
+    /**
+     * What the server's answer says by itself, before the usual tries: a recording that does not exist (404, or an answer
+     * with nothing in it), or a provider
+     * that gives this account no other stream yet. True when that is dealt with here.
+     */
+    private fun answered(e: PlaybackException): Boolean {
+        val status = httpStatus(e)
+        val url = engine?.currentUrl
+        val missing = when {
+            status != null && status in HTTP_GONE -> appString(R.string.player_error_no_recording, status)
+            status == null && engine?.sentNothing(url) == true -> appString(R.string.player_error_no_recording_empty)
+            else -> null
+        }
+        val gone = goneMessage
+        if (gone != null && missing != null) {
+            // No second try: it gets the same answer, or a refusal (401) that hides it, as the first one counted as a stream.
+            fail(appString(gone), missing, url)
+            return true
+        }
+        if (status != HTTP_REFUSED || !(waitingForProvider || refusalPasses())) return false
+        if (!refusal.goesOn(SystemClock.elapsedRealtime())) {
+            fail(reason = appString(R.string.player_error_one_stream, HTTP_REFUSED), url = url)
+            return true
+        }
+        waitingForProvider = true
+        retryJob?.cancel()
+        retryJob = viewModelScope.launch {
+            delay(REFUSAL_RETRY_MS)
+            reconnectIfShown()
+        }
+        return true
+    }
+
+    /** What to say when the stream does not exist (404), if that is final: catch-up's recordings. Null: tried again as usual. */
+    @get:StringRes protected open val goneMessage: Int? get() = null
+
+    /** Whether a refusal (401) can be the provider's limit of one stream, which passes (see RefusalWait). */
+    protected open fun refusalPasses(): Boolean = false
+
+    private val refusal = RefusalWait()
+
+    /** The provider gives this account no other stream yet: the stream is asked for again until it does. */
+    var waitingForProvider by mutableStateOf(false)
+        private set
+
+    private fun refusalOver() {
+        waitingForProvider = false
+        refusal.reset()
     }
 
     /** The sound's real format arrives once its output starts (after the tracks): the label follows it. */
@@ -347,6 +403,7 @@ abstract class PlaybackViewModel(protected val c: AppContainer, private val appC
     private fun cancelRetry() {
         retryJob?.cancel()
         reconnecting = false
+        refusalOver()
     }
 
     private fun mapperFor(s: Settings) = KeyActionMapper(s.skipBackSec * 1_000L, s.skipForwardSec * 1_000L, s.zapWithUpDown)

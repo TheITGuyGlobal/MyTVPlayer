@@ -53,6 +53,7 @@
     <string name="player_failure_live">Este canal não está sendo reproduzido agora. Tente de novo mais tarde ou escolha outro canal.</string>
     <string name="player_failure_vod">Não é possível reproduzir isto agora. Tente de novo mais tarde.</string>
     <string name="player_failure_catchup">Não é possível rever isto agora. Tente de novo mais tarde.</string>
+    <string name="player_failure_no_recording">Não há gravação deste programa.</string>
     <string name="player_catchup_nothing_to_start_over">Não há nada para começar de novo neste canal agora.</string>
     <string name="player_catchup_switching">Mudando para reprises…</string>
     <string name="player_unsupported_format">Isto usa um formato de stream que o MyTVPlayer não consegue reproduzir.</string>
@@ -61,6 +62,7 @@
     <string name="player_error_stalled">O servidor do stream enviou os dados devagar demais para reproduzir. Ele pode estar sobrecarregado.</string>
     <string name="player_error_frozen">A imagem do stream parou de se mover. O servidor dele pode ter caído.</string>
     <string name="player_reconnecting">Reconectando…</string>
+    <string name="player_waiting_provider">O provedor permite um stream por vez.\nAguardando a liberação deste…</string>
     <string name="player_error_timeout">O servidor do stream não respondeu. Ele pode estar fora do ar ou sobrecarregado.</string>
     <string name="player_error_connection">Não foi possível conectar ao servidor do stream. Ele pode estar fora do ar ou inacessível pela sua rede.</string>
     <string name="player_error_not_video">O endereço do stream enviou algo que não é vídeo (como uma página da web).</string>
@@ -77,6 +79,9 @@
     <string name="player_error_other">O player não conseguiu reproduzir isto (%1$s).</string>
     <string name="player_error_http_refused">O servidor do stream se recusou a enviá-lo (erro %1$d). Ele pode funcionar só no país de origem ou só no site ou app próprio.</string>
     <string name="player_error_http_gone">O stream não está mais nesse endereço (erro %1$d). A lista de canais pode estar desatualizada.</string>
+    <string name="player_error_no_recording">O provedor oferece reprises para este canal, mas não tem gravação deste horário (erro %1$d).</string>
+    <string name="player_error_no_recording_empty">O provedor oferece reprises para este canal, mas enviou uma gravação vazia deste horário.</string>
+    <string name="player_error_one_stream">O provedor continua recusando o stream (erro %1$d). Ele pode permitir só um por vez: verifique se nenhum outro aparelho usa esta conta.</string>
     <string name="player_error_http_server">O servidor do stream está com um problema (erro %1$d). Ele pode estar fora do ar no momento.</string>
     <string name="player_error_http_other">O servidor do stream respondeu com o erro %1$d.</string>
     <string name="player_error_http_range">O servidor do stream não conseguiu enviar a parte do arquivo que foi pedida (erro 416). Foi pedido o byte %1$d, e o servidor diz que o arquivo tem %2$d bytes.</string>

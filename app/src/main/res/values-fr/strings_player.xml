@@ -53,6 +53,7 @@
     <string name="player_failure_live">Cette chaîne ne diffuse pas pour le moment. Réessayez plus tard ou choisissez une autre chaîne.</string>
     <string name="player_failure_vod">Impossible de lire ce contenu pour le moment. Réessayez plus tard.</string>
     <string name="player_failure_catchup">Impossible de revoir ce programme pour le moment. Réessayez plus tard.</string>
+    <string name="player_failure_no_recording">Il n\'y a pas d\'enregistrement de ce programme.</string>
     <string name="player_catchup_nothing_to_start_over">Rien à revoir depuis le début sur cette chaîne pour le moment.</string>
     <string name="player_catchup_switching">Passage au replay…</string>
     <string name="player_unsupported_format">Ce flux utilise un format que MyTVPlayer ne peut pas lire.</string>
@@ -61,6 +62,7 @@
     <string name="player_error_stalled">Le serveur du flux l\'a envoyé trop lentement pour la lecture. Il est peut-être surchargé.</string>
     <string name="player_error_frozen">L\'image du flux ne bouge plus. Son serveur a peut-être décroché.</string>
     <string name="player_reconnecting">Reconnexion…</string>
+    <string name="player_waiting_provider">Le fournisseur autorise un flux à la fois.\nEn attente de son autorisation…</string>
     <string name="player_error_timeout">Le serveur du flux n\'a pas répondu. Il est peut-être hors service ou surchargé.</string>
     <string name="player_error_connection">Impossible de se connecter au serveur du flux. Il est peut-être hors service, ou inaccessible depuis votre réseau.</string>
     <string name="player_error_not_video">L\'adresse du flux a renvoyé autre chose que de la vidéo (une page web, par exemple).</string>
@@ -77,6 +79,9 @@
     <string name="player_error_other">Le lecteur n\'a pas pu le lire (%1$s).</string>
     <string name="player_error_http_refused">Le serveur du flux a refusé de l\'envoyer (erreur %1$d). Il n\'est peut-être lisible que dans son pays, ou que sur son propre site ou sa propre appli.</string>
     <string name="player_error_http_gone">Le flux n\'est plus à cette adresse (erreur %1$d). La liste des chaînes n\'est peut-être plus à jour.</string>
+    <string name="player_error_no_recording">Le fournisseur propose le replay pour cette chaîne, mais il n\'a pas d\'enregistrement à cette heure (erreur %1$d).</string>
+    <string name="player_error_no_recording_empty">Le fournisseur propose le replay pour cette chaîne, mais il a envoyé un enregistrement vide pour cette heure.</string>
+    <string name="player_error_one_stream">Le fournisseur refuse toujours le flux (erreur %1$d). Il n\'en autorise peut-être qu\'un à la fois : vérifiez qu\'aucun autre appareil n\'utilise ce compte.</string>
     <string name="player_error_http_server">Le serveur du flux rencontre un problème (erreur %1$d). Il est peut-être hors service pour le moment.</string>
     <string name="player_error_http_other">Le serveur du flux a répondu avec l\'erreur %1$d.</string>
     <string name="player_error_http_range">Le serveur du flux n\'a pas pu envoyer la partie du fichier demandée (erreur 416). L\'octet %1$d a été demandé, et le serveur indique que le fichier fait %2$d octets.</string>

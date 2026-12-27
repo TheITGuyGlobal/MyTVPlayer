@@ -66,6 +66,15 @@ class CatchupPlayerViewModel(
 
     override val failureMessage = R.string.player_failure_catchup
 
+    // A provider can list catch-up for a channel that it has no recordings of (the owner's trial, 2026-12-27).
+    // Not once the stream played, nor for the one that carries on after its end: the next minute can come later.
+    override val goneMessage get() = R.string.player_failure_no_recording.takeUnless { hasPlayed || carriesOn }
+
+    /** The stream carries on from the one before, which ran out (see [onEnded]). */
+    private var carriesOn = false
+
+    override fun refusalPasses() = playlist?.isM3u == false
+
     private var playlist: PlaylistEntity? = null
     private var listing by mutableStateOf<CatchupListing?>(null)
 
@@ -221,7 +230,8 @@ class CatchupPlayerViewModel(
     internal fun position(): Long = openedAt + maxOf(engine?.player?.currentPosition ?: 0, skip)
 
     /** Opens the stream at [startMs] (a new stream: its failures so far are forgotten, unless [again]). */
-    private fun open(startMs: Long, again: Boolean = false) {
+    private fun open(startMs: Long, again: Boolean = false, carryOn: Boolean = false) {
+        if (!again) carriesOn = carryOn
         val p = playlist ?: return
         val ch = channel ?: return
         val l = listing ?: return
@@ -249,6 +259,7 @@ class CatchupPlayerViewModel(
         file = null
         partOfFile = false
         // (A provider's archive is MPEG-TS: where its moments are is noted as it is read, for skips in it.)
+        c.catchup.noteAsked(p.id)
         engine?.play(url, hls = hls, userAgent = ch.userAgent, referrer = ch.referrer, proxy = p.proxy, fileTimes = !p.isM3u)
         expectedLength = clock() - openedAt
         // When the playlist's streams can be skipped in, the skip is asked for before the stream is read: it then loads
@@ -374,7 +385,7 @@ class CatchupPlayerViewModel(
      * that ends almost at once won't do better if asked again.
      */
     override fun onEnded() {
-        if (playedMs() < MIN_PLAYED_MS) fail() else open(position())
+        if (playedMs() < MIN_PLAYED_MS) fail() else open(position(), carryOn = true)
     }
 
     // Coming back to the app, or trying again after an error, carries on from where playback was (the same address

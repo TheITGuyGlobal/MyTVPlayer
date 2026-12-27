@@ -83,3 +83,29 @@ class FailureRun(maxRetries: Int) {
         return retries.take() || keepTrying
     }
 }
+
+/**
+ * The wait for a provider that refuses a stream (error 401) because the account had another one a moment ago. A provider
+ * that allows one stream refuses every request for a while after it gave out a catch-up address, also when that stream
+ * is closed, so there is nothing to close: the app can only ask again. Measured with two of the owner's trial accounts
+ * (2026-12-27): 26 to 136 seconds, and asking again does not make it longer.
+ */
+class RefusalWait {
+    private var since = 0L
+
+    /** Refused at [now] (the device's time): whether to ask again, for [REFUSAL_WAIT_MS] from the first refusal. */
+    fun goesOn(now: Long): Boolean {
+        if (since == 0L) since = now
+        return now - since < REFUSAL_WAIT_MS
+    }
+
+    fun reset() {
+        since = 0
+    }
+}
+
+/** How long a refused stream is asked for again (see [RefusalWait]). */
+const val REFUSAL_WAIT_MS = 150_000L
+
+/** The time between two requests for a refused stream. */
+const val REFUSAL_RETRY_MS = 5_000L

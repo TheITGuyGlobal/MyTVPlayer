@@ -53,6 +53,7 @@
     <string name="player_failure_live">Este canal no se está reproduciendo en este momento. Vuelve a intentarlo más tarde o elige otro canal.</string>
     <string name="player_failure_vod">No se puede reproducir en este momento. Vuelve a intentarlo más tarde.</string>
     <string name="player_failure_catchup">No se puede volver a reproducir en este momento. Vuelve a intentarlo más tarde.</string>
+    <string name="player_failure_no_recording">No hay grabación de este programa.</string>
     <string name="player_catchup_nothing_to_start_over">En este momento no hay nada que ver desde el inicio en este canal.</string>
     <string name="player_catchup_switching">Cambiando a diferido…</string>
     <string name="player_unsupported_format">Usa un formato de transmisión que MyTVPlayer no puede reproducir.</string>
@@ -61,6 +62,7 @@
     <string name="player_error_stalled">El servidor de la transmisión la envió demasiado lento para reproducirla. Puede que esté saturado.</string>
     <string name="player_error_frozen">La imagen de la transmisión dejó de moverse. Puede que su servidor se haya caído.</string>
     <string name="player_reconnecting">Reconectando…</string>
+    <string name="player_waiting_provider">El proveedor permite una transmisión a la vez.\nEsperando a que permita esta…</string>
     <string name="player_error_timeout">El servidor de la transmisión no respondió. Puede que esté caído o saturado.</string>
     <string name="player_error_connection">No se pudo conectar con el servidor de la transmisión. Puede que esté caído o que no sea accesible desde tu red.</string>
     <string name="player_error_not_video">La dirección de la transmisión envió algo que no es video (por ejemplo, una página web).</string>
@@ -77,6 +79,9 @@
     <string name="player_error_other">El reproductor no pudo reproducirlo (%1$s).</string>
     <string name="player_error_http_refused">El servidor de la transmisión se negó a enviarla (error %1$d). Puede que solo se vea en su país o solo en su propio sitio web o app.</string>
     <string name="player_error_http_gone">La transmisión ya no está en su dirección (error %1$d). Puede que la lista de canales esté desactualizada.</string>
+    <string name="player_error_no_recording">El proveedor ofrece este canal en diferido, pero no tiene ninguna grabación de esta hora (error %1$d).</string>
+    <string name="player_error_no_recording_empty">El proveedor ofrece este canal en diferido, pero envió una grabación vacía de esta hora.</string>
+    <string name="player_error_one_stream">El proveedor sigue rechazando la transmisión (error %1$d). Puede que solo permita una a la vez: comprueba que ningún otro dispositivo use esta cuenta.</string>
     <string name="player_error_http_server">El servidor de la transmisión tiene un problema (error %1$d). Puede que esté caído por ahora.</string>
     <string name="player_error_http_other">El servidor de la transmisión respondió con el error %1$d.</string>
     <string name="player_error_http_range">El servidor de la transmisión no pudo enviar la parte del archivo que se pidió (error 416). Se pidió el byte %1$d y el servidor dice que el archivo tiene %2$d bytes.</string>
