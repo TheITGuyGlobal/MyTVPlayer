@@ -35,11 +35,14 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
         Stream(301, 301, "AR: NEWS 24", "4", null),
     )
 
-    /** How long catch-up listings take to arrive (a slow provider). */
-    var catchupDelayMs = 0L
+    /**
+     * Runs on the server's thread before a catch-up listing is sent: a test can hold it (a slow provider) until it has
+     * seen the app without it, and so waits no fixed time. See [Hold].
+     */
+    @Volatile var onCatchup: () -> Unit = {}
 
-    /** How long a series' details (get_series_info) take to arrive. */
-    var seriesInfoDelayMs = 0L
+    /** Runs on the server's thread before a series' details (get_series_info) are sent: a test can hold them. */
+    @Volatile var onSeriesInfo: () -> Unit = {}
 
     /** How long the channel list (get_live_streams) takes to arrive. Under 5 s: [close] waits that long at most. */
     var streamsDelayMs = 0L
@@ -302,7 +305,7 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
                 ).setBodyDelay(streamsDelayMs, java.util.concurrent.TimeUnit.MILLISECONDS)
             }
             url.queryParameter("action") == "get_simple_data_table" ->
-                MockResponse().setBody(catchupListing()).setBodyDelay(catchupDelayMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+                catchupListingReply()
             else -> vodResponse(url) ?: MockResponse().setResponseCode(404)
         }
     }
@@ -336,9 +339,20 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
             )
         }
         "get_vod_info" -> MockResponse().setBody(movieInfo(url.queryParameter("vod_id")!!))
-        "get_series_info" -> MockResponse().setBody(seriesInfo(url.queryParameter("series_id")!!))
-            .setBodyDelay(seriesInfoDelayMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        "get_series_info" -> seriesInfoReply(url.queryParameter("series_id")!!)
         else -> null
+    }
+
+    /** A catch-up listing, once the test lets it go ([onCatchup]). */
+    private fun catchupListingReply(): MockResponse {
+        onCatchup()
+        return MockResponse().setBody(catchupListing())
+    }
+
+    /** A series' details, once the test lets them go ([onSeriesInfo]). */
+    private fun seriesInfoReply(id: String): MockResponse {
+        onSeriesInfo()
+        return MockResponse().setBody(seriesInfo(id))
     }
 
     private fun categoryList(list: List<Pair<String, String>>) =
@@ -411,5 +425,14 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
         GZIPOutputStream(out).use { it.write(text.toByteArray()) }
     }.toByteArray()
 
-    fun close() = server.shutdown()
+    private val holds = java.util.concurrent.CopyOnWriteArrayList<Hold>()
+
+    /** A hold for one of this server's replies (`onCatchup = hold::untilReleased`). [close] lets go of those still held. */
+    fun hold() = Hold().also { holds += it }
+
+    fun close() {
+        // A test that failed before it let a reply go: the server's thread must not keep the shutdown waiting.
+        holds.forEach { it.release() }
+        server.shutdown()
+    }
 }

@@ -25,8 +25,11 @@ class FakeTmdb : Dispatcher() {
     /** While set, a season's episodes fail (TMDB out of reach for a moment). */
     @Volatile var seasonsFail = false
 
-    /** How long a season's episodes take to arrive (a slow TMDB), in real time. */
-    @Volatile var seasonDelayMs = 0L
+    /**
+     * Runs on the server's thread before a season's episodes (or an episode's credits) are sent: a test can hold them
+     * until it has seen the screen without them (a slow TMDB), and so waits no fixed time.
+     */
+    @Volatile var onSeason: () -> Unit = {}
 
     /** While set, TMDB refuses every key. */
     @Volatile var refuseKeys = false
@@ -40,13 +43,21 @@ class FakeTmdb : Dispatcher() {
         if (key != null) c.settings.update { it.copy(tmdbKey = key) }
     }
 
-    fun close() = server.shutdown()
+    private val holds = java.util.concurrent.CopyOnWriteArrayList<Hold>()
+
+    /** A hold for one of this server's replies (`onSeason = hold::untilReleased`). [close] lets go of those still held. */
+    fun hold() = Hold().also { holds += it }
+
+    fun close() {
+        holds.forEach { it.release() }
+        server.shutdown()
+    }
 
     override fun dispatch(request: RecordedRequest): MockResponse {
         val path = request.requestUrl!!.encodedPath.removePrefix("/3/")
         requests += path
         if (seasonsFail && "/season/" in path) return MockResponse().setResponseCode(503)
-        if ("/season/" in path && seasonDelayMs > 0) Thread.sleep(seasonDelayMs)
+        if ("/season/" in path) onSeason()
         val body = when {
             refuseKeys -> return MockResponse().setResponseCode(401).setBody("""{"status_code":7}""")
             searchFindsNothing && path.startsWith("search/") -> """{"results":[]}"""

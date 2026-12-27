@@ -46,7 +46,7 @@ class GuidePreviewTest {
     fun `quick presses each move the preview on a channel`() {
         val vm = player()
         try {
-            compose.runOnIdle {
+            compose.runOnUiThread {
                 vm.openGuide()
                 // Two presses before any lookup has answered.
                 repeat(2) { vm.previewGuide(1) }
@@ -62,7 +62,7 @@ class GuidePreviewTest {
     fun `ok straight after quick presses watches the channel they got to`() {
         val vm = player()
         try {
-            compose.runOnIdle {
+            compose.runOnUiThread {
                 vm.openGuide()
                 repeat(2) { vm.previewGuide(1) }
                 vm.watchGuideChannel() // before the panel has caught up
@@ -77,12 +77,12 @@ class GuidePreviewTest {
     fun `the guide opened straight after changing channel watches the new one`() {
         val vm = player()
         try {
-            compose.runOnIdle {
+            compose.runOnUiThread {
                 vm.onKey(RemoteKey.CHANNEL_DOWN) // the next channel
                 vm.openGuide() // before the new channel is known
             }
             compose.waitAdvancingClock { vm.channel?.streamId == ids[1] }
-            compose.runOnIdle { vm.watchGuideChannel() }
+            compose.runOnUiThread { vm.watchGuideChannel() }
             // A channel is looked up off the main thread: give a wrong one time to arrive.
             repeat(5) {
                 Thread.sleep(100)

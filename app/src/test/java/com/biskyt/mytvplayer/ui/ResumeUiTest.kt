@@ -247,10 +247,14 @@ class ResumeUiTest {
         val left = (System.currentTimeMillis() - 2 * 3_600_000) / 60_000 * 60_000
         leave(left)
         // The option is not there before the channel's catch-up is read: until then, the player can open no moment.
-        provider.catchupDelayMs = 1_000
+        val listing = provider.hold()
+        provider.onCatchup = listing::untilReleased
         show(Screen.CatchupPlayer(playlistId, 101, System.currentTimeMillis() - 3_600_000))
         compose.waitForText("Channel guide")
         val vm = ViewModelProvider(navigator.current)[CatchupPlayerViewModel::class.java]
+        compose.waitAdvancingClock { provider.requests.any { it.endsWith("get_simple_data_table") } }
+        assertTrue("offered before the catch-up is read", vm.menuActions().none { it.label == "Resume from last played" })
+        listing.release()
         compose.waitAdvancingClock { vm.menuActions().any { it.label == "Resume from last played" } }
         compose.runOnUiThread {
             vm.openMore()

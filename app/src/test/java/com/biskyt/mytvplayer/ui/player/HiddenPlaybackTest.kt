@@ -40,11 +40,15 @@ class HiddenPlaybackTest {
 
     @Test
     fun `catch-up left while its listing loads stays stopped, and on coming back starts at the programme`() {
-        provider.catchupDelayMs = 1_500
+        // The listing is asked for, and held until the app is left.
+        val listing = provider.hold()
+        provider.onCatchup = listing::untilReleased
         val vm = CatchupPlayerViewModel(app.container, app, Screen.CatchupPlayer(playlistId, 101))
         try {
+            compose.waitAdvancingClock { provider.requests.any { it.endsWith("get_simple_data_table") } }
             vm.onAppHidden()
-            // The listing arrives (in real time) and the programme on now is opened.
+            listing.release()
+            // The listing arrives and the programme on now is opened.
             compose.waitAdvancingClock { vm.engine?.player?.currentMediaItem != null }
             compose.idleFrames()
             assertEquals("nothing loading in the background", Player.STATE_IDLE, vm.engine!!.player.playbackState)
