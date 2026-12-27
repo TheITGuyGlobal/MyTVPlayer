@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.67.5
+
+- A series shows every season that has episodes.
+
 ## 1.67.4
 
 - The series page shows how many episodes each season has, over its episode list.

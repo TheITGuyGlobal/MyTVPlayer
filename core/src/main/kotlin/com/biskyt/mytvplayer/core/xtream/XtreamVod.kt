@@ -194,10 +194,10 @@ internal fun JsonElement.toSeriesDetails(): SeriesDetails? {
             badges = MediaLabels.of(info?.obj("video"), info?.obj("audio"))
         )
     }.sortedWith(compareBy({ it.season }, { it.number }))
-    // Some panels list no seasons, only episodes: derive them.
-    val allSeasons = seasons.ifEmpty { episodes.map { it.season }.distinct().map { SeasonInfo(it, null) } }
-        .filter { s -> episodes.any { it.season == s.number } }
-        .distinctBy { it.number } // some panels list a season twice
-        .sortedBy { it.number }
+    // The seasons are those that the episodes are in, in the episodes' order. The panel's own list gives only their
+    // names. Some panels list no seasons. Some list a season twice: its first name counts. Some leave out a season
+    // that has episodes: it had no button on the series page (the owner's provider, 2026-12-27).
+    val allSeasons = episodes.map { it.season }.distinct()
+        .map { number -> SeasonInfo(number, seasons.firstOrNull { it.number == number }?.name) }
     return SeriesDetails(o.obj("info").toDetails(), allSeasons, episodes)
 }
