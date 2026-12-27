@@ -83,8 +83,11 @@ fun ComposeTestRule.waitForText(text: String, stepMs: Long = 0) = try {
 fun ComposeTestRule.waitForEnabled(text: String) =
     waitAdvancingClock { onAllNodes(hasText(text) and hasClickAction() and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
 
-/** What's on screen, for a wait that timed out: every window, as a side panel is one of its own. */
-fun ComposeTestRule.screen(): String = onAllNodes(isRoot(), useUnmergedTree = true).printToString()
+/**
+ * What is on screen, for a wait that timed out: every window, as a side panel is one of its own. It prints all of
+ * each window: for a list of nodes, the default prints only the top node of each.
+ */
+fun ComposeTestRule.screen(): String = onAllNodes(isRoot(), useUnmergedTree = true).printToString(maxDepth = Int.MAX_VALUE)
 
 /** What every other thread is doing (the top of its stack), for a wait that timed out. */
 fun otherThreads(): String = Thread.getAllStackTraces().filterKeys { it.isAlive && it != Thread.currentThread() }.entries

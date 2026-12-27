@@ -67,6 +67,12 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
     /** Live streams that connect but then send next to nothing (a few bytes a second), never enough to play. */
     var streamsTrickle = false
 
+    /**
+     * Catch-up streams that do the same. Without it, and with no [catchupFile], the reply to a catch-up stream is not a
+     * stream. Its load then fails a moment after it starts: too soon for a test of what shows during the load.
+     */
+    var catchupTrickles = false
+
     /** Films whose server answers "OK" with an empty file, as a provider does for a copy it no longer has. */
     var emptyFilms = false
 
@@ -149,18 +155,20 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
         catchupReply(request)?.let { return it }
         val path = request.requestUrl!!.encodedPath
         val live = path.startsWith("/live/")
+        if (catchupTrickles && path.startsWith("/timeshift/")) return trickle()
         if (!live && !path.startsWith("/movie/")) return null
         return when {
-            streamsTrickle && live ->
-                // MPEG-TS sync bytes: the player takes it for a transport stream and waits for more, never getting a picture.
-                MockResponse().setBody(Buffer().write(ByteArray(10_000) { 0x47 }))
-                    .throttleBody(1, 200, java.util.concurrent.TimeUnit.MILLISECONDS)
+            streamsTrickle && live -> trickle()
             emptyFilms && !live -> MockResponse().setBody("")
             silentFilms && !live -> MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
             liveTsFails && live && path.endsWith(".ts") -> MockResponse().setResponseCode(500)
             else -> null
         }
     }
+
+    /** A reply of MPEG-TS sync bytes, 5 each second: the player takes it for a transport stream, waits for more, and gets no picture. */
+    private fun trickle() = MockResponse().setBody(Buffer().write(ByteArray(10_000) { 0x47 }))
+        .throttleBody(1, 200, java.util.concurrent.TimeUnit.MILLISECONDS)
 
     /** The address of an image served at /art/<name>. */
     fun art(name: String) = "${url}art/$name"

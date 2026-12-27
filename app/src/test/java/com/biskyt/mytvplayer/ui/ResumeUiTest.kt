@@ -14,7 +14,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mytvplayer.core.player.RemoteKey
 import com.biskyt.mytvplayer.data.ChannelFilter
-import com.biskyt.mytvplayer.data.ChoiceKinds
 import com.biskyt.mytvplayer.testutil.FakeProvider
 import com.biskyt.mytvplayer.testutil.Navigators
 import com.biskyt.mytvplayer.testutil.TestApp
@@ -85,12 +84,13 @@ class ResumeUiTest {
         return ViewModelProvider(navigator.current)[PlayerViewModel::class.java]
     }
 
-    /** Until the channel counts as watched, not passed over: it is then on "Recently watched". */
+    /**
+     * Waits until the channel counts as watched, not passed over. The player notes that, then saves the channel as the
+     * last one played: the wait is for the save. The player writes the "Recently watched" entry before it notes that,
+     * so a wait for the entry can end too soon. The player then keeps no moment.
+     */
     private fun waitUntilWatched(streamId: Long = 101) {
-        compose.waitAdvancingClock(stepMs = 500) {
-            runBlocking { app.container.db.choices().get(playlistId, ChoiceKinds.RECENT, listOf(streamId.toString())) }.isNotEmpty()
-        }
-        compose.waitForIdle()
+        compose.waitAdvancingClock(stepMs = 500) { runBlocking { app.container.settings.current().lastChannelId } == streamId }
     }
 
     /** The stream in these tests never plays: this says that it showed a picture. */
