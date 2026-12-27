@@ -223,6 +223,9 @@ class PlayerViewModel(c: AppContainer, appContext: Context, private val screen: 
         c.appScope.launch { c.settings.rememberStreamFormat(screen.playlistId, playingIn) }
     }
 
+    /** Live TV is refused too for a while after a catch-up stream. At any other time, a refusal is the channel's or the login's. */
+    override fun refusalPasses() = client != null && c.catchup.askedLately(screen.playlistId)
+
     /** A provider channel starts again in its usual format (then the other); anything else as before. */
     override fun retry() {
         val ch = channel

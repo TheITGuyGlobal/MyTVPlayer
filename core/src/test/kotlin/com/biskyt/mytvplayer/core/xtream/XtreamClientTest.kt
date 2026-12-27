@@ -49,7 +49,8 @@ class XtreamClientTest {
     fun `account parses user info and sends credentials`() = runTest {
         server.enqueue(
             MockResponse().setBody(
-                """{"user_info":{"auth":1,"status":"Active","exp_date":"1800000000","max_connections":"2","active_cons":0},"server_info":{}}"""
+                """{"user_info":{"auth":1,"status":"Active","exp_date":"1800000000","max_connections":"2","active_cons":0},
+                   "server_info":{"timezone":"Europe/Amsterdam","timestamp_now":1798389151,"time_now":"2026-12-27 17:32:31"}}"""
             )
         )
         val account = client.account()
@@ -57,6 +58,7 @@ class XtreamClientTest {
         assertEquals(1_800_000_000L, account.expiresAtEpochSec)
         assertEquals(2, account.maxConnections)
         assertEquals(0, account.activeConnections)
+        assertEquals(3_600_000L, account.clockOffsetMs)
         val url = server.takeRequest().requestUrl!!
         assertEquals("user one", url.queryParameter("username"))
         assertEquals("p@ss", url.queryParameter("password"))

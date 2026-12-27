@@ -47,6 +47,26 @@ class CatchupRepository(
         this.skips[playlistId] = skips
     }
 
+    /** A provider's clock as its account gave it ([offsetMs] null: it does not say), read at [at]. */
+    private class ProviderClock(val offsetMs: Long?, val at: Long)
+
+    private val clocks = java.util.concurrent.ConcurrentHashMap<Long, ProviderClock>()
+
+    /** [p]'s clock from its account, asked for once an hour at most; null when the account does not answer. */
+    private suspend fun account(p: PlaylistEntity): ProviderClock? = clocks[p.id]?.takeIf { clock() - it.at in 0 until CLOCK_AGE_MS }
+        ?: playlists.account(p)?.let { ProviderClock(it.clockOffsetMs, clock()) }?.also { clocks[p.id] = it }
+
+    /** When each playlist's provider was last asked for a catch-up stream, while the app runs. */
+    private val asked = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+
+    /** The app asks [playlistId]'s provider for a catch-up stream now. */
+    fun noteAsked(playlistId: Long) {
+        asked[playlistId] = clock()
+    }
+
+    /** Whether that was so short a time ago that a provider with one stream for each account can still refuse another. */
+    fun askedLately(playlistId: Long): Boolean = asked[playlistId]?.let { clock() - it in 0 until HOLD_MS } == true
+
     /** The channel's whole listing (past and coming programmes). Throws XtreamException when the provider fails. */
     suspend fun listing(p: PlaylistEntity, ch: ChannelEntity): CatchupListing {
         val key = "${p.id}:${ch.streamId}"
@@ -58,7 +78,13 @@ class CatchupRepository(
         }
         cache[key]?.takeIf { clock() - it.at < MAX_AGE_MS }?.let { return it.listing }
         val provider = withUserXtreamErrors { playlists.client(p).catchupListing(ch.streamId) }
-        return filled(p, ch, provider.programmes).also { cache.put(key, Cached(it, clock())) }
+        // Its addresses use the provider's own clock. A channel with no listing does not tell it, so the account does:
+        // taken as UTC, a provider an hour ahead played from an hour too early (the owner's provider, 2026-12-27).
+        val clockOf = if (provider.hasClock) null else account(p)
+        return filled(p, ch, provider.programmes).copy(accountOffsetMs = clockOf?.offsetMs).also {
+            // Not kept when the account did not answer: the next look asks again.
+            if (provider.hasClock || clockOf != null) cache.put(key, Cached(it, clock()))
+        }
     }
 
     /** [provider]'s programmes, with the times it leaves out filled from the guide and with slots. */
@@ -113,5 +139,10 @@ class CatchupRepository(
         const val DAY_MS = 24 * 3_600_000L
         private const val CACHE_CHANNELS = 16
         private const val MAX_AGE_MS = 10 * 60_000L
+
+        private const val CLOCK_AGE_MS = 3_600_000L
+
+        /** The longest that a provider refused other streams after it gave out a catch-up address (136 s), and a little more. */
+        private const val HOLD_MS = 150_000L
     }
 }

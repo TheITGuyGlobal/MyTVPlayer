@@ -20,6 +20,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DecoderReuseEvaluation
@@ -38,6 +39,8 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import com.biskyt.mytvplayer.R
@@ -166,6 +169,23 @@ class PlaybackEngine(
     /** How far into its file the part that plays (see [play]'s fromByte) really starts, once its first bytes were read. */
     fun partOffsetMs(): Long? = filePart.times?.offsetAt(filePart.from)
 
+    /** The stream is a provider's catch-up (see [answersPolicy]). */
+    @Volatile private var catchupFile = false
+
+    /**
+     * The player asks up to four times before it reports a failure. Not for a catch-up stream that the server refuses
+     * (401) or does not have (404): a provider that allows one stream counts the first request as that stream, and
+     * refuses the others, so its real answer was lost (the owner's trial, 2026-12-27).
+     */
+    private val answersPolicy = object : DefaultLoadErrorHandlingPolicy() {
+        override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+            val status = (info.exception as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+            // Only the first request, from the file's start: a later one can fail for a moment.
+            val first = catchupFile && info.loadEventInfo.dataSpec.position == 0L
+            return if (first && (status == HTTP_REFUSED || status in HTTP_GONE)) C.TIME_UNSET else super.getRetryDelayMsFor(info)
+        }
+    }
+
     val player: ExoPlayer = ExoPlayer.Builder(context, renderersForTests ?: renderersFactory())
         .setTrackSelector(AudioTrackSelector(context))
         .setLoadControl(loadControl(settings.bufferSize))
@@ -177,7 +197,7 @@ class PlaybackEngine(
                     .setTsExtractorFlags(
                         DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
                     )
-            )
+            ).setLoadErrorHandlingPolicy(answersPolicy)
         )
         .setAudioAttributes(MOVIE, true)
         .setHandleAudioBecomingNoisy(true)
@@ -460,6 +480,7 @@ class PlaybackEngine(
         } else {
             redirects.clear()
             filePart.whole(Uri.parse(url), fileTimes)
+            catchupFile = fileTimes
             subtitlesApplied = false
             // A track chosen on the last stream mustn't carry over (or quietly match a different one on this).
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()

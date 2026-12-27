@@ -82,6 +82,7 @@
     <string name="player_failure_live">This channel isn\'t playing right now. Try again later or pick another channel.</string>
     <string name="player_failure_vod">This can\'t be played right now. Try again later.</string>
     <string name="player_failure_catchup">This can\'t be replayed right now. Try again later.</string>
+    <string name="player_failure_no_recording">This programme has no recording.</string>
     <string name="player_catchup_nothing_to_start_over">There\'s nothing to start over on this channel right now.</string>
     <string name="player_catchup_switching">Switching to catch-up…</string>
     <string name="player_unsupported_format">This uses a stream format MyTVPlayer can\'t play.</string>
@@ -91,6 +92,7 @@
     <string name="player_error_stalled">The stream\'s server sent it too slowly to play. It may be busy.</string>
     <string name="player_error_frozen">The stream\'s picture stopped moving. Its server may have dropped out.</string>
     <string name="player_reconnecting">Reconnecting…</string>
+    <string name="player_waiting_provider">The provider allows one stream at a time.\nWaiting for it to allow this one…</string>
     <string name="player_error_timeout">The stream\'s server didn\'t answer. It may be down or busy.</string>
     <string name="player_error_connection">Couldn\'t connect to the stream\'s server. It may be down, or not reachable from your network.</string>
     <string name="player_error_not_video">The stream\'s address sent something that isn\'t video (such as a web page).</string>
@@ -114,6 +116,9 @@
     <string name="player_error_http_refused">The stream\'s server refused to send it (error %1$d). It may only play in its own country, or only on its own website or app.</string>
     <!-- %1$d: the HTTP error code, e.g. 404 -->
     <string name="player_error_http_gone">The stream isn\'t at its address any more (error %1$d). The channel list may be out of date.</string>
+    <string name="player_error_no_recording">The provider lists catch-up for this channel, but it has no recording from this time (error %1$d).</string>
+    <string name="player_error_no_recording_empty">The provider lists catch-up for this channel, but it sent an empty recording for this time.</string>
+    <string name="player_error_one_stream">The provider still refuses the stream (error %1$d). It can allow only one stream at a time: check that no other device uses this account.</string>
     <!-- %1$d: the HTTP error code, e.g. 503 -->
     <string name="player_error_http_server">The stream\'s server has a problem (error %1$d). It may be down for now.</string>
     <!-- %1$d: the HTTP error code -->

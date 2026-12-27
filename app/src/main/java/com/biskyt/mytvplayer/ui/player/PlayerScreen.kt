@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -285,13 +286,23 @@ private fun BoxScope.ControlsOverlay(
 /** The settings, for the phone's controls (their skip times, statuses and clock): read from the player's one collector. */
 internal val LocalPlayerSettings = staticCompositionLocalOf<State<Settings?>> { mutableStateOf(null) }
 
-/** "Loading…" while a stream loads; "Reconnecting…" while one that failed opens again, over its last picture. */
+/**
+ * "Loading…" while a stream loads; "Reconnecting…" while one that failed opens again, over its last picture; and why the
+ * picture waits while the provider gives the account no other stream yet.
+ */
 @Composable
 private fun WaitingLabel(vm: PlaybackViewModel, modifier: Modifier) {
-    if ((vm.buffering || vm.reconnecting) && vm.error == null) {
+    if ((vm.buffering || vm.reconnecting || vm.waitingForProvider) && vm.error == null) {
         Text(
-            stringResource(if (vm.reconnecting) R.string.player_reconnecting else R.string.common_loading),
+            stringResource(
+                when {
+                    vm.waitingForProvider -> R.string.player_waiting_provider
+                    vm.reconnecting -> R.string.player_reconnecting
+                    else -> R.string.common_loading
+                }
+            ),
             style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
             modifier = modifier
         )
     }

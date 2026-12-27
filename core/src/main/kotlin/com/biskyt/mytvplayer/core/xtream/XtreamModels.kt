@@ -15,7 +15,9 @@ data class XtreamAccount(
     val expiresAtEpochSec: Long?,
     val maxConnections: Int?,
     /** The streams open on the account now, on every device (the panel's `active_cons`). */
-    val activeConnections: Int? = null
+    val activeConnections: Int? = null,
+    /** The provider's clock offset from UTC, which its catch-up addresses use; null when it does not give its time. */
+    val clockOffsetMs: Long? = null
 )
 
 data class XtreamCategory(val id: String, val name: String)
@@ -97,6 +99,19 @@ internal fun JsonElement.toAccount(): XtreamAccount? {
         active = info.str("auth") == "1" && (info.str("status")?.equals("Active", ignoreCase = true) ?: true),
         expiresAtEpochSec = info.long("exp_date"),
         maxConnections = info.int("max_connections"),
-        activeConnections = info.int("active_cons")
+        activeConnections = info.int("active_cons"),
+        clockOffsetMs = (this["server_info"] as? JsonObject)?.clockOffset()
     )
 }
+
+/** The local time beside the epoch one, to the nearest quarter of an hour: the two can be a second apart. */
+private fun JsonObject.clockOffset(): Long? {
+    val local = str("time_now")?.let(::serverLocalMs) ?: return null
+    val epoch = long("timestamp_now")?.times(1000) ?: return null
+    // No place on earth is further from UTC: such a server's times are wrong.
+    return (Math.round((local - epoch) / QUARTER_HOUR_MS) * QUARTER_HOUR_MS.toLong()).takeIf { it in -MOST_OFFSET_MS..MOST_OFFSET_MS }
+}
+
+private const val MOST_OFFSET_MS = 14 * 3_600_000L
+
+private const val QUARTER_HOUR_MS = 900_000.0

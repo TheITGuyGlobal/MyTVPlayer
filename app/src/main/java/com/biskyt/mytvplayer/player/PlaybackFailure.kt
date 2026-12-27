@@ -32,9 +32,20 @@ const val ERROR_CODE_FROZEN = PlaybackException.CUSTOM_ERROR_CODE_BASE + 1
  */
 @OptIn(UnstableApi::class)
 fun isPassing(e: PlaybackException): Boolean {
-    val http = e.causes().firstNotNullOfOrNull { it as? HttpDataSource.InvalidResponseCodeException }
-    return if (http != null) http.responseCode in SERVER_ERRORS || http.responseCode in BUSY else e.errorCode in PASSING
+    val status = httpStatus(e)
+    return if (status != null) status in SERVER_ERRORS || status in BUSY else e.errorCode in PASSING
 }
+
+/** The HTTP status that the stream's server refused it with; null for another kind of failure. */
+@OptIn(UnstableApi::class)
+fun httpStatus(e: PlaybackException): Int? =
+    e.causes().firstNotNullOfOrNull { it as? HttpDataSource.InvalidResponseCodeException }?.responseCode
+
+/** "Not authorised": a refused login, or a provider that gives the account no other stream yet (see RefusalWait). */
+const val HTTP_REFUSED = 401
+
+/** The statuses of a stream that does not exist (any more). */
+val HTTP_GONE = setOf(404, 410)
 
 private val SERVER_ERRORS = 500..599
 private val BUSY = setOf(408, 429)
@@ -118,8 +129,8 @@ private fun rangeReason(http: HttpDataSource.InvalidResponseCodeException): Stri
 private const val RANGE_NOT_SATISFIABLE = 416
 
 private fun httpReason(code: Int) = when (code) {
-    401, 403 -> appString(R.string.player_error_http_refused, code)
-    404, 410 -> appString(R.string.player_error_http_gone, code)
+    HTTP_REFUSED, 403 -> appString(R.string.player_error_http_refused, code)
+    in HTTP_GONE -> appString(R.string.player_error_http_gone, code)
     in SERVER_ERRORS -> appString(R.string.player_error_http_server, code)
     else -> appString(R.string.player_error_http_other, code)
 }

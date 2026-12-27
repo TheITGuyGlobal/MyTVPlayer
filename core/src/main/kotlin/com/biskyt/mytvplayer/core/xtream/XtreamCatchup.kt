@@ -26,11 +26,18 @@ data class CatchupProgramme(
  * local start times beside the epoch ones), so timeshift addresses can be built for any moment without knowing the
  * server's time zone, and across a clock change.
  */
-data class CatchupListing(val programmes: List<CatchupProgramme>) {
+data class CatchupListing(
+    val programmes: List<CatchupProgramme>,
+    /** The provider's offset as its account gives it, for a listing that has no local times. */
+    val accountOffsetMs: Long? = null
+) {
+    /** Whether the listing itself tells the provider's offset. */
+    val hasClock: Boolean get() = programmes.any { it.serverOffsetMs != null }
+
     /** The provider's offset from UTC at [t]: that of the programme then (or the nearest one). */
     fun serverOffsetAt(t: Long): Long =
         (programmes.lastOrNull { it.startMs <= t && it.serverOffsetMs != null } ?: programmes.firstOrNull { it.serverOffsetMs != null })
-            ?.serverOffsetMs ?: 0
+            ?.serverOffsetMs ?: accountOffsetMs ?: 0
 }
 
 private val serverTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
@@ -64,7 +71,7 @@ internal fun JsonElement.toCatchupListing(): CatchupListing {
 }
 
 /** A server-local "2026-10-18 18:00:00" read as if it were UTC, so subtracting the real epoch gives the offset. */
-private fun serverLocalMs(local: String): Long? =
+internal fun serverLocalMs(local: String): Long? =
     runCatching { LocalDateTime.parse(local.trim(), serverTime).toInstant(ZoneOffset.UTC).toEpochMilli() }.getOrNull()
 
 /** [s] decoded from base64, or null when it isn't base64 of text. */

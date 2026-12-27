@@ -118,6 +118,15 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
      */
     var catchupOnce = false
 
+    /** Whether catch-up channels have a listing; an empty one tells nothing of the provider's clock. */
+    var catchupListed = true
+
+    /** What the account's reply has after the user's part: `,"server_info":{…}`. */
+    var serverInfo = ""
+
+    /** The status that the server refuses a stream with, by its path ("/timeshift/…", "/live/…"); null: it does not refuse it. */
+    @Volatile var refuses: (String) -> Int? = { null }
+
     /** The catch-up stream (its provider path) whose requests from inside its file fail (500). */
     @Volatile var catchupFailsInside: String? = null
 
@@ -152,8 +161,9 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
 
     /** A stream's reply set by the options above ([catchupFile], [streamsTrickle], [emptyFilms]...), or null for the usual one. */
     private fun streamReply(request: RecordedRequest): MockResponse? {
-        catchupReply(request)?.let { return it }
         val path = request.requestUrl!!.encodedPath
+        val set = refuses(path)?.let { MockResponse().setResponseCode(it) } ?: catchupReply(request)
+        if (set != null) return set
         val live = path.startsWith("/live/")
         if (catchupTrickles && path.startsWith("/timeshift/")) return trickle()
         if (!live && !path.startsWith("/movie/")) return null
@@ -293,7 +303,7 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
             url.encodedPath.endsWith("get.php") -> MockResponse().setBody(m3u)
             url.queryParameter("action") == null -> MockResponse().setBody(
                 """{"user_info":{"auth":1,"status":"Active","exp_date":"1900000000","max_connections":"$maxConnections",""" +
-                    """"active_cons":$activeConnections}}""",
+                    """"active_cons":$activeConnections}$serverInfo}""",
             )
             url.queryParameter("action") == "get_live_categories" ->
                 MockResponse().setBody(
@@ -354,7 +364,7 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
     /** A catch-up listing, once the test lets it go ([onCatchup]). */
     private fun catchupListingReply(): MockResponse {
         onCatchup()
-        return MockResponse().setBody(catchupListing())
+        return MockResponse().setBody(if (catchupListed) catchupListing() else """{"epg_listings":[]}""")
     }
 
     /** A series' details, once the test lets them go ([onSeriesInfo]). */
