@@ -1,5 +1,6 @@
 package com.biskyt.mytvplayer.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -438,28 +440,38 @@ class PlaylistEditViewModel(private val c: AppContainer, private val id: Long?) 
             message = null
             onSaved(newId)
         } else {
-            // From what's stored now, not when the screen opened: a sync may have recorded something since.
-            val current = c.playlists.get(old.id) ?: old
+            // Another TV deleted it meanwhile (see ProgressSync): it does not come back.
+            val current = c.playlists.get(old.id) ?: return@run onSaved(old.id)
+
+            // From what's stored now, not when the screen opened: a sync may have recorded something since. So only what
+            // the user changed here is written: another TV can have brought a new password meanwhile.
+            fun typed(new: String, was: String, now: String) = if (new == was) now else new
             val updated = current.copy(
-                name = name.ifBlank {
-                    old.name
-                },
-                server = server.trim(),
-                username = username.trim(),
-                password = password,
-                moviesUrl = moviesUrl.trim().ifEmpty { null }.takeIf { old.isM3u },
-                seriesUrl = seriesUrl.trim().ifEmpty { null }.takeIf { old.isM3u }
-            ).withProxy(proxy)
+                name = typed(name.ifBlank { old.name }, old.name, current.name),
+                server = typed(server.trim(), old.server, current.server),
+                username = typed(username.trim(), old.username, current.username),
+                password = typed(password, old.password, current.password),
+                moviesUrl = typed(moviesUrl.trim(), old.moviesUrl.orEmpty(), current.moviesUrl.orEmpty()).ifEmpty {
+                    null
+                }.takeIf { old.isM3u },
+                seriesUrl = typed(seriesUrl.trim(), old.seriesUrl.orEmpty(), current.seriesUrl.orEmpty()).ifEmpty {
+                    null
+                }.takeIf { old.isM3u }
+            ).withProxy(if (proxy == old.proxy) current.proxy else proxy)
             c.playlists.update(updated)
-            val loginChanged = updated.server != old.server || updated.username != old.username || updated.password != old.password
-            if (loginChanged || updated.proxy != old.proxy) {
+            val loginChanged =
+                updated.server != current.server || updated.username != current.username || updated.password != current.password
+            if (loginChanged || updated.proxy != current.proxy) {
                 c.sync.refresh(old.id)
-            } else if (updated.moviesUrl != old.moviesUrl || updated.seriesUrl != old.seriesUrl) {
+            } else if (updated.moviesUrl != current.moviesUrl || updated.seriesUrl != current.seriesUrl) {
                 c.sync.refreshVod(old.id)
             }
             onSaved(old.id)
         }
     }
+
+    /** Whether a delete also takes the playlist off the user's other TVs. */
+    val syncsPlaylists: Boolean get() = c.progressSync.syncsPlaylists
 
     /** [onDeleted] is told whether any playlist is left. The playlist's lists and guide go in the background. */
     fun delete(onDeleted: (Boolean) -> Unit) = run {
@@ -607,6 +619,16 @@ fun PlaylistEditScreen(id: Long?, firstRun: Boolean) {
 @Composable
 private fun EditButtons(vm: PlaylistEditViewModel, id: Long?, firstRun: Boolean) {
     val nav = LocalNavigator.current
+    var asking by remember { mutableStateOf(false) }
+    // After "Keep it", the remote is on Delete again.
+    var kept by remember { mutableIntStateOf(0) }
+    val delete = { vm.delete { any -> nav.reset(if (any) Screen.Home else Screen.Welcome) } }
+    if (asking) {
+        return ConfirmDelete(delete) {
+            asking = false
+            kept++
+        }
+    }
     ButtonRow {
         PillButton(
             stringResource(
@@ -630,9 +652,30 @@ private fun EditButtons(vm: PlaylistEditViewModel, id: Long?, firstRun: Boolean)
         if (id != null) {
             // Apart from the others on a TV. On a touch screen, where the buttons wrap, a gap could start a line.
             if (LocalFormFactor.current.isTv) Box(Modifier.width(40.dp))
-            PillButton(stringResource(R.string.settings_playlist_delete), {
-                vm.delete { any -> nav.reset(if (any) Screen.Home else Screen.Welcome) }
-            })
+            PillButton(
+                stringResource(R.string.settings_playlist_delete),
+                { if (vm.syncsPlaylists) asking = true else delete() },
+                if (kept >
+                    0
+                ) {
+                    rememberFirstFocus(kept)
+                } else {
+                    Modifier
+                }
+            )
+        }
+    }
+}
+
+/** Asks before a delete that reaches the user's other TVs too (see ProgressSync). */
+@Composable
+private fun ConfirmDelete(delete: () -> Unit, cancel: () -> Unit) {
+    BackHandler(onBack = cancel)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.settings_playlist_delete_everywhere), style = MaterialTheme.typography.titleMedium)
+        ButtonRow {
+            PillButton(stringResource(R.string.settings_playlist_keep), cancel, rememberFirstFocus(), primary = true)
+            PillButton(stringResource(R.string.settings_playlist_delete), delete)
         }
     }
 }

@@ -1534,6 +1534,15 @@ interface SyncChoiceDao {
     @Query("SELECT * FROM sync_choice WHERE playlistId = :pid AND kind = :kind AND itemId IN (:ids)")
     suspend fun get(pid: Long, kind: String, ids: List<String>): List<SyncChoiceEntity>
 
+    @Query("SELECT * FROM sync_choice WHERE playlistId = :pid AND kind = :kind")
+    suspend fun ofPlaylist(pid: Long, kind: String): List<SyncChoiceEntity>
+
+    @Query("SELECT * FROM sync_choice WHERE kind = :kind")
+    suspend fun ofKind(kind: String): List<SyncChoiceEntity>
+
+    @Query("DELETE FROM sync_choice WHERE playlistId = :pid AND kind = :kind AND itemId = :id")
+    suspend fun deleteItem(pid: Long, kind: String, id: String)
+
     /** The value of one item's choice, as it changes (on this TV, or from another one). */
     @Query("SELECT value FROM sync_choice WHERE playlistId = :pid AND kind = :kind AND itemId = :id")
     fun observeValue(pid: Long, kind: String, id: String): Flow<String?>

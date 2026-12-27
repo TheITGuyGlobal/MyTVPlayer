@@ -110,6 +110,7 @@
     <string name="settings_welcome_intro">Ajoutez le service TV auquel vous êtes abonné : identifiants Xtream Codes ou adresse de playlist M3U. Vous pourrez en ajouter d\'autres à tout moment dans Paramètres › Playlists.</string>
     <string name="settings_welcome_add_provider">Ajouter mon fournisseur TV</string>
     <string name="settings_welcome_restore">Restaurer une sauvegarde</string>
+    <string name="settings_welcome_sync">Récupérer les playlists d\'un autre téléviseur</string>
 
     <string name="settings_backup_permission_denied">Sans l\'autorisation d\'accès au stockage, la sauvegarde ne peut pas être enregistrée. Autorisez-la dans les Paramètres de l\'appareil › Applications › MyTVPlayer › Autorisations.</string>
     <string name="settings_backup_saving">Enregistrement…</string>
@@ -208,6 +209,8 @@
     <string name="settings_playlist_save">Enregistrer</string>
     <string name="settings_playlist_test">Tester la connexion</string>
     <string name="settings_playlist_delete">Supprimer la playlist</string>
+    <string name="settings_playlist_delete_everywhere">La playlist sera aussi supprimée sur vos autres téléviseurs qui synchronisent les playlists.</string>
+    <string name="settings_playlist_keep">La garder</string>
     <string name="settings_warn_vpn">Avertir si le VPN n\'est pas connecté</string>
     <string name="settings_warn_vpn_help">Indique dans la barre du haut si Android signale un VPN sur cet appareil. Un VPN configuré sur votre box ou sur un autre appareil ne peut pas être détecté.</string>
     <string name="settings_external_ip">Afficher votre adresse IP externe</string>

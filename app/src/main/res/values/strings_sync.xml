@@ -24,4 +24,6 @@
     <string name="sync_sign_out_help">Turns off the sync and backups in Google Drive on this device. Your backup in Google Drive stays there.</string>
     <string name="sync_copy_code">Copy the code</string>
     <string name="sync_code_copied">Code copied</string>
+    <string name="sync_playlists">Sync playlists too</string>
+    <string name="sync_playlists_help">With their logins. Your Google Drive keeps them without encryption.</string>
 </resources>

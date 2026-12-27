@@ -3,6 +3,7 @@ package com.biskyt.mytvplayer.ui.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
@@ -21,13 +22,23 @@ import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.appViewModel
 import com.biskyt.mytvplayer.ui.common.Muted
 import com.biskyt.mytvplayer.ui.common.SettingRow
+import com.biskyt.mytvplayer.ui.common.Toggle
 import com.biskyt.mytvplayer.ui.common.formatDateTime
 import com.biskyt.mytvplayer.ui.common.rememberFirstFocus
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class SyncViewModel(private val sync: ProgressSync) : ViewModel() {
+class SyncViewModel(
+    private val sync: ProgressSync,
+    /** Whether this TV has a playlist: on the first launch, one can come from another TV. */
+    hasPlaylist: Flow<Boolean> = flowOf(false),
+) : ViewModel() {
+    val hasPlaylist = hasPlaylist.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     val google = GoogleSignIn(sync, viewModelScope)
 
     /** The last sync did not finish. */
@@ -44,6 +55,8 @@ class SyncViewModel(private val sync: ProgressSync) : ViewModel() {
 
     /** In the background: "Last synced" changes when it is done. */
     fun syncNow() = sync.syncSoon(force = true)
+
+    fun setPlaylistsToo(on: Boolean) = sync.setPlaylistsToo(on)
 
     fun stop() = sync.stop()
 
@@ -63,8 +76,19 @@ fun SyncRow() {
  * or sign out.
  */
 @Composable
-fun SyncScreen(vm: SyncViewModel = appViewModel { SyncViewModel(it.progressSync) }) {
+fun SyncScreen(
+    vm: SyncViewModel = appViewModel {
+        SyncViewModel(it.progressSync, it.playlists.observeActive().map { p -> p != null })
+    }
+) {
     val account = vm.account.collectAsState().value ?: return
+    val nav = LocalNavigator.current
+    val hasPlaylist by vm.hasPlaylist.collectAsState()
+    // Opened from the first page, to get the playlists from another TV: that is on once the user has signed in, and Home
+    // shows once they are here.
+    val firstRun = nav.stack.first().screen == Screen.Welcome
+    LaunchedEffect(account.on) { if (firstRun && account.on && !account.playlistsToo) vm.setPlaylistsToo(true) }
+    LaunchedEffect(hasPlaylist) { if (firstRun && hasPlaylist) nav.reset(Screen.Home) }
     val failure by vm.failure.collectAsState()
     SettingsPage(stringResource(R.string.sync_title)) {
         item { Muted(stringResource(R.string.sync_intro), maxLines = 5) }
@@ -89,6 +113,13 @@ private fun LazyListScope.signedIn(vm: SyncViewModel, account: SyncAccount.State
         }
     }
     item { SettingRow(stringResource(R.string.sync_now), null, { vm.syncNow() }, rememberFirstFocus(once = true)) }
+    item {
+        SettingRow(
+            stringResource(R.string.sync_playlists),
+            stringResource(R.string.sync_playlists_help),
+            { vm.setPlaylistsToo(!account.playlistsToo) }
+        ) { Toggle(account.playlistsToo) }
+    }
     item { SettingRow(stringResource(R.string.sync_stop), stringResource(R.string.sync_stop_help), { vm.stop() }) }
     signOut(vm)
 }

@@ -24,4 +24,6 @@
     <string name="sync_sign_out_help">Desactiva la sincronización y las copias en Google Drive en este dispositivo. Tu copia en Google Drive se conserva.</string>
     <string name="sync_copy_code">Copiar el código</string>
     <string name="sync_code_copied">Código copiado</string>
+    <string name="sync_playlists">Sincronizar también las listas</string>
+    <string name="sync_playlists_help">Con sus accesos. Tu Google Drive los guarda sin cifrar.</string>
 </resources>

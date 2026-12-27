@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.68.0
+
+- Sync between TVs can now include your playlists, with their logins (Settings › Sync between TVs, off by default).
+- A new TV can get its playlists from another TV on the first page.
+
 ## 1.67.6
 
 - Catch-up says when the provider has no recording of a programme.

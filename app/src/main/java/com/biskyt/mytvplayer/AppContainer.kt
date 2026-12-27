@@ -51,7 +51,9 @@ import com.biskyt.mytvplayer.data.LauncherTarget
 import com.biskyt.mytvplayer.data.ParentalRepository
 import com.biskyt.mytvplayer.data.PersonRepository
 import com.biskyt.mytvplayer.data.PlaylistCopy
+import com.biskyt.mytvplayer.data.PlaylistLog
 import com.biskyt.mytvplayer.data.PlaylistRepository
+import com.biskyt.mytvplayer.data.PlaylistsTaken
 import com.biskyt.mytvplayer.data.ProgrammeBatch
 import com.biskyt.mytvplayer.data.ProgressSync
 import com.biskyt.mytvplayer.data.ProxyMonitor
@@ -62,6 +64,7 @@ import com.biskyt.mytvplayer.data.SimilarRepository
 import com.biskyt.mytvplayer.data.SyncAccount
 import com.biskyt.mytvplayer.data.SyncManager
 import com.biskyt.mytvplayer.data.SyncedChoices
+import com.biskyt.mytvplayer.data.SyncedPlaylists
 import com.biskyt.mytvplayer.data.TmdbRepository
 import com.biskyt.mytvplayer.data.UpdatePriority
 import com.biskyt.mytvplayer.data.UpdateStatsStore
@@ -153,8 +156,15 @@ class AppContainer(context: Context, launcherWriter: LauncherWriter = TvLauncher
         appScope,
         { token -> DriveStore(http, token) },
         choices = { syncedChoices },
-        onChoices = { pid, reload -> sync.refreshFor(pid, reload.types, reload.guides, reload.rematch) }
+        onChoices = { pid, reload -> sync.refreshFor(pid, reload.types, reload.guides, reload.rematch) },
+        playlistTarget = { syncedPlaylists }
     )
+
+    /** Another TV deleted this TV's last playlist: the first page shows again (see AppRoot). */
+    val lastPlaylistGone = MutableStateFlow(false)
+
+    /** Keeps the user's changes to the playlists for the sync between TVs. */
+    private val playlistLog = PlaylistLog(db, progressSync, { progressSync.syncsPlaylists })
 
     /** Keeps the user's changes for the sync between TVs. */
     private val choiceLog = ChoiceLog(db, progressSync)
@@ -195,7 +205,17 @@ class AppContainer(context: Context, launcherWriter: LauncherWriter = TvLauncher
         programmeReads = { together -> ProgrammeBatch.reads(context, together && PlaybackEngine.openCount == 0) }
     )
     val categoryStore = CategoryStore(db, choiceLog)
-    val playlists = PlaylistRepository(db, http, settings, epg, context.cacheDir.resolve("playlists"), categoryStore, proxies, serverSlots)
+    val playlists = PlaylistRepository(
+        db,
+        http,
+        settings,
+        epg,
+        context.cacheDir.resolve("playlists"),
+        categoryStore,
+        proxies,
+        serverSlots,
+        playlistLog
+    )
     val channels = ChannelRepository(db, choiceLog)
 
     /**
@@ -211,6 +231,17 @@ class AppContainer(context: Context, launcherWriter: LauncherWriter = TvLauncher
     // When playback stops (or the user forgets something), Continue watching goes to the TV's home screen at once (the
     // owner, 2026-11-15), not once changes settle. While that is off, only the setting is read.
     val vod = VodRepository(db, playlists, categoryStore, progressSync, choiceLog, { launcherSync.playbackStopped() }, serverSlots)
+    private val syncedPlaylists by lazy { SyncedPlaylists(db, playlistLog, playlists, onDone = ::playlistsTaken) }
+
+    /** The sync took playlists from another TV: only the one in use downloads now, another one when it is switched to. */
+    private fun playlistsTaken(taken: PlaylistsTaken) {
+        if (taken.removed) clearPlaylistRemains()
+        appScope.launch {
+            if (taken.removed && playlists.allIds().isEmpty()) lastPlaylistGone.value = true
+            settings.current().activePlaylistId.takeIf { it in taken.refresh }?.let { sync.refresh(it) }
+        }
+    }
+
     private val syncedChoices by lazy { SyncedChoices(db, channels, vod, categoryStore, parental, epg) }
     val favourites = Favourites(appScope, settings, channels, vod)
 

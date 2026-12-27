@@ -64,7 +64,8 @@ Google Drive. The app needs a Google OAuth client for this. Without one, the app
    but secrets keep it out of the repository.
 5. **Play Console** › *App content* › *Data safety*: the app now shares "App activity: other actions" (watch progress)
    and the email address, only when the user turns on the sync, sent to the user's own Google Drive, encrypted in
-   transit, and deletable by the user.
+   transit, and deletable by the user. Since 1.68.0, "Sync playlists too" (off by default) also sends the playlists with
+   their logins there: check that the form still covers it.
 
 For a debug build on your own computer, put `google.clientId=...` and `google.clientSecret=...` in `local.properties`.
 
