@@ -193,6 +193,7 @@ class PlayerViewModel(c: AppContainer, appContext: Context, private val screen: 
         // Only remember channels actually watched: zapping past one shouldn't write to storage.
         delay(WATCHED_AFTER_MS)
         c.channels.markWatched(ch.playlistId, ch.streamId)
+        // Before the save of the last channel: ResumeUiTest waits for that save to know that the channel is watched.
         watched = true
         c.settings.update { it.copy(lastChannelId = ch.streamId) }
     }

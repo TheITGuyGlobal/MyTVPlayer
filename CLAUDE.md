@@ -561,6 +561,10 @@ These are built in already. Keep them when changing the areas they cover.
     counts in its own way (the owner: MyPlexPlayer "will be able to get better counts, as the server already provides
     them"): here `ShowCounts` and `SeasonCounts` in SeriesStatusLines.kt, from the playlist and TMDB.
   - A screen reader gets one text for each label ("3 of 6 seasons"), which the tests read too (`SeriesCountsUiTest`).
+  - A series' seasons are those that its episodes are in (1.67.5, the owner's provider, 2026-12-27: "1 / 2 seasons"
+    and "22 / 23 episodes" beside one season button). The provider's own list of seasons named only season 1.
+    `toSeriesDetails` (core) took the seasons from that list, so season 2's ten episodes had no button. The list now
+    gives only the names. A season in the list that has no episodes still gets no button.
 - **Scroll bars** (1.65.0, the owner, 2026-12-23): the lists of Settings › Categories have one (`ui/common/ScrollBar.kt`,
   `Modifier.scrollBar`), always there while the list does not fit, to show how long the list is.
 - **The app that plays trailers** (1.66.0, the owner, 2026-12-23; `ui/common/TrailerApps.kt`): Settings › Misc ›

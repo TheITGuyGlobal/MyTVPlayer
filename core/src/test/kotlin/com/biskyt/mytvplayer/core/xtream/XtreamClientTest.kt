@@ -286,6 +286,24 @@ class XtreamClientTest {
     }
 
     @Test
+    fun `a season that the provider's list of seasons leaves out is still a season`() = runTest {
+        // The owner's provider, 2026-12-27: the list named only season 1, the episodes had seasons 1 and 2, and the
+        // series page had no button for season 2. A season in the list with no episodes is not one. A season listed
+        // twice counts one time, with its first name.
+        server.enqueue(
+            MockResponse().setBody(
+                """{"seasons":[{"season_number":1,"name":"Season 1"},{"season_number":1,"name":"Again"},{"season_number":3,"name":"Empty"}],
+                   "info":{},
+                   "episodes":{"1":[{"id":"1","episode_num":1},{"id":"2","episode_num":2}],
+                               "2":[{"id":"3","episode_num":1}]}}"""
+            )
+        )
+        val s = client.seriesDetails(77)
+        assertEquals(listOf(1 to "Season 1", 2 to null), s.seasons.map { it.number to it.name })
+        assertEquals(listOf(1, 1, 2), s.episodes.map { it.season })
+    }
+
+    @Test
     fun `stream urls for each kind`() {
         assertTrue(client.movieUrl(5, "mkv").endsWith("/movie/user%20one/p%40ss/5.mkv"))
         assertTrue(client.episodeUrl(6, "mp4").endsWith("/series/user%20one/p%40ss/6.mp4"))
