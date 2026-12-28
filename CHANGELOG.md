@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.69.0
+
+- A switch to another playlist updates it only when its last update was more than 12 hours ago.
+- Each device can use the playlists' proxies always, at home only, or never (Settings › Misc).
+
 ## 1.68.0
 
 - Sync between TVs can now include your playlists, with their logins (Settings › Sync between TVs, off by default).

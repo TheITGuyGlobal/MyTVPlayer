@@ -299,4 +299,14 @@
     <string name="settings_rematched">%1$s reassociado</string>
     <string name="settings_copy_counts">Canais: %1$d · Filmes: %2$d · Séries: %3$d · Progresso: %4$d</string>
     <string name="settings_copy_not_found">Não encontrado: %1$s</string>
+    <string name="settings_proxy_use">Usar os proxies das playlists</string>
+    <string name="settings_proxy_use_help">Só neste dispositivo. As playlists mantêm seus proxies, então seus outros dispositivos continuam a usá-los.</string>
+    <string name="settings_proxy_use_always">Sempre</string>
+    <string name="settings_proxy_use_home">Só em casa</string>
+    <string name="settings_proxy_use_never">Nunca</string>
+    <string name="settings_home_network">Rede de casa</string>
+    <string name="settings_home_network_here">Você está nela agora.</string>
+    <string name="settings_home_network_other">Você está em outra rede agora. Selecione isto para torná-la sua rede de casa.</string>
+    <string name="settings_home_network_none">Você não está em uma rede Wi-Fi ou a cabo agora.</string>
+    <string name="settings_home_network_unset">Ainda não definida: os proxies são sempre usados. Selecione isto quando estiver em casa.</string>
 </resources>

@@ -367,4 +367,14 @@
     <string name="settings_rematched">%1$s re-matched</string>
     <string name="settings_copy_counts">Channels: %1$d · Movies: %2$d · Series: %3$d · Watch status: %4$d</string>
     <string name="settings_copy_not_found">Not found: %1$s</string>
+    <string name="settings_proxy_use">Use the playlists\' proxies</string>
+    <string name="settings_proxy_use_help">On this device only. The playlists keep their proxies, so your other devices still use them.</string>
+    <string name="settings_proxy_use_always">Always</string>
+    <string name="settings_proxy_use_home">At home only</string>
+    <string name="settings_proxy_use_never">Never</string>
+    <string name="settings_home_network">Home network</string>
+    <string name="settings_home_network_here">You are on it now.</string>
+    <string name="settings_home_network_other">You are on another network now. Select this to make it your home network.</string>
+    <string name="settings_home_network_none">You are not on Wi-Fi or a cable network now.</string>
+    <string name="settings_home_network_unset">Not set yet, so the proxies are always used. Select this while you are at home.</string>
 </resources>

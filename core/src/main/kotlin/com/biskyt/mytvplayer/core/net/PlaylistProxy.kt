@@ -116,10 +116,21 @@ internal object SocksLogins : Authenticator() {
  * One client for each proxy, made once, so that each keeps its connections. Without a proxy: [base] itself. Only the
  * last few are kept: one tried with Check proxy, or one changed, does not stay in memory.
  */
-class ProxyClients(private val base: OkHttpClient) {
+class ProxyClients(
+    private val base: OkHttpClient,
+    /** Whether this device uses proxies now: asked for each request. */
+    private val inUse: () -> Boolean = { true },
+) {
     private val clients = ConcurrentHashMap<ProxySettings, OkHttpClient>()
 
-    fun forProxy(proxy: ProxySettings?): OkHttpClient {
+    /** The client for a playlist with [proxy], as this device uses it now. */
+    fun forProxy(proxy: ProxySettings?): OkHttpClient = if (uses(proxy)) through(proxy) else base
+
+    /** Whether the traffic of a playlist with [proxy] goes through it now. */
+    fun uses(proxy: ProxySettings?): Boolean = proxy != null && proxy.valid && inUse()
+
+    /** The client that goes through [proxy] whatever this device uses, such as to check it. */
+    fun through(proxy: ProxySettings?): OkHttpClient {
         if (proxy == null || !proxy.valid) return base
         // Java's SOCKS code asks the process-wide Authenticator for the login: OkHttp has no setting for it.
         if (proxy.type == ProxyType.SOCKS) SocksLogins.set(proxy)

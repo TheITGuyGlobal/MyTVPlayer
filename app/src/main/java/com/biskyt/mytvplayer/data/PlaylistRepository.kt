@@ -83,6 +83,9 @@ class PlaylistRepository(
 
     suspend fun get(id: Long): PlaylistEntity? = playlists.get(id)
 
+    /** An update of [id] did not run, or was cut short: it is due the next time that the playlist is used. */
+    suspend fun setDue(id: Long) = playlists.setLastSync(id, 0)
+
     suspend fun allIds(): List<Long> = playlists.all().map { it.id }
 
     fun client(p: PlaylistEntity) = client(p.server, p.username, p.password, p.proxy)
@@ -95,7 +98,7 @@ class PlaylistRepository(
      * answers with another address.
      */
     suspend fun checkProxy(proxy: ProxySettings): ProxyCheck =
-        ProxyCheck.run({ IpLookup(fresh(http)).lookup() }, { IpLookup(fresh(proxies.forProxy(proxy))).lookup() })
+        ProxyCheck.run({ IpLookup(fresh(http)).lookup() }, { IpLookup(fresh(proxies.through(proxy))).lookup() })
 
     /**
      * No pooled connection: one opened before a VPN started would still show the address without it. A limit for the
@@ -276,7 +279,7 @@ class PlaylistRepository(
     private suspend fun store(p: PlaylistEntity, moved: Boolean) = db.withTransaction {
         // Another provider or login: the next refresh reads every list.
         if (moved) db.listSums().forgetPlaylist(p.id)
-        playlists.upsert(p)
+        playlists.upsert(if (moved) p.copy(lastSyncAt = 0) else p)
     }
 
     /**

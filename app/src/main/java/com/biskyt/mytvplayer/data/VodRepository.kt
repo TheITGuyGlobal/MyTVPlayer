@@ -144,6 +144,12 @@ class VodRepository(
     /** Whether the playlist has any movies or series loaded. */
     suspend fun hasTitles(playlistId: Long) = vod.titleCount(playlistId) > 0
 
+    /**
+     * Movies and series not loaded yet (e.g. just updated from a version without them). M3U ones only if never loaded:
+     * with every category unticked there are rightly none.
+     */
+    suspend fun needsFirstLoad(p: PlaylistEntity) = p.hasVod && (!p.isM3u || p.vodFeedHash == null) && !hasTitles(p.id)
+
     fun observeCount(type: String, playlistId: Long) =
         if (type == CAT_MOVIE) vod.observeMovieCount(playlistId) else vod.observeSeriesCount(playlistId)
 

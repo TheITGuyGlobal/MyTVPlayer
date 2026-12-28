@@ -299,4 +299,14 @@
     <string name="settings_rematched">%1$s emparejado</string>
     <string name="settings_copy_counts">Canales: %1$d · Películas: %2$d · Series: %3$d · Progreso: %4$d</string>
     <string name="settings_copy_not_found">No encontrado: %1$s</string>
+    <string name="settings_proxy_use">Usar los proxies de las listas</string>
+    <string name="settings_proxy_use_help">Solo en este dispositivo. Las listas conservan sus proxies, así que tus otros dispositivos los siguen usando.</string>
+    <string name="settings_proxy_use_always">Siempre</string>
+    <string name="settings_proxy_use_home">Solo en casa</string>
+    <string name="settings_proxy_use_never">Nunca</string>
+    <string name="settings_home_network">Red de casa</string>
+    <string name="settings_home_network_here">Estás en ella ahora.</string>
+    <string name="settings_home_network_other">Ahora estás en otra red. Selecciona esto para que sea tu red de casa.</string>
+    <string name="settings_home_network_none">Ahora no estás en una red Wi-Fi ni por cable.</string>
+    <string name="settings_home_network_unset">Aún sin definir: los proxies se usan siempre. Selecciona esto cuando estés en casa.</string>
 </resources>

@@ -99,7 +99,7 @@ class BackupRepository(
                 version = Backup.VERSION,
                 createdAt = System.currentTimeMillis(),
                 // Not the parental controls PIN: a short PIN's hash is easy to undo, and the file isn't private.
-                settings = current.copy(pinHash = ""),
+                settings = current.copy(pinHash = "", homeNetwork = null),
                 playlists = db.playlists().all(),
                 categories = dao.categories(),
                 channels = dao.channelChoices(),
@@ -185,14 +185,16 @@ class BackupRepository(
         // This TV's parental controls PIN stays (backups have none), and with one set, the hide settings too. So does
         // whether this TV shows its cards on its home screen (a phone has none, and it is off unless turned on here),
         // this device's layout (a backup from a TV must not give a phone the TV's layout), whether it is full screen, and
-        // the app that plays trailers here (another device has other apps).
+        // the app that plays trailers here (another device has other apps), and when it uses proxies.
         val restored = backup.settings.copy(
             activePlaylistId = active,
             pinHash = now.pinHash,
             launcherRows = now.launcherRows,
             layout = now.layout,
             fullScreen = now.fullScreen,
-            trailerApp = now.trailerApp
+            trailerApp = now.trailerApp,
+            proxyUse = now.proxyUse,
+            homeNetwork = now.homeNetwork
         )
         settings.update {
             if (now.pinHash.isEmpty()) {

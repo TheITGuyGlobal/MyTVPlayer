@@ -32,6 +32,7 @@ import com.biskyt.mytvplayer.core.sync.GoogleAuth
 import com.biskyt.mytvplayer.core.sync.SyncException
 import com.biskyt.mytvplayer.core.vod.DownloadNames
 import com.biskyt.mytvplayer.core.xtream.CatchupProgramme
+import com.biskyt.mytvplayer.data.AndroidNetworks
 import com.biskyt.mytvplayer.data.BackupFile
 import com.biskyt.mytvplayer.data.BackupRepository
 import com.biskyt.mytvplayer.data.CatchupRepository
@@ -48,6 +49,7 @@ import com.biskyt.mytvplayer.data.HomeRowsReceiver
 import com.biskyt.mytvplayer.data.ImageCalls
 import com.biskyt.mytvplayer.data.LauncherSync
 import com.biskyt.mytvplayer.data.LauncherTarget
+import com.biskyt.mytvplayer.data.LocalNetworks
 import com.biskyt.mytvplayer.data.ParentalRepository
 import com.biskyt.mytvplayer.data.PersonRepository
 import com.biskyt.mytvplayer.data.PlaylistCopy
@@ -56,6 +58,7 @@ import com.biskyt.mytvplayer.data.PlaylistRepository
 import com.biskyt.mytvplayer.data.PlaylistsTaken
 import com.biskyt.mytvplayer.data.ProgrammeBatch
 import com.biskyt.mytvplayer.data.ProgressSync
+import com.biskyt.mytvplayer.data.ProxyChoice
 import com.biskyt.mytvplayer.data.ProxyMonitor
 import com.biskyt.mytvplayer.data.SearchRepository
 import com.biskyt.mytvplayer.data.ServerSlots
@@ -170,11 +173,15 @@ class AppContainer(context: Context, launcherWriter: LauncherWriter = TvLauncher
     private val choiceLog = ChoiceLog(db, progressSync)
     val parental = ParentalRepository(db, settings, appScope, choiceLog)
 
+    /** The Wi-Fi and cable networks that this device is on. Tests give their own. */
+    var localNetworks: LocalNetworks = AndroidNetworks(context)
+    private val proxyChoice = ProxyChoice(settings.settings, { localNetworks }, appScope)
+
     /** One client for each playlist proxy: the playlists, their guides and the player share them. */
-    val proxies = ProxyClients(http)
+    val proxies = ProxyClients(http, proxyChoice::inUse)
 
     /** The same for the player's streams (see [playerClient]). */
-    val playerProxies = ProxyClients(playerClient(http))
+    val playerProxies = ProxyClients(playerClient(http), proxyChoice::inUse)
 
     /**
      * What an update's download waits for first: the first seconds of playback (see PlaybackEngine.updatesWait). Tests
@@ -219,11 +226,13 @@ class AppContainer(context: Context, launcherWriter: LauncherWriter = TvLauncher
     val channels = ChannelRepository(db, choiceLog)
 
     /**
-     * The active playlist's proxy (null: none), read once for the images and the proxy warning. Nothing until the
+     * The active playlist's proxy (null: none, or this device does not use it now), read once for the images and the proxy warning. Nothing until the
      * playlists are read (the images wait for it).
      */
     private val activeProxy =
-        playlists.observeActive().map { it?.proxy }.distinctUntilChanged().shareIn(appScope, SharingStarted.WhileSubscribed(), replay = 1)
+        combine(playlists.observeActive(), proxyChoice.used) { p, used ->
+            p?.proxy.takeIf { used }
+        }.distinctUntilChanged().shareIn(appScope, SharingStarted.WhileSubscribed(), replay = 1)
 
     /** For images: through the active playlist's proxy. Made at the first image, not for a process that loads none. */
     val imageCalls by lazy { ImageCalls(appScope, activeProxy, proxies) }
@@ -238,7 +247,7 @@ class AppContainer(context: Context, launcherWriter: LauncherWriter = TvLauncher
         if (taken.removed) clearPlaylistRemains()
         appScope.launch {
             if (taken.removed && playlists.allIds().isEmpty()) lastPlaylistGone.value = true
-            settings.current().activePlaylistId.takeIf { it in taken.refresh }?.let { sync.refresh(it) }
+            taken.refresh.forEach { sync.refresh(it) }
         }
     }
 

@@ -648,6 +648,21 @@ These are built in already. Keep them when changing the areas they cover.
     - The first page's "Get playlists from another TV" opens the sign-in, which then turns the setting on.
     - Never put a playlist's details in a log: `toString` leaves the login out.
     - The README and `docs/privacy.html` say what goes to Google Drive: change them with it.
+- **When a device uses the proxies** (1.69.0, the owner, 2026-12-28: a phone away from home cannot reach the proxy there, and
+  uses a VPN; `data/ProxyChoice.kt`): Settings › Misc, and under "Sync playlists too", has "Use the playlists' proxies":
+  Always, At home only, or Never.
+  - It is a setting of each device, never synced or restored. The playlist keeps its proxy and syncs it: a sync that left
+    the proxy out would let a phone's change take it from the TVs.
+  - `ProxyClients.forProxy` asks for each request, so everything follows it, also a stream that plays as the phone
+    leaves home. "Check proxy" and the images use `through` (the images follow `ProxyChoice.used`).
+  - The home network is known by its router, subnet, domain and IPv6 routers (core's `HomeNetwork`), not by the Wi-Fi's
+    name, which needs the location permission. One network is kept, set only with its own row; until then the
+    proxies are used.
+  - On the home network, a proxy that does not answer is an error: the app never goes around it there.
+- **A switch of playlist updates only what is out of date** (1.69.0, the owner, 2026-12-28; `SyncManager.switchTo`): 12
+  hours, as when the app opens. Each playlist's lists stay stored. An update asked for while a playlist is not in use, or
+  cut short by a switch, makes it due (`orDue`, `PlaylistRepository.setDue`), so that a change of login or categories
+  still counts at the next switch. One that failed is tried again at the next switch too, while the app runs.
 
 ## Open items (as of 1.1.0, released)
 - **Google Play:** each release uploads the `.aab` to closed testing (`alpha`); set-up is in RELEASING.md. Production is

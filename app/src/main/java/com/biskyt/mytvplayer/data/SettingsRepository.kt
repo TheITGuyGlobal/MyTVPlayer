@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.biskyt.mytvplayer.core.net.HomeNetwork
 import com.biskyt.mytvplayer.core.player.SubtitleMode
 import com.biskyt.mytvplayer.core.ui.AccentPalette
 import com.biskyt.mytvplayer.core.ui.BackdropLevel
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 enum class BufferSize { SMALL, NORMAL, LARGE }
 
@@ -65,6 +67,9 @@ data class Settings(
     val radio: RadioMode = RadioMode.INCLUDE,
     val layout: LayoutMode = LayoutMode.AUTO,
     val trailerApp: TrailerApp = TrailerApp.SYSTEM,
+    /** When this device uses the playlists' proxies, and its home network for [ProxyUse.HOME] (see ProxyChoice). */
+    val proxyUse: ProxyUse = ProxyUse.ALWAYS,
+    val homeNetwork: HomeNetwork? = null,
     val lastChannelId: Long = 0,
     val accent: Int = AccentPalette.DEFAULT,
     val largeText: Boolean = false,
@@ -117,6 +122,8 @@ class SettingsRepository(private val context: Context) {
         val radio = stringPreferencesKey("radio")
         val layout = stringPreferencesKey("layout")
         val trailerApp = stringPreferencesKey("trailer_app")
+        val proxyUse = stringPreferencesKey("proxy_use")
+        val homeNetwork = stringPreferencesKey("home_network")
         val format = stringPreferencesKey("stream_format")
         val startLast = booleanPreferencesKey("start_last")
         val zapUpDown = booleanPreferencesKey("zap_up_down")
@@ -195,6 +202,8 @@ class SettingsRepository(private val context: Context) {
             radio = enumOr(this[K.radio], d.radio),
             layout = enumOr(this[K.layout], d.layout),
             trailerApp = enumOr(this[K.trailerApp], d.trailerApp),
+            proxyUse = enumOr(this[K.proxyUse], d.proxyUse),
+            homeNetwork = this[K.homeNetwork]?.let { runCatching { Json.decodeFromString<HomeNetwork>(it) }.getOrNull() },
             streamFormat = enumOr(this[K.format], d.streamFormat),
             startOnLastChannel = valueOr(K.startLast, d.startOnLastChannel),
             zapWithUpDown = valueOr(K.zapUpDown, d.zapWithUpDown),
@@ -236,6 +245,8 @@ class SettingsRepository(private val context: Context) {
             prefs[K.radio] = s.radio.name
             prefs[K.layout] = s.layout.name
             prefs[K.trailerApp] = s.trailerApp.name
+            prefs[K.proxyUse] = s.proxyUse.name
+            s.homeNetwork.let { if (it == null) prefs.remove(K.homeNetwork) else prefs[K.homeNetwork] = Json.encodeToString(it) }
             prefs[K.format] = s.streamFormat.name
             prefs[K.startLast] = s.startOnLastChannel
             prefs[K.zapUpDown] = s.zapWithUpDown

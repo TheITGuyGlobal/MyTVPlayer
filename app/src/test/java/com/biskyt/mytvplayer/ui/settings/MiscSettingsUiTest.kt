@@ -8,7 +8,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
+import com.biskyt.mytvplayer.core.net.HomeNetwork
 import com.biskyt.mytvplayer.data.LayoutMode
+import com.biskyt.mytvplayer.data.ProxyUse
+import com.biskyt.mytvplayer.testutil.FakeNetworks
 import com.biskyt.mytvplayer.testutil.Navigators
 import com.biskyt.mytvplayer.testutil.TestApp
 import com.biskyt.mytvplayer.testutil.createUiComposeRule
@@ -21,6 +24,7 @@ import com.biskyt.mytvplayer.ui.theme.MyTvTheme
 import com.biskyt.mytvplayer.ui.theme.autoFindsTv
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
@@ -95,5 +99,35 @@ class MiscSettingsUiTest {
         listOf("Radio stations", "Downloads").forEach { text ->
             assertThrows(AssertionError::class.java) { compose.onNode(hasScrollAction()).performScrollToNode(hasText(text)) }
         }
+    }
+
+    @Test
+    fun `At home only asks for the home network, and another one can replace it`() {
+        val networks = FakeNetworks()
+        app.container.localNetworks = networks
+        val home = HomeNetwork("192.168.1.1", "192.168.1.0/24")
+        networks.changes.value = listOf(home)
+        compose.setContent { MyTvTheme { NavHost(remember { navigators.new(Screen.MiscSettings) }) { ScreenContent(it) } } }
+        fun press(row: String) {
+            compose.waitForText("Layout")
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(row))
+            compose.onNode(hasText(row) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        }
+        fun saved() = runBlocking { app.container.settings.current() }
+        press("Use the playlists' proxies")
+        compose.waitAdvancingClock { saved().proxyUse == ProxyUse.HOME }
+        // Not by itself: this can be a hotel.
+        compose.waitForText("Not set yet, so the proxies are always used. Select this while you are at home.")
+        assertEquals(null, saved().homeNetwork)
+        press("Home network")
+        compose.waitAdvancingClock { saved().homeNetwork == home }
+        compose.waitForText("You are on it now.")
+        val other = HomeNetwork("10.0.0.1", "10.0.0.0/8")
+        networks.changes.value = listOf(other)
+        compose.waitForText("You are on another network now. Select this to make it your home network.")
+        press("Home network")
+        compose.waitAdvancingClock { saved().homeNetwork == other }
+        press("Use the playlists' proxies")
+        compose.waitAdvancingClock { saved().proxyUse == ProxyUse.NEVER }
     }
 }

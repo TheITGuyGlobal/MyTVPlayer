@@ -120,6 +120,8 @@ private fun LazyListScope.signedIn(vm: SyncViewModel, account: SyncAccount.State
             { vm.setPlaylistsToo(!account.playlistsToo) }
         ) { Toggle(account.playlistsToo) }
     }
+    // The playlists come with their proxies, which this device may not reach (the owner, 2026-12-28).
+    if (account.playlistsToo) item { ProxyUseRows() }
     item { SettingRow(stringResource(R.string.sync_stop), stringResource(R.string.sync_stop_help), { vm.stop() }) }
     signOut(vm)
 }
