@@ -38,7 +38,6 @@ import com.biskyt.mytvplayer.data.UpdatePriority
 import com.biskyt.mytvplayer.data.VodFilter
 import com.biskyt.mytvplayer.data.db.CAT_MOVIE
 import com.biskyt.mytvplayer.data.db.CAT_SERIES
-import com.biskyt.mytvplayer.data.db.PlaylistEntity
 import com.biskyt.mytvplayer.data.db.VOD_EPISODE
 import com.biskyt.mytvplayer.data.db.VOD_MOVIE
 import com.biskyt.mytvplayer.ui.common.Ambience
@@ -236,7 +235,7 @@ private suspend fun firstScreen(container: AppContainer, s: Settings, safeStart:
     when {
         // Its guides only if out of date: a large guide is read only every few days (see EpgRepository.isOutOfDate).
         playlist.isStale() -> container.sync.refreshAll()
-        needsVod(container, playlist) -> container.sync.refreshVod(playlist.id)
+        container.vod.needsFirstLoad(playlist) -> container.sync.refreshVod(playlist.id)
     }
     // A guide that ends within the hour, also when the playlist is not due an update (see EpgRepository.endsSoon).
     if (!playlist.isStale()) container.sync.updateGuidesThatEndSoon(playlist.id)
@@ -300,12 +299,6 @@ private fun Modifier.guideButton(nav: Navigator, hasPlaylist: Boolean) =
 
 /** The TV guide, opened on top (Back returns to what was there), also by another app (see MainActivity). */
 internal val GUIDE = Screen.Live(guide = true)
-
-/**
- * Movies and series not loaded yet (e.g. just updated from a version without them). M3U ones only if never loaded:
- * with every category unticked there are rightly none.
- */
-private suspend fun needsVod(c: AppContainer, p: PlaylistEntity) = p.hasVod && (!p.isM3u || p.vodFeedHash == null) && !c.vod.hasTitles(p.id)
 
 /**
  * Not while watching something (leaving would stop it), during set-up, or on the live screen (which switches between

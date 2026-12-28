@@ -135,11 +135,12 @@ class PlaybackEngine(
     /** Whether the last reply for [url], read from the start, had no data at all. */
     fun sentNothing(url: String?) = url != null && url == emptyReply
 
-    /** The client of the stream playing now: through its playlist's proxy, if it has one (see [play]). */
-    @Volatile private var client: OkHttpClient = clients.forProxy(null)
+    /** The proxy of the playlist whose stream plays now, if it has one (see [play]). */
+    @Volatile private var proxy: ProxySettings? = null
 
     // OkHttp follows redirects between http and https by itself.
-    private val http = OkHttpDataSource.Factory { request -> client.newCall(request) }
+    // The client is chosen for each request: a phone that leaves home stops using the proxy, also in a stream that plays.
+    private val http = OkHttpDataSource.Factory { request -> clients.forProxy(proxy).newCall(request) }
         .setUserAgent(USER_AGENT)
         .setTransferListener(downloadRate)
 
@@ -473,7 +474,7 @@ class PlaybackEngine(
         stalls.rebufferMs = rebufferMs
         // A film can have long still scenes with no new pictures (a variable frame rate): only its time counts.
         stalls.watchPicture = live
-        client = clients.forProxy(proxy)
+        this.proxy = proxy
         if (fromByte > 0 && url == current) {
             // The same file from another place: its redirect's address and its tracks stay.
             filePart.part(fromByte)

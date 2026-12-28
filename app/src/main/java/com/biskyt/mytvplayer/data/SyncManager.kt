@@ -150,10 +150,26 @@ class SyncManager(
     }
 
     /**
-     * After switching to [playlistId] on the Playlists screen: updates its channels, movies and series (its guides, and
-     * stopping the old one's work, follow the setting: see init).
+     * After switching to [playlistId] on the Playlists screen: updates its channels, movies and series when they are out of
+     * date, as when the app opens (the owner, 2026-12-28: not each time). Each playlist's lists stay stored. Its guides, and
+     * stopping the old one's work, follow the setting: see init.
      */
-    fun switchTo(playlistId: Long): Job = scope.launch { refreshNow(playlistId, Guides.NONE) }
+    fun switchTo(playlistId: Long): Job = scope.launch {
+        guarded(R.string.data_refresh_failed) {
+            // Decided once the work that this switch stopped has ended: it can have made this playlist due.
+            orDue(playlistId) {
+                val p = playlists.get(playlistId)
+                when {
+                    p == null -> Unit
+                    p.isStale() || playlistId in failed -> refreshPlaylist(playlistId, Guides.NONE)
+                    vod.needsFirstLoad(p) -> syncVod(playlistId)
+                }
+            }
+        }
+    }
+
+    /** The playlists whose last update failed, in part or in whole: the next switch to one tries again. */
+    private val failed = ConcurrentHashMap.newKeySet<Long>()
 
     /** After the order of [playlistId]'s guides changed: matches its channels again (see EpgRepository.rematch). */
     suspend fun rematchGuides(playlistId: Long): Result<Map<Long, String>> = attempt(R.string.common_match_failed) {
@@ -169,7 +185,7 @@ class SyncManager(
      */
     suspend fun refreshNow(playlistId: Long, guides: Guides = Guides.ALL): Result<Map<Long, String>> =
         attempt(R.string.data_refresh_failed) {
-            ifInUse(playlistId) { refreshPlaylist(playlistId, guides) }.orEmpty()
+            orDue(playlistId) { refreshPlaylist(playlistId, guides) }.orEmpty()
         }
 
     private suspend fun refreshPlaylist(playlistId: Long, guides: Guides): Map<Long, String> {
@@ -294,7 +310,7 @@ class SyncManager(
     private fun unlessCovered(playlistId: Long, part: Part, @StringRes failure: Int, block: suspend () -> Unit): Job {
         val asked = turns.incrementAndGet()
         return scope.launch {
-            guarded(failure) { ifInUse(playlistId) { if ((started[playlistId to part] ?: 0) < asked) block() } }
+            guarded(failure) { orDue(playlistId) { if ((started[playlistId to part] ?: 0) < asked) block() } }
         }
     }
 
@@ -306,6 +322,22 @@ class SyncManager(
 
     /** The playlist whose work is running now, and that work: a switch to another playlist stops it. */
     @Volatile private var running: Pair<Long, Job>? = null
+
+    /**
+     * [ifInUse] for an update of the lists. Not run, or stopped by a switch, the update is due when the playlist is in use
+     * again: its last one can be from a moment ago, before the change that this one was for.
+     */
+    private suspend fun <T : Any> orDue(playlistId: Long, block: suspend () -> T): T? {
+        var ended = false
+        try {
+            return ifInUse(playlistId, block).also {
+                ended = true
+                if (it == null) playlists.setDue(playlistId)
+            }
+        } finally {
+            if (ended) failed.remove(playlistId) else failed.add(playlistId)
+        }
+    }
 
     /**
      * [block], the work for [playlistId], when it's the playlist in use (null, without running it, for one that isn't:

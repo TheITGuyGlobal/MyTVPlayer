@@ -216,7 +216,7 @@ fun downloadAction(playlistId: Long, start: suspend AppContainer.() -> DownloadN
     val context = LocalContext.current
     val c = context.container
     val on = c.settings.settings.collectAsState(initial = null).value?.downloads == true
-    val proxied by produceState(false, playlistId) { value = c.playlists.get(playlistId)?.proxy != null }
+    val proxied by produceState(false, playlistId) { value = c.proxies.uses(c.playlists.get(playlistId)?.proxy) }
     if (!on) return null
     return ItemAction.Run(
         stringResource(R.string.vod_download),

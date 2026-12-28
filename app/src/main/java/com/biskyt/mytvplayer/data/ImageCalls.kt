@@ -17,12 +17,12 @@ import okhttp3.Request
 
 /**
  * Where images (logos, posters) are fetched from: through the active playlist's proxy, as the rest of its traffic is,
- * and directly without one (the owner, 2026-11-12). Each screen shows the active playlist, so its images are that
+ * and directly without one (the owner, 2026-11-12). [activeProxy] is null also while this device does not use it (see ProxyChoice). Each screen shows the active playlist, so its images are that
  * playlist's.
  */
 class ImageCalls(scope: CoroutineScope, activeProxy: Flow<ProxySettings?>, proxies: ProxyClients) : Call.Factory {
     /** The client for the active playlist's proxy (or none): null until the active playlist is known. */
-    private val client = activeProxy.map { proxies.forProxy(it) }.stateIn(scope, SharingStarted.Eagerly, null)
+    private val client = activeProxy.map { proxies.through(it) }.stateIn(scope, SharingStarted.Eagerly, null)
 
     // Called on the image loader's own threads, so it can wait. At start-up an image waits until the active playlist
     // is known: none goes out directly when the playlist has a proxy. Not known in time, the image fails (and is asked
