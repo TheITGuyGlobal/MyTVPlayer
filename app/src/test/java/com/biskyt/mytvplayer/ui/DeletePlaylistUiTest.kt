@@ -11,6 +11,7 @@ import com.biskyt.mytvplayer.testutil.Navigators
 import com.biskyt.mytvplayer.testutil.TestApp
 import com.biskyt.mytvplayer.testutil.addHomeTv
 import com.biskyt.mytvplayer.testutil.createUiComposeRule
+import com.biskyt.mytvplayer.testutil.focusedText
 import com.biskyt.mytvplayer.testutil.waitAdvancingClock
 import com.biskyt.mytvplayer.testutil.waitForText
 import com.biskyt.mytvplayer.ui.theme.MyTvTheme
@@ -71,6 +72,20 @@ class DeletePlaylistUiTest {
         compose.waitAdvancingClock { left().isEmpty() }
         assertEquals(0, channels())
         assertTrue(runBlocking { db.epg().allSourceIds() }.isEmpty())
+    }
+
+    @Test
+    fun `with another playlist left, a delete goes back to the list of playlists, with no page of the deleted one under it`() {
+        runBlocking { app.container.playlists.add("Second TV", provider.url, "me", "secret") }
+        val navigator = navigators.new(Screen.Live())
+        listOf(Screen.Settings, Screen.Playlists, Screen.PlaylistEdit(playlistId)).forEach(navigator::push)
+        compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
+        compose.waitForText("Delete playlist")
+        compose.onAllNodes(hasText("Delete playlist")).onLast().performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitAdvancingClock { navigator.current.screen == Screen.Playlists }
+        assertEquals(listOf(Screen.Home, Screen.Settings, Screen.Playlists), navigator.stack.map { it.screen })
+        compose.waitAdvancingClock { compose.focusedText().contains("Second TV") }
+        assertEquals(1, runBlocking { app.container.playlists.allIds() }.size)
     }
 
     @Test

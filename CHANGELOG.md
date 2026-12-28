@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.69.2
+
+- A favourite that you move along a long row stays on the screen.
+- After you delete a playlist, the app shows the list of playlists.
+
 ## 1.69.1
 
 - The VPN warning can be off while a proxy is in use ("Only warn when no proxy is in use" in Settings › Misc).
