@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.69.3
+
+- The free UK TV guide updates again.
+
 ## 1.69.2
 
 - A favourite that you move along a long row stays on the screen.
