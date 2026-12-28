@@ -232,7 +232,15 @@ class AppContainer(context: Context, launcherWriter: LauncherWriter = TvLauncher
     private val activeProxy =
         combine(playlists.observeActive(), proxyChoice.used) { p, used ->
             p?.proxy.takeIf { used }
-        }.distinctUntilChanged().shareIn(appScope, SharingStarted.WhileSubscribed(), replay = 1)
+        }.distinctUntilChanged()
+            // No old answer after a stop: the device can have left home since.
+            .shareIn(appScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
+
+    /** Whether the active playlist's traffic goes through a proxy now; null while not known. Followed only while it shows. */
+    val proxyInUse: StateFlow<Boolean?> by lazy {
+        // Followed for 5 s more, so that the warning does not blink from one screen to the next.
+        activeProxy.map { it != null }.stateIn(appScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null)
+    }
 
     /** For images: through the active playlist's proxy. Made at the first image, not for a process that loads none. */
     val imageCalls by lazy { ImageCalls(appScope, activeProxy, proxies) }

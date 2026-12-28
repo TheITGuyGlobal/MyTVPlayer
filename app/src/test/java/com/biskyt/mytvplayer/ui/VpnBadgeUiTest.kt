@@ -9,6 +9,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
+import com.biskyt.mytvplayer.core.net.HomeNetwork
+import com.biskyt.mytvplayer.core.net.ProxySettings
+import com.biskyt.mytvplayer.core.net.ProxyType
+import com.biskyt.mytvplayer.data.ProxyUse
+import com.biskyt.mytvplayer.data.db.withProxy
+import com.biskyt.mytvplayer.testutil.FakeNetworks
 import com.biskyt.mytvplayer.testutil.FakeProvider
 import com.biskyt.mytvplayer.testutil.Navigators
 import com.biskyt.mytvplayer.testutil.TestApp
@@ -44,9 +50,11 @@ class VpnBadgeUiTest {
     private val app = ApplicationProvider.getApplicationContext<TestApp>()
     private val connectivity = app.getSystemService(ConnectivityManager::class.java)
 
+    private var playlistId = 0L
+
     @Before
     fun setUp() = runBlocking<Unit> {
-        app.container.addHomeTv(provider)
+        playlistId = app.container.addHomeTv(provider)
     }
 
     @After
@@ -82,12 +90,48 @@ class VpnBadgeUiTest {
     }
 
     @Test
-    fun `the VPN warning is in the Misc settings, and the external IP setting shows only while it is on, off by default`() {
+    fun `with Only warn when no proxy is in use, the warning shows away from home and not at home`() {
+        val home = HomeNetwork("192.168.1.1", "192.168.1.0/24")
+        val networks = FakeNetworks().apply { changes.value = listOf(home) }
+        app.container.localNetworks = networks
+        runBlocking {
+            val p = app.container.playlists.get(playlistId)!!
+            app.container.db.playlists().upsert(p.withProxy(ProxySettings(ProxyType.HTTP, "proxy.example", 8080)))
+            app.container.settings.update {
+                it.copy(warnVpn = true, warnVpnOnlyWithoutProxy = true, proxyUse = ProxyUse.HOME, homeNetwork = home)
+            }
+        }
+        show()
+        compose.waitAdvancingClock { app.container.proxyInUse.value == true }
+        compose.settle()
+        assertFalse(shown("VPN not connected"))
+        // Out of the house.
+        networks.changes.value = emptyList()
+        compose.waitForText("VPN not connected")
+        compose.waitAdvancingClock { shadowOf(connectivity).networkCallbacks.isNotEmpty() }
+        connectivity.reportNetwork(vpn = true)
+        compose.waitForText("VPN on")
+        // Home again: a VPN that is on still shows.
+        networks.changes.value = listOf(home)
+        compose.waitAdvancingClock { app.container.proxyInUse.value == true }
+        compose.settle()
+        assertTrue(shown("VPN on"))
+        connectivity.reportNetwork(vpn = null)
+        compose.waitAdvancingClock { !shown("VPN on") }
+        assertFalse(shown("VPN not connected"))
+        // A playlist with no proxy, at home: the warning shows.
+        runBlocking { app.container.db.playlists().upsert(app.container.playlists.get(playlistId)!!.withProxy(null)) }
+        compose.waitForText("VPN not connected")
+    }
+
+    @Test
+    fun `the VPN warning is in the Misc settings, and its two options show only while it is on, off by default`() {
         val navigator = navigators.new(Screen.MiscSettings)
         compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
         compose.waitForText("Radio stations")
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Warn if VPN is not connected"))
         assertFalse(shown("Show your external IP address"))
+        assertFalse(shown("Only warn when no proxy is in use"))
         compose.onNode(hasText("Warn if VPN is not connected") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         // The row shows once the setting is saved and read back: scrolling to it before then could miss it (a race,
         // seen when other test JVMs slow this one down).
@@ -98,5 +142,10 @@ class VpnBadgeUiTest {
         assertFalse(runBlocking { app.container.settings.current().showExternalIp })
         compose.onNode(hasText("Show your external IP address") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitAdvancingClock { runBlocking { app.container.settings.current().showExternalIp } }
+        val option = "Only warn when no proxy is in use"
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(option))
+        assertFalse(runBlocking { app.container.settings.current().warnVpnOnlyWithoutProxy })
+        compose.onNode(hasText(option) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitAdvancingClock { runBlocking { app.container.settings.current().warnVpnOnlyWithoutProxy } }
     }
 }

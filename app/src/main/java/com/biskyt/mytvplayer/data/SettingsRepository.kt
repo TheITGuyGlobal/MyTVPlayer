@@ -82,6 +82,8 @@ data class Settings(
     val backdropLevel: Int = BackdropLevel.DEFAULT,
     /** Show in the top bar whether Android reports a VPN (see VpnMonitor). */
     val warnVpn: Boolean = false,
+    /** With [warnVpn]: no warning while the active playlist's proxy is in use (the owner, 2026-12-28; see ProxyChoice). */
+    val warnVpnOnlyWithoutProxy: Boolean = false,
     /** With [warnVpn]: also show the public IP address (see ExternalIp). It asks ipinfo.io, so it is off by default. */
     val showExternalIp: Boolean = false,
     /**
@@ -133,6 +135,7 @@ class SettingsRepository(private val context: Context) {
         val fullScreen = booleanPreferencesKey("full_screen")
         val backdrop = intPreferencesKey("backdrop_level")
         val warnVpn = booleanPreferencesKey("warn_vpn")
+        val warnVpnNoProxy = booleanPreferencesKey("warn_vpn_only_without_proxy")
         val warnProxy = booleanPreferencesKey("warn_proxy")
         val downloads = booleanPreferencesKey("downloads")
         val launcherRows = booleanPreferencesKey("launcher_rows")
@@ -213,6 +216,7 @@ class SettingsRepository(private val context: Context) {
             fullScreen = valueOr(K.fullScreen, d.fullScreen),
             backdropLevel = BackdropLevel.valid(valueOr(K.backdrop, d.backdropLevel)),
             warnVpn = valueOr(K.warnVpn, d.warnVpn),
+            warnVpnOnlyWithoutProxy = valueOr(K.warnVpnNoProxy, d.warnVpnOnlyWithoutProxy),
             warnProxy = valueOr(K.warnProxy, d.warnProxy),
             downloads = valueOr(K.downloads, d.downloads),
             launcherRows = valueOr(K.launcherRows, d.launcherRows),
@@ -256,6 +260,7 @@ class SettingsRepository(private val context: Context) {
             prefs[K.fullScreen] = s.fullScreen
             prefs[K.backdrop] = s.backdropLevel
             prefs[K.warnVpn] = s.warnVpn
+            prefs[K.warnVpnNoProxy] = s.warnVpnOnlyWithoutProxy
             prefs[K.warnProxy] = s.warnProxy
             prefs[K.downloads] = s.downloads
             prefs[K.launcherRows] = s.launcherRows

@@ -105,7 +105,7 @@ cropped ([credits, with each image's author and licence](app/src/test/resources/
   copy to another TV.
 - **Appearance**: preset accent colours and large text.
 - **VPN check**: a badge in the top bar shows whether Android reports a VPN, and can also show your external IP address
-  and its country (from ipinfo.io, off by default).
+  and its country (from ipinfo.io, off by default). The warning can be off while a proxy is in use.
 - **Proxy check**: a badge in the top bar and on the player shows whether the active playlist's proxy works, with the
   address that its provider sees, and warns when that address is your own (from ipinfo.io, off by default).
 - **The TV's home screen** (off by default): Continue watching in the home screen's Play Next row, with posters, and

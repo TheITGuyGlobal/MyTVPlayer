@@ -659,6 +659,9 @@ These are built in already. Keep them when changing the areas they cover.
     name, which needs the location permission. One network is kept, set only with its own row; until then the
     proxies are used.
   - On the home network, a proxy that does not answer is an error: the app never goes around it there.
+  - "Only warn when no proxy is in use" (1.69.1, the owner, 2026-12-28), under "Warn if VPN is not connected" and off by
+    default, hides that warning while the active playlist's proxy is in use (`AppContainer.proxyInUse`). It does not check
+    that the proxy works: the app never goes around it, and "Warn if the proxy is not working" checks that. "VPN on" still shows.
 - **A switch of playlist updates only what is out of date** (1.69.0, the owner, 2026-12-28; `SyncManager.switchTo`): 12
   hours, as when the app opens. Each playlist's lists stay stored. An update asked for while a playlist is not in use, or
   cut short by a switch, makes it due (`orDue`, `PlaylistRepository.setDue`), so that a change of login or categories

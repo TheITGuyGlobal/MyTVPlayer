@@ -199,8 +199,8 @@ private fun LauncherRow(homeRows: Boolean) {
 }
 
 /**
- * "Warn if VPN is not connected" (see VpnMonitor): shown in the top bar. While it is on, also "Show your external IP
- * address" (see ExternalIp), next to it. Then "Warn if the proxy is not working" (see ProxyMonitor, the owner, 2026-11-13).
+ * "Warn if VPN is not connected" (see VpnMonitor): shown in the top bar. While it is on, also "Only warn
+ * when no proxy is in use" and "Show your external IP address" (see ExternalIp). Then "Warn if the proxy is not working" (see ProxyMonitor, the owner, 2026-11-13).
  */
 @Composable
 private fun NetworkWarningRows() {
@@ -211,6 +211,9 @@ private fun NetworkWarningRows() {
             vm.update { it.copy(warnVpn = !it.warnVpn) }
         }) { Toggle(s.warnVpn) }
         if (s.warnVpn) {
+            SettingRow(stringResource(R.string.settings_warn_vpn_no_proxy), stringResource(R.string.settings_warn_vpn_no_proxy_help), {
+                vm.update { it.copy(warnVpnOnlyWithoutProxy = !it.warnVpnOnlyWithoutProxy) }
+            }) { Toggle(s.warnVpnOnlyWithoutProxy) }
             SettingRow(stringResource(R.string.settings_external_ip), stringResource(R.string.settings_external_ip_help), {
                 vm.update { it.copy(showExternalIp = !it.showExternalIp) }
             }) { Toggle(s.showExternalIp) }

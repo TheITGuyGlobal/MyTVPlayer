@@ -237,13 +237,16 @@ data class Vpn(val connected: Boolean, val ip: PublicIp?)
 
 /**
  * With the setting "Warn if VPN is not connected" on, whether a VPN is connected, and with "Show your external IP
- * address" also the address; null with it off, and then nothing is watched or asked.
+ * address" also the address; null with it off, and then nothing is watched or asked. With "Only warn when no proxy is
+ * in use", also null with no VPN while the active playlist's proxy is in use.
  */
 @Composable
 fun rememberVpn(settings: Settings?): Vpn? {
     if (settings?.warnVpn != true) return null
     val container = LocalContext.current.container
     val connected by container.vpn.connected.collectAsState()
+    // Only "no proxy" warns: not known yet does not, so that the warning does not flash at home.
+    if (settings.warnVpnOnlyWithoutProxy && container.proxyInUse.collectAsState().value != false && !connected) return null
     val ip = if (settings.showExternalIp) container.externalIp.current.collectAsState().value else null
     return Vpn(connected, ip)
 }

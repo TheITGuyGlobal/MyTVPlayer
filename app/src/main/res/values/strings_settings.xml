@@ -279,6 +279,8 @@
     <string name="settings_playlist_keep">Keep it</string>
     <string name="settings_warn_vpn">Warn if VPN is not connected</string>
     <string name="settings_warn_vpn_help">Shows in the top bar whether Android reports a VPN on this device. A VPN set up on your router or on another device cannot be detected.</string>
+    <string name="settings_warn_vpn_no_proxy">Only warn when no proxy is in use</string>
+    <string name="settings_warn_vpn_no_proxy_help">No warning while this device uses the active playlist\'s proxy. For a phone that uses a VPN away from home, also set the proxies to \"At home only\".</string>
     <string name="settings_external_ip">Show your external IP address</string>
     <string name="settings_external_ip_help">Shows next to the VPN badge the address that websites see, and its country. To find it, MyTVPlayer asks ipinfo.io (or, when it is busy, ipwho.is or ipify.org) when the network or the VPN changes.</string>
     <string name="settings_warn_proxy">Warn if the proxy is not working</string>
