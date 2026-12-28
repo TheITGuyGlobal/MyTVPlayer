@@ -46,6 +46,7 @@ import com.biskyt.mytvplayer.data.db.PlaylistEntity
 import com.biskyt.mytvplayer.data.db.proxy
 import com.biskyt.mytvplayer.data.db.withProxy
 import com.biskyt.mytvplayer.ui.LocalNavigator
+import com.biskyt.mytvplayer.ui.Navigator
 import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.appViewModel
 import com.biskyt.mytvplayer.ui.common.ItemAction
@@ -622,7 +623,7 @@ private fun EditButtons(vm: PlaylistEditViewModel, id: Long?, firstRun: Boolean)
     var asking by remember { mutableStateOf(false) }
     // After "Keep it", the remote is on Delete again.
     var kept by remember { mutableIntStateOf(0) }
-    val delete = { vm.delete { any -> nav.reset(if (any) Screen.Home else Screen.Welcome) } }
+    val delete = { vm.delete { any -> if (any) nav.backToPlaylists() else nav.reset(Screen.Welcome) } }
     if (asking) {
         return ConfirmDelete(delete) {
             asking = false
@@ -665,6 +666,17 @@ private fun EditButtons(vm: PlaylistEditViewModel, id: Long?, firstRun: Boolean)
             )
         }
     }
+}
+
+/**
+ * After a delete: the list of playlists, over Settings if it was opened from there, over a new Home. Not only a step
+ * back: a page further down can show the deleted playlist's titles.
+ */
+private fun Navigator.backToPlaylists() {
+    val fromSettings = stack.any { it.screen == Screen.Settings }
+    reset(Screen.Home)
+    if (fromSettings) push(Screen.Settings)
+    push(Screen.Playlists)
 }
 
 /** Asks before a delete that reaches the user's other TVs too (see ProgressSync). */

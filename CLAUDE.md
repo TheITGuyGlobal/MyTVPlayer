@@ -355,6 +355,8 @@ These are built in already. Keep them when changing the areas they cover.
   those of playlist ids that have no playlist (`PlaylistDao.deletedWithRows`, read from each table's index one id at a
   time, see `QueryPlansTest`). A playlist's id is never used again, except by a backup that is restored: each piece
   deletes only while its playlist is not there. `delete` does both parts and waits (tests).
+  Then the list of playlists shows, not Home (1.69.2, the owner, 2026-12-28), over a new Home: a page further down can be
+  the deleted playlist's (`backToPlaylists`). With no playlist left, the first page shows.
 - **Favourites and watch status between playlists** (1.62.0, the owner, 2026-12-13; `data/PlaylistCopy.kt`, core's
   `LibraryMatch`):
   - A playlist's Favourites button copies them from another playlist, or matches them again in the same playlist after
@@ -536,6 +538,9 @@ These are built in already. Keep them when changing the areas they cover.
     the row comes in that order by itself, or 10 s after the write.
   - Live TV's Favourites list and the Movies and Series Favourites grids are paged lists: there the move starts at
     once too, but the tile follows the database, so it can lag behind the arrows during an update.
+  - `KeepInView` keeps all of the moving tile on the screen (1.69.2, the owner, 2026-12-28). It looks at each layout,
+    not only at the step: a lazy list keeps its first card in place by its key, so the layout after a step to the left
+    took the tile off the screen.
 - **Order of the Movies and Series grids** (1.65.0, the owner, 2026-12-23; `VodSort`, `sortedCards` in Daos.kt): a
   button over the grid goes through Default (the provider's order), A to Z, highest rated and lowest rated. It applies
   to All and to a category, not to Favourites or the newest, and is kept while the app is open.

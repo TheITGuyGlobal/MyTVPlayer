@@ -23,8 +23,10 @@ import com.biskyt.mytvplayer.testutil.Navigators
 import com.biskyt.mytvplayer.testutil.TestApp
 import com.biskyt.mytvplayer.testutil.addHomeTv
 import com.biskyt.mytvplayer.testutil.createUiComposeRule
+import com.biskyt.mytvplayer.testutil.settle
 import com.biskyt.mytvplayer.testutil.waitAdvancingClock
 import com.biskyt.mytvplayer.testutil.waitForText
+import com.biskyt.mytvplayer.ui.common.FavouriteList
 import com.biskyt.mytvplayer.ui.common.FavouriteMover
 import com.biskyt.mytvplayer.ui.theme.MyTvTheme
 import kotlinx.coroutines.CompletableDeferred
@@ -127,6 +129,34 @@ class MoveFavouritesUiTest {
         press(Key.DirectionLeft)
         compose.waitAdvancingClock(stepMs = 50) { true }
         waitForOrder(CAT_LIVE, listOf(102L, 103L, 101L))
+    }
+
+    /** The owner, 2026-12-28: on a long row, the tile being moved could go off the screen. */
+    @Test
+    fun `on Home, a favourite moved along a long row stays in view and keeps focus, both ways`() {
+        val more = (111L..121L).toList()
+        provider.streams += more.map { FakeProvider.Stream(it, it.toInt(), "UK: EXTRA $it", "1", null) }
+        runBlocking {
+            app.container.playlists.syncChannels(playlistId)
+            more.forEach { app.container.channels.setFavourite(playlistId, it, true) }
+        }
+        show(Screen.Home)
+        waitFor("KITE KIDZ")
+        move("CHANNEL ONE HD")
+        val steps = List(13) { Key.DirectionRight } + List(13) { Key.DirectionLeft }
+        steps.forEachIndexed { i, key ->
+            press(key)
+            compose.settle()
+            val tile = compose.onAllNodes(hasText("CHANNEL ONE HD", substring = true) and hasClickAction())[0].fetchSemanticsNode()
+            val across = tile.positionInRoot.x..(tile.positionInRoot.x + tile.size.width)
+            val screen = compose.onAllNodes(isRoot())[0].fetchSemanticsNode().size.width.toFloat()
+            assertTrue("step ${i + 1}: $across of $screen", across.start >= 0f && across.endInclusive <= screen)
+            assertTrue("step ${i + 1} has focus", focused("CHANNEL ONE HD"))
+        }
+        assertEquals(
+            listOf(101L, 102L, 103L) + more,
+            app.container.movedOrders.of(FavouriteList(playlistId, CAT_LIVE))?.ids ?: order(CAT_LIVE)
+        )
     }
 
     /** Where the card with [text] is across the screen. */
