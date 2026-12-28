@@ -215,6 +215,10 @@ See also:
   packs again is unpacked once. Nothing checks the packed data as it downloads. So when the programme read fails, the
   file's version tags are deleted (`EpgRepository`), and the next update downloads it again: before, a file cut short
   stayed as "not changed".
+- **A free guide that the site renamed** (1.69.3, the owner, 2026-12-28): iptv-epg.org renamed `epg-gb.xml.gz` to
+  `epg-uk.xml.gz`, and the old address gives 404. A saved guide keeps its old address, because the sync between TVs,
+  the backups and the older versions of the app know the guide by it. Only the download uses the new name
+  (`FreeGuides.addressNow`). For another renamed guide, add its two codes to `FreeGuides.renamed`.
 - **A guide that ends soon** (1.66.3, the owner's provider, 2026-12-23: a new file each day at 12:00 UTC, which ends
   24 hours later): an update of the guides that are out of date also asks for a guide whose stored programmes end
   within the hour (`EpgRepository.endsSoon`), 2 hours after its last read, and after the last time that it was asked

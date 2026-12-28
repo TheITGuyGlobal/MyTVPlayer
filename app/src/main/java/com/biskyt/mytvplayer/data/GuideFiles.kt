@@ -35,7 +35,7 @@ internal class GuideFiles(private val cacheDir: File) {
         val tmp = File(target.path + ".part")
         val meta = meta(s.id)
         val (etag, modified) = versionOf(s)
-        val request = Request.Builder().url(s.url).header("Accept-Encoding", "gzip").apply {
+        val request = Request.Builder().url(FreeGuides.addressNow(s.url)).header("Accept-Encoding", "gzip").apply {
             etag?.let { header("If-None-Match", it) }
             modified?.let { header("If-Modified-Since", it) }
         }.build()

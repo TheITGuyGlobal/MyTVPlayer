@@ -441,7 +441,7 @@ private fun sourceDetails(row: GuideRow, shown: PlaylistEntity?): String {
     val s = row.source
     val parts = mutableListOf(
         when (row.provider?.id) {
-            null -> s.url
+            null -> FreeGuides.addressNow(s.url)
             shown?.id -> appString(R.string.live_guide_from_provider)
             else -> appString(R.string.live_guide_from_other_provider, row.provider.name)
         }

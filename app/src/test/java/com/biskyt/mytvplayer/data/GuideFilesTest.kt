@@ -5,6 +5,9 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okio.Buffer
@@ -68,5 +71,28 @@ class GuideFilesTest {
         assertArrayEquals(packed, saved)
         assertArrayEquals(xml, opened)
         assertArrayEquals(xml, download(xml, null).second)
+    }
+
+    /** The owner, 2026-12-28: iptv-epg.org renamed the UK guide's file, and the guide of everyone who had it got error 404. */
+    @Test
+    fun `the free UK guide is downloaded by its new name, and any other guide from its own address`() {
+        val asked = ArrayList<String>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            asked += chain.request().url.toString()
+            Response.Builder().request(
+                chain.request()
+            ).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(xml.toResponseBody()).build()
+        }.build()
+        val files = GuideFiles(dir.newFolder())
+        listOf("https://iptv-epg.org/files/epg-gb.xml.gz", "https://iptv-epg.org/files/epg-us.xml.gz", "http://guide.example/epg-gb.xml.gz")
+            .forEach { files.download(EpgSourceEntity(id = 1, name = "Guide", url = it), client) {} }
+        assertEquals(
+            listOf(
+                "https://iptv-epg.org/files/epg-uk.xml.gz",
+                "https://iptv-epg.org/files/epg-us.xml.gz",
+                "http://guide.example/epg-gb.xml.gz"
+            ),
+            asked
+        )
     }
 }
