@@ -115,16 +115,18 @@ val USER_AGENT = "MyTVPlayer/${BuildConfig.VERSION_NAME} (+https://github.com/Th
 private const val IP_TIMEOUT_S = 10L
 
 /**
- * The player's streams' client: a shorter wait to connect. A read waits as long as the player's own stall check does
+ * The player's streams' client: a shorter wait to connect. A read waits longer than the player's own stall check does
  * at most (PlaybackEngine.ON_DEMAND_REBUFFER_MS), which finds a stall where it should: a shorter read time-out would
- * end a film on a slow server first (MyPlexPlayer's review, 2026-11-23).
+ * end a film on a slow server first (MyPlexPlayer's review, 2026-11-23). It would also make a new request, which
+ * starts the stall check's wait again.
  */
 internal fun playerClient(http: OkHttpClient): OkHttpClient = http.newBuilder()
     .connectTimeout(PLAYER_CONNECT_S, TimeUnit.SECONDS)
-    .readTimeout(PlaybackEngine.ON_DEMAND_REBUFFER_MS, TimeUnit.MILLISECONDS)
+    .readTimeout(PlaybackEngine.ON_DEMAND_REBUFFER_MS + READ_MARGIN_MS, TimeUnit.MILLISECONDS)
     .build()
 
 private const val PLAYER_CONNECT_S = 10L
+private const val READ_MARGIN_MS = 10_000L
 
 /** Background work that needs the network waits until the TV is online. */
 private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()

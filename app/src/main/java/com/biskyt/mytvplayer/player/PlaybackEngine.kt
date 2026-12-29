@@ -137,9 +137,15 @@ class PlaybackEngine(
     /** The proxy of the playlist whose stream plays now, if it has one (see [play]). */
     @Volatile private var proxy: ProxySettings? = null
 
+    /** The requests made so far, for [sample]. Internal: tests add to it. */
+    internal val requests = AtomicInteger()
+
     // OkHttp follows redirects between http and https by itself.
     // The client is chosen for each request: a phone that leaves home stops using the proxy, also in a stream that plays.
-    private val http = OkHttpDataSource.Factory { request -> clients.forProxy(proxy).newCall(request) }
+    private val http = OkHttpDataSource.Factory { request ->
+        requests.incrementAndGet()
+        clients.forProxy(proxy).newCall(request)
+    }
         .setTransferListener(downloadRate)
 
     /** Where the stream's addresses were redirected to: its later requests go straight there (see [Redirects]). */
@@ -374,6 +380,8 @@ class PlaybackEngine(
             buffered = player.bufferedPosition,
             position = player.currentPosition,
             frames = frames,
+            // Live TV that asks again and again gets no more time: it opens again.
+            requests = if (live) 0 else requests.get(),
         )
     }
 
@@ -727,7 +735,9 @@ class PlaybackEngine(
          * How long a film or an episode may wait with no new data, at its start and after it has played. Neither app's
          * server makes files on the fly (MyPlexPlayer does not use Plex transcoding: the owner, 2026-11-23), so a
          * server that sends nothing for this long gets a new try. A provider's file on slow storage often plays at the
-         * second or third try, and 60 seconds for each try made it sit for minutes.
+         * second or third try, and 60 seconds for each try made it sit for minutes. The wait is for each request (the
+         * owner's provider, 2026-12-29: its servers often answer "503" after 10 seconds, then send the file at the next
+         * request. With 20 seconds for all of them, the app stopped the third request a moment after it was made).
          */
         const val ON_DEMAND_REBUFFER_MS = 20_000L
 

@@ -171,10 +171,33 @@ class PlaybackEngineTest {
         assertEquals(PlaybackEngine.FIRST_PICTURE_MS, engine.firstPictureMs)
     }
 
+    /** How many times a stream stalled that is given 6 s, and that makes another request after 4 s: 8 s after its start. */
+    private fun stalledWithNewRequest(live: Boolean): Int = MockWebServer().use { server ->
+        repeat(3) { server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)) }
+        var stalled = 0
+        engine.onStalled = { stalled++ }
+        engine.live = live
+        val looper = shadowOf(Looper.getMainLooper())
+        engine.play(server.url("/film.mkv").toString(), hls = false, proxy = null, firstPictureMs = 6_000)
+        server.takeRequest(10, TimeUnit.SECONDS)
+        assertEquals(1, engine.requests.get())
+        looper.idleFor(Duration.ofSeconds(4))
+        engine.requests.incrementAndGet()
+        looper.idleFor(Duration.ofSeconds(5))
+        stalled
+    }
+
     @Test
-    fun `a stream's read waits as long as the longest stall wait, so that a slow server is not cut off first`() {
+    fun `a film's wait starts again with each request, as a server can answer after a few failures`() =
+        assertEquals(0, stalledWithNewRequest(live = false))
+
+    @Test
+    fun `live TV's wait does not start again with a request`() = assertEquals(1, stalledWithNewRequest(live = true))
+
+    @Test
+    fun `a stream's read waits longer than the longest stall wait, so that a slow server is not cut off first`() {
         val client = playerClient(okhttp3.OkHttpClient())
-        assertTrue(client.readTimeoutMillis >= PlaybackEngine.ON_DEMAND_REBUFFER_MS)
+        assertTrue(client.readTimeoutMillis > PlaybackEngine.ON_DEMAND_REBUFFER_MS)
     }
 
     @Test
