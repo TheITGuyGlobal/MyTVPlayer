@@ -25,6 +25,8 @@ import com.biskyt.mytvplayer.testutil.waitForText
 import com.biskyt.mytvplayer.ui.NavHost
 import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.ScreenContent
+import com.biskyt.mytvplayer.ui.common.formatTime
+import com.biskyt.mytvplayer.ui.player.CatchupPlayerViewModel
 import com.biskyt.mytvplayer.ui.player.PictureMode
 import com.biskyt.mytvplayer.ui.player.PlaybackViewModel
 import com.biskyt.mytvplayer.ui.player.PlayerViewModel
@@ -127,6 +129,15 @@ class PhonePlayerControlsTest {
         play(Screen.Player(playlistId, 101, ChannelFilter.All), PlayerViewModel::class.java)
         compose.waitForText("Channel guide")
         compose.onRoot().captureRoboImage("screenshots/phone-player-live.png")
+    }
+
+    @Test
+    fun `catch-up shows the time of the picture`() {
+        val start = System.currentTimeMillis() - 3 * 3_600_000L
+        val vm = play(Screen.CatchupPlayer(playlistId, 101, start), CatchupPlayerViewModel::class.java)
+        compose.runOnUiThread { vm.showControls() }
+        compose.waitForText("at ${formatTime(start)}")
+        compose.onRoot().captureRoboImage("screenshots/phone-player-catchup.png")
     }
 
     @Test
