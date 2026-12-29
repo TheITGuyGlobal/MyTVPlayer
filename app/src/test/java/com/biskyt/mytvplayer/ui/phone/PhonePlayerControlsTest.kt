@@ -28,6 +28,7 @@ import com.biskyt.mytvplayer.ui.theme.autoFindsTv
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -69,10 +70,10 @@ class PhonePlayerControlsTest {
     }
 
     @Test
-    fun `an episode's controls`() {
+    fun `an episode's controls have Episodes, and no Next episode, as on a TV`() {
         play(Screen.VodPlayer(playlistId, 9001, seriesId = 77), VodPlayerViewModel::class.java)
-        compose.waitForText("Next episode")
         compose.waitForText("Episodes")
+        assertEquals(0, compose.onAllNodes(hasText("Next episode")).fetchSemanticsNodes().size)
         compose.onRoot().captureRoboImage("screenshots/phone-player-episode.png")
     }
 

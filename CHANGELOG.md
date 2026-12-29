@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.70.0
+
+- You can choose the user agent for videos and downloads: MyTVPlayer, VLC or a web browser (Settings › Playback).
+- The phone player has no "Next episode" button, as on a TV.
+
 ## 1.69.3
 
 - The free UK TV guide updates again.

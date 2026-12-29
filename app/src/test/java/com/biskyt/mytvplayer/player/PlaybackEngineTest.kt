@@ -3,10 +3,13 @@ package com.biskyt.mytvplayer.player
 import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.biskyt.mytvplayer.USER_AGENT
 import com.biskyt.mytvplayer.data.Settings
+import com.biskyt.mytvplayer.data.StreamAgent
 import com.biskyt.mytvplayer.playerClient
 import com.biskyt.mytvplayer.testutil.PlainApp
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -39,6 +42,24 @@ class PlaybackEngineTest {
 
     @After
     fun tearDown() = engine.release()
+
+    @Test
+    fun `a stream is asked for with the user agent chosen, unless its playlist gives its own`() = MockWebServer().use { server ->
+        fun asked(chosen: StreamAgent, own: String? = null): String? {
+            server.enqueue(MockResponse().setResponseCode(404))
+            val engine = PlaybackEngine(ApplicationProvider.getApplicationContext<Context>(), Settings(streamAgent = chosen))
+            try {
+                engine.play(server.url("/film.mkv").toString(), hls = false, proxy = null, userAgent = own, fileTimes = true)
+                shadowOf(Looper.getMainLooper()).idle()
+                return server.takeRequest(10, TimeUnit.SECONDS)?.getHeader("User-Agent")
+            } finally {
+                engine.release()
+            }
+        }
+        assertEquals(USER_AGENT, asked(StreamAgent.APP))
+        assertEquals(StreamAgent.VLC.value, asked(StreamAgent.VLC))
+        assertEquals("Own/1", asked(StreamAgent.VLC, own = "Own/1"))
+    }
 
     @Test
     fun `an open player is counted until it is released, once`() {

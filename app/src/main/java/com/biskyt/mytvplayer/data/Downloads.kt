@@ -5,29 +5,28 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
-import com.biskyt.mytvplayer.USER_AGENT
 import com.biskyt.mytvplayer.core.vod.DownloadNames
 import java.io.File
 
 /**
  * Downloads (setting "Downloads", off by default; the owner, 2026-11-22): a film or an episode saved to the device's
  * Download folder, in Movies or TV Shows, a folder for each title (see DownloadNames). Android's own download manager
- * fetches it, with the app's User-Agent (the owner, 2026-11-23): it goes on in the background, shows its progress in a
+ * fetches it, with the streams' User-Agent (see StreamAgent): it goes on in the background, shows its progress in a
  * notification and tries again after a network failure, and the app needs no permission to run in the background. It
  * cannot go through a playlist's proxy: the Download option says so for a playlist that has one. Subtitles come inside
  * the video file from these providers: there are no separate files to fetch.
  */
 object Downloads {
     /**
-     * Starts downloading [url] to [place]: the download manager's id for it, or null when the same file, asked for
-     * again while it downloads, is not fetched twice.
+     * Starts downloading [url] to [place], with [userAgent]: the download manager's id for it, or null when the same file,
+     * asked for again while it downloads, is not fetched twice.
      */
-    fun start(context: Context, url: String, place: DownloadNames.Place): Long? {
+    fun start(context: Context, url: String, place: DownloadNames.Place, userAgent: String): Long? {
         val manager = context.getSystemService(DownloadManager::class.java) ?: return null
         if (place.file in running(manager)) return null
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) makeFolder(place)
         val request = DownloadManager.Request(Uri.parse(url))
-            .addRequestHeader("User-Agent", USER_AGENT)
+            .addRequestHeader("User-Agent", userAgent)
             .setTitle(place.file)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "${place.folder}/${place.file}")
