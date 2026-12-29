@@ -44,7 +44,6 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import com.biskyt.mytvplayer.R
-import com.biskyt.mytvplayer.USER_AGENT
 import com.biskyt.mytvplayer.appString
 import com.biskyt.mytvplayer.core.net.ProxyClients
 import com.biskyt.mytvplayer.core.net.ProxySettings
@@ -141,7 +140,6 @@ class PlaybackEngine(
     // OkHttp follows redirects between http and https by itself.
     // The client is chosen for each request: a phone that leaves home stops using the proxy, also in a stream that plays.
     private val http = OkHttpDataSource.Factory { request -> clients.forProxy(proxy).newCall(request) }
-        .setUserAgent(USER_AGENT)
         .setTransferListener(downloadRate)
 
     /** Where the stream's addresses were redirected to: its later requests go straight there (see [Redirects]). */
@@ -446,9 +444,9 @@ class PlaybackEngine(
 
     /**
      * [hls]: null works the format out from the stream (retrying once as HLS when that fails, see [retryAsHls]).
-     * [userAgent] / [referrer]: some M3U streams only play when these headers are sent. [firstPictureMs] and
-     * [rebufferMs]: how long the stream is given to start, and to get more data once it played (see [StallWatch]). By
-     * default, [FIRST_PICTURE_MS] and [REBUFFER_MS] for live TV, [ON_DEMAND_REBUFFER_MS] for a film or an episode.
+     * [userAgent] / [referrer]: some M3U streams only play when these headers are sent (no [userAgent]: the
+     * one chosen in the settings). [firstPictureMs] and [rebufferMs]: how long the stream is given to start, and to get
+     * more data once it played (see [StallWatch]). By default, [FIRST_PICTURE_MS] and [REBUFFER_MS] for live TV, [ON_DEMAND_REBUFFER_MS] for a film or an episode.
      * [fileTimes]: an MPEG-TS file whose moments are noted as it is read, for a skip in it by [fromByte]. [fromByte]:
      * the same file again (the stream that plays, with its tracks as chosen), from that byte, with one request.
      */
@@ -495,7 +493,7 @@ class PlaybackEngine(
         outputFor = null
         started = false
         currentInferred = hls == null && url !in hlsUrls
-        http.setUserAgent(userAgent ?: USER_AGENT)
+        http.setUserAgent(userAgent ?: settings.streamAgent.value)
         http.setDefaultRequestProperties(if (referrer != null) mapOf("Referer" to referrer) else emptyMap())
         val asHls = hls ?: (url in hlsUrls)
         val item = MediaItem.Builder().setUri(url).apply { if (asHls) setMimeType(MimeTypes.APPLICATION_M3U8) }.build()

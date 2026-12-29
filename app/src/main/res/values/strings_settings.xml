@@ -63,6 +63,10 @@
     <!-- The value shown is "MPEG-TS" or "HLS" (format names, not translated). -->
     <string name="settings_stream_format">Stream format</string>
     <string name="settings_stream_format_help">Tried first; if a channel won\'t start, the other is tried and kept if it works</string>
+    <!-- The values shown are the app's name, "VLC" or the browser. -->
+    <string name="settings_stream_agent">User agent</string>
+    <string name="settings_stream_agent_help">The name that the app gives to video servers: try VLC if videos are slow to start</string>
+    <string name="settings_stream_agent_browser">Web browser</string>
     <string name="settings_start_last">Start on last channel</string>
     <string name="settings_start_last_help">Open the app straight into the channel you watched last</string>
     <string name="settings_zap_up_down">Change channel with up and down</string>

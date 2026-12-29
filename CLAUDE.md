@@ -285,7 +285,11 @@ See also:
     and poster showed the same picture until 1.55.3 (`PictureCacheTest`).
   - **If the owner reports that pictures do not load, check this first** (the owner, 2026-12-06): a stored key can be
     too old. Test an old and a new address from a provider snapshot. If the old one fails, make `RENEW_IMAGES_MS` shorter.
-- **User-Agent:** every stream and download sends `MyTVPlayer/<version> (+https://github.com/TheITGuyGlobal/MyTVPlayer)`. Wikimedia requires an identifying UA. A per-entry `http-user-agent` in an M3U overrides it for live channels.
+- **User-Agent:** by default, every stream and download sends `MyTVPlayer/<version> (+https://github.com/TheITGuyGlobal/MyTVPlayer)`. Wikimedia requires an identifying UA. A per-entry `http-user-agent` in an M3U overrides it for live channels.
+  - Settings › Playback › "User agent" (1.70.0, the owner, 2026-12-29; `StreamAgent`) sends VLC's or a web browser's name
+    instead, for streams and for downloaded films and episodes. Lists, guides and pictures keep the app's name. The owner's
+    provider allows one connection, and a download seemed to start much slower with the app's name than with VLC's (not
+    measured from a session).
   - Films and episodes from M3U feeds don't store a per-entry UA yet. That was offered and isn't done.
 
 ## The owner's setup
@@ -382,6 +386,7 @@ These are built in already. Keep them when changing the areas they cover.
   setting to turn it off.
 - **Subtitles** default to forced subtitles only, in the system language. Settings choose the default language or
   turn subtitles off.
+- **No Next episode button in the player**, on a phone too since 1.70.0 (the owner, 2026-12-29). A phone has Episodes.
 - **Back stops playback.** There's no picture-in-picture.
 - **Skip forward in paused live TV** (1.54.0, the owner, 2026-12-04):
   - `PlaybackEngine.behindLiveMs` measures how far the picture is behind live. For HLS, it uses the live point. For

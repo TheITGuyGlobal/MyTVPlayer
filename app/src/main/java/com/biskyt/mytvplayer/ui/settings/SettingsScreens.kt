@@ -52,6 +52,7 @@ import com.biskyt.mytvplayer.data.BufferSize
 import com.biskyt.mytvplayer.data.LayoutMode
 import com.biskyt.mytvplayer.data.RadioMode
 import com.biskyt.mytvplayer.data.Settings
+import com.biskyt.mytvplayer.data.StreamAgent
 import com.biskyt.mytvplayer.data.StreamFormat
 import com.biskyt.mytvplayer.data.TrailerApp
 import com.biskyt.mytvplayer.data.accentName
@@ -316,6 +317,19 @@ fun PlaybackSettingsScreen() {
                 stringResource(R.string.settings_stream_format_help),
                 if (s.streamFormat == StreamFormat.TS) "MPEG-TS" else "HLS",
                 { d -> vm.setStreamFormat(StreamFormat.entries.cycle(s.streamFormat, d)) }
+            )
+        }
+        item {
+            val label = when (s.streamAgent) {
+                StreamAgent.APP -> stringResource(R.string.app_name)
+                StreamAgent.VLC -> "VLC"
+                StreamAgent.BROWSER -> stringResource(R.string.settings_stream_agent_browser)
+            }
+            CycleSettingRow(
+                stringResource(R.string.settings_stream_agent),
+                stringResource(R.string.settings_stream_agent_help),
+                label,
+                { d -> vm.update { it.copy(streamAgent = StreamAgent.entries.cycle(it.streamAgent, d)) } }
             )
         }
         item {

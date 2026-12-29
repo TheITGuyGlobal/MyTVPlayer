@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.biskyt.mytvplayer.USER_AGENT
 import com.biskyt.mytvplayer.core.net.HomeNetwork
 import com.biskyt.mytvplayer.core.player.SubtitleMode
 import com.biskyt.mytvplayer.core.ui.AccentPalette
@@ -30,6 +31,16 @@ enum class BufferSize { SMALL, NORMAL, LARGE }
 enum class RadioMode { INCLUDE, SECTION, HIDE }
 
 enum class StreamFormat { TS, HLS }
+
+/**
+ * How the app names itself to the servers of streams and downloaded films and episodes (the owner, 2026-12-29: some
+ * seemed to start much slower with the app's own name than with VLC's; not measured). [value] is the User-Agent sent.
+ */
+enum class StreamAgent(val value: String) {
+    APP(USER_AGENT),
+    VLC("VLC/3.0.20 LibVLC/3.0.20"),
+    BROWSER("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36")
+}
 
 /**
  * The screens' layout (the owner, 2026-11-25): found from the device (the default), or the TV's or the phone's whatever
@@ -61,6 +72,7 @@ data class Settings(
     val subtitleLanguage: String = "",
     val bufferSize: BufferSize = BufferSize.NORMAL,
     val streamFormat: StreamFormat = StreamFormat.TS,
+    val streamAgent: StreamAgent = StreamAgent.APP,
     val startOnLastChannel: Boolean = false,
     /** Up and down on the remote change channel while watching (else only the channel buttons do). */
     val zapWithUpDown: Boolean = false,
@@ -127,6 +139,7 @@ class SettingsRepository(private val context: Context) {
         val proxyUse = stringPreferencesKey("proxy_use")
         val homeNetwork = stringPreferencesKey("home_network")
         val format = stringPreferencesKey("stream_format")
+        val agent = stringPreferencesKey("stream_agent")
         val startLast = booleanPreferencesKey("start_last")
         val zapUpDown = booleanPreferencesKey("zap_up_down")
         val lastChannel = longPreferencesKey("last_channel")
@@ -208,6 +221,7 @@ class SettingsRepository(private val context: Context) {
             proxyUse = enumOr(this[K.proxyUse], d.proxyUse),
             homeNetwork = this[K.homeNetwork]?.let { runCatching { Json.decodeFromString<HomeNetwork>(it) }.getOrNull() },
             streamFormat = enumOr(this[K.format], d.streamFormat),
+            streamAgent = enumOr(this[K.agent], d.streamAgent),
             startOnLastChannel = valueOr(K.startLast, d.startOnLastChannel),
             zapWithUpDown = valueOr(K.zapUpDown, d.zapWithUpDown),
             lastChannelId = valueOr(K.lastChannel, d.lastChannelId),
@@ -252,6 +266,7 @@ class SettingsRepository(private val context: Context) {
             prefs[K.proxyUse] = s.proxyUse.name
             s.homeNetwork.let { if (it == null) prefs.remove(K.homeNetwork) else prefs[K.homeNetwork] = Json.encodeToString(it) }
             prefs[K.format] = s.streamFormat.name
+            prefs[K.agent] = s.streamAgent.name
             prefs[K.startLast] = s.startOnLastChannel
             prefs[K.zapUpDown] = s.zapWithUpDown
             prefs[K.lastChannel] = s.lastChannelId

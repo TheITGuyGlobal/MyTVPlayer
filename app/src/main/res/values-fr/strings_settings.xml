@@ -50,6 +50,9 @@
     <string name="settings_buffer_large">Grande</string>
     <string name="settings_stream_format">Format du flux</string>
     <string name="settings_stream_format_help">Essayé en premier ; si une chaîne ne démarre pas, l\'autre est essayé et conservé s\'il fonctionne</string>
+    <string name="settings_stream_agent">Agent utilisateur</string>
+    <string name="settings_stream_agent_help">Le nom que l’appli donne aux serveurs vidéo : essayez VLC si les vidéos tardent à démarrer</string>
+    <string name="settings_stream_agent_browser">Navigateur web</string>
     <string name="settings_start_last">Démarrer sur la dernière chaîne</string>
     <string name="settings_start_last_help">Ouvrir l\'appli directement sur la dernière chaîne regardée</string>
     <string name="settings_zap_up_down">Changer de chaîne avec haut et bas</string>

@@ -50,6 +50,9 @@
     <string name="settings_buffer_large">Grande</string>
     <string name="settings_stream_format">Formato do stream</string>
     <string name="settings_stream_format_help">Usado primeiro; se um canal não iniciar, o outro é testado e mantido se funcionar</string>
+    <string name="settings_stream_agent">Agente do usuário</string>
+    <string name="settings_stream_agent_help">O nome que o app informa aos servidores de vídeo: tente VLC se os vídeos demorarem para começar</string>
+    <string name="settings_stream_agent_browser">Navegador web</string>
     <string name="settings_start_last">Iniciar no último canal</string>
     <string name="settings_start_last_help">Abre o app direto no último canal que você assistiu</string>
     <string name="settings_zap_up_down">Trocar de canal com cima e baixo</string>

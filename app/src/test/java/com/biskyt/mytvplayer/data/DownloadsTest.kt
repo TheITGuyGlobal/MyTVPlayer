@@ -15,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** A download goes to Android's download manager: to the Download folder, in its title's folder, with the app's User-Agent. */
+/** A download goes to Android's download manager: to the Download folder, in its title's folder, with the User-Agent given. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = PlainApp::class)
 class DownloadsTest {
@@ -27,22 +27,21 @@ class DownloadsTest {
     private fun requests() = shadowOf(manager).requestCount
 
     @Test
-    fun `the film is saved in Download, in its own folder under Movies, with the app's User-Agent`() {
-        val id = Downloads.start(context, url, place)!!
+    fun `the film is saved in Download, in its own folder under Movies, with the User-Agent given`() {
+        val id = Downloads.start(context, url, place, "VLC/3.0")!!
         assertEquals(1, requests())
         val request = shadowOf(shadowOf(manager).getRequest(id))
         assertEquals(url, request.uri.toString())
         assertEquals("Dune (2021).mkv", request.title)
         assertTrue(request.destination.toString(), request.destination.toString().endsWith("/Download/Movies/Dune (2021)/Dune (2021).mkv"))
-        val agent = request.requestHeaders.single { it.first == "User-Agent" }.second
-        assertTrue(agent, agent.startsWith("MyTVPlayer/"))
+        assertEquals("VLC/3.0", request.requestHeaders.single { it.first == "User-Agent" }.second)
         assertEquals(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED, request.notificationVisibility)
     }
 
     @Test
     fun `the same file asked for again while it downloads is not fetched twice`() {
-        assertNotNull(Downloads.start(context, url, place))
-        assertNull(Downloads.start(context, url, place))
+        assertNotNull(Downloads.start(context, url, place, "VLC/3.0"))
+        assertNull(Downloads.start(context, url, place, "VLC/3.0"))
         assertEquals(1, requests())
     }
 }

@@ -106,8 +106,8 @@ import okhttp3.OkHttpClient
 
 /**
  * How the app names itself to servers. Some hosts (Wikimedia, archive.org) refuse or throttle clients that don't say
- * who they are and how to reach their maker. Sent with downloads, pictures and streams, except a stream whose M3U entry
- * gives its own (`http-user-agent`).
+ * who they are and how to reach their maker. Sent with lists, guides and pictures, and with streams and
+ * downloads unless the user chose another (StreamAgent) or a stream's M3U entry gives its own (`http-user-agent`).
  */
 val USER_AGENT = "MyTVPlayer/${BuildConfig.VERSION_NAME} (+https://github.com/TheITGuyGlobal/MyTVPlayer)"
 
@@ -136,7 +136,8 @@ class AppContainer(context: Context, launcherWriter: LauncherWriter = TvLauncher
     val appContext: Context = context.applicationContext
 
     /** Starts a download (see Downloads); tests note it instead, as they have no background scheduler. */
-    var startDownload: (url: String, place: DownloadNames.Place) -> Unit = { url, place -> Downloads.start(appContext, url, place) }
+    var startDownload: suspend (url: String, place: DownloadNames.Place) -> Unit =
+        { url, place -> Downloads.start(appContext, url, place, settings.current().streamAgent.value) }
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val db: AppDatabase = AppDatabase.create(context)
     val http: OkHttpClient = OkHttpClient.Builder()
