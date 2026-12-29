@@ -387,6 +387,11 @@ These are built in already. Keep them when changing the areas they cover.
 - **Subtitles** default to forced subtitles only, in the system language. Settings choose the default language or
   turn subtitles off.
 - **No Next episode button in the player**, on a phone too since 1.70.0 (the owner, 2026-12-29). A phone has Episodes.
+- **Picture position** (1.70.1, the owner, 2026-12-29; `PicturePlace`): on a phone or a tablet, Settings › Playback puts a
+  picture lower than the screen in the middle (the default) or at the top edge, with all the black space under it. A
+  setting of each device: a restore keeps it. Text subtitles at the picture's bottom then go under it where there is room
+  (`canGoBelow`: each format says "at the bottom" in its own way). Subtitles that are pictures, or placed higher, stay in
+  the picture. The text's size follows its area, so it can differ a little between the two kinds.
 - **Back stops playback.** There's no picture-in-picture.
 - **Skip forward in paused live TV** (1.54.0, the owner, 2026-12-04):
   - `PlaybackEngine.behindLiveMs` measures how far the picture is behind live. For HLS, it uses the live point. For

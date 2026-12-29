@@ -1,15 +1,20 @@
 package com.biskyt.mytvplayer.ui.phone
 
 import android.content.pm.PackageManager
+import android.view.View
+import android.view.ViewGroup
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
+import androidx.media3.ui.SubtitleView
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mytvplayer.data.ChannelFilter
+import com.biskyt.mytvplayer.data.PicturePlace
 import com.biskyt.mytvplayer.testutil.FakeProvider
 import com.biskyt.mytvplayer.testutil.Navigators
 import com.biskyt.mytvplayer.testutil.TestApp
@@ -20,6 +25,7 @@ import com.biskyt.mytvplayer.testutil.waitForText
 import com.biskyt.mytvplayer.ui.NavHost
 import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.ScreenContent
+import com.biskyt.mytvplayer.ui.player.PictureMode
 import com.biskyt.mytvplayer.ui.player.PlaybackViewModel
 import com.biskyt.mytvplayer.ui.player.PlayerViewModel
 import com.biskyt.mytvplayer.ui.player.VodPlayerViewModel
@@ -50,6 +56,7 @@ class PhonePlayerControlsTest {
     private val provider = FakeProvider()
     private val app = ApplicationProvider.getApplicationContext<TestApp>()
     private var playlistId = 0L
+    private lateinit var root: View
 
     @Before
     fun setUp() = runBlocking {
@@ -63,7 +70,10 @@ class PhonePlayerControlsTest {
 
     private fun <T : PlaybackViewModel> play(screen: Screen, type: Class<T>): T {
         val navigator = navigators.new(screen)
-        compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
+        compose.setContent {
+            root = LocalView.current
+            MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } }
+        }
         val vm = ViewModelProvider(navigator.current)[type]
         compose.waitAdvancingClock { vm.engine?.player?.currentMediaItem != null }
         return vm
@@ -75,6 +85,41 @@ class PhonePlayerControlsTest {
         compose.waitForText("Episodes")
         assertEquals(0, compose.onAllNodes(hasText("Next episode")).fetchSemanticsNodes().size)
         compose.onRoot().captureRoboImage("screenshots/phone-player-episode.png")
+    }
+
+    /** Where the picture's subtitles start, for a 16:9 picture on a screen that is higher than that. */
+    private fun pictureTop(): Int {
+        val vm = play(Screen.VodPlayer(playlistId, 501), VodPlayerViewModel::class.java)
+        compose.runOnUiThread { vm.picture = PictureMode.WIDE }
+        compose.waitForIdle()
+        return compose.runOnIdle {
+            fun find(v: View): View? =
+                v as? SubtitleView ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+            val at = IntArray(2)
+            checkNotNull(find(root)) { "No subtitles" }.getLocationInWindow(at)
+            at[1]
+        }
+    }
+
+    private fun chooseTop() = runBlocking { app.container.settings.update { it.copy(picturePlace = PicturePlace.TOP) } }
+
+    @Test
+    @Config(qualifiers = "+w800dp-h900dp-xxhdpi")
+    fun `the picture is in the middle of an unfolded phone's screen`() = assertTrue(pictureTop() > 0)
+
+    @Test
+    @Config(qualifiers = "+w800dp-h900dp-xxhdpi")
+    fun `with Picture position on Top, the picture is at the screen's top edge`() {
+        chooseTop()
+        assertEquals(0, pictureTop())
+    }
+
+    @Test
+    @Config(qualifiers = "+w800dp-h900dp-xxhdpi")
+    fun `the TV's layout keeps the picture in the middle`() {
+        chooseTop()
+        autoFindsTv = { true }
+        assertTrue(pictureTop() > 0)
     }
 
     @Test

@@ -556,7 +556,9 @@ class RepositoriesTest {
         db.categories().setIncluded(id, CAT_MOVIE, listOf("11"), true)
         vod.setFavourite(id, CAT_MOVIE, 501, true)
         vod.saveProgress(WatchProgressEntity(id, VOD_MOVIE, 501, 600_000, 3_600_000, 1, "Dune", null))
-        settings.update { it.copy(skipBackSec = 20, largeText = true, layout = LayoutMode.TV, fullScreen = true) }
+        settings.update {
+            it.copy(skipBackSec = 20, largeText = true, layout = LayoutMode.TV, fullScreen = true, picturePlace = PicturePlace.TOP)
+        }
 
         val file = backup.export().decodeToString()
         // A bad file is turned down and changes nothing.
@@ -591,6 +593,7 @@ class RepositoriesTest {
         assertEquals(ProxyUse.NEVER, settings.current().proxyUse)
         // And whether it is full screen (a phone's own choice).
         assertFalse(settings.current().fullScreen)
+        assertEquals(PicturePlace.MIDDLE, settings.current().picturePlace)
         assertEquals("secret", playlists.get(id)!!.password)
         assertTrue(playlists.get(id)!!.isStale())
         assertTrue(db.categories().all(id, CAT_MOVIE).single { it.categoryId == "11" }.included)
