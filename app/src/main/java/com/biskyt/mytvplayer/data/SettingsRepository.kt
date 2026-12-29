@@ -48,6 +48,9 @@ enum class StreamAgent(val value: String) {
  */
 enum class LayoutMode { AUTO, TV, TOUCH }
 
+/** Where a picture lower than the screen goes, on a phone or a tablet (the owner, 2026-12-29): the middle, or the top edge. */
+enum class PicturePlace { MIDDLE, TOP }
+
 /**
  * The app that plays YouTube trailers (the owner, 2026-12-23): whichever the system offers (the default: any app that
  * opens YouTube addresses, and the system asks when there are several), or one named here (see TrailerApps).
@@ -78,6 +81,7 @@ data class Settings(
     val zapWithUpDown: Boolean = false,
     val radio: RadioMode = RadioMode.INCLUDE,
     val layout: LayoutMode = LayoutMode.AUTO,
+    val picturePlace: PicturePlace = PicturePlace.MIDDLE,
     val trailerApp: TrailerApp = TrailerApp.SYSTEM,
     /** When this device uses the playlists' proxies, and its home network for [ProxyUse.HOME] (see ProxyChoice). */
     val proxyUse: ProxyUse = ProxyUse.ALWAYS,
@@ -135,6 +139,7 @@ class SettingsRepository(private val context: Context) {
         val buffer = stringPreferencesKey("buffer")
         val radio = stringPreferencesKey("radio")
         val layout = stringPreferencesKey("layout")
+        val picturePlace = stringPreferencesKey("picture_place")
         val trailerApp = stringPreferencesKey("trailer_app")
         val proxyUse = stringPreferencesKey("proxy_use")
         val homeNetwork = stringPreferencesKey("home_network")
@@ -217,6 +222,7 @@ class SettingsRepository(private val context: Context) {
             bufferSize = enumOr(this[K.buffer], d.bufferSize),
             radio = enumOr(this[K.radio], d.radio),
             layout = enumOr(this[K.layout], d.layout),
+            picturePlace = enumOr(this[K.picturePlace], d.picturePlace),
             trailerApp = enumOr(this[K.trailerApp], d.trailerApp),
             proxyUse = enumOr(this[K.proxyUse], d.proxyUse),
             homeNetwork = this[K.homeNetwork]?.let { runCatching { Json.decodeFromString<HomeNetwork>(it) }.getOrNull() },
@@ -262,6 +268,7 @@ class SettingsRepository(private val context: Context) {
             prefs[K.buffer] = s.bufferSize.name
             prefs[K.radio] = s.radio.name
             prefs[K.layout] = s.layout.name
+            prefs[K.picturePlace] = s.picturePlace.name
             prefs[K.trailerApp] = s.trailerApp.name
             prefs[K.proxyUse] = s.proxyUse.name
             s.homeNetwork.let { if (it == null) prefs.remove(K.homeNetwork) else prefs[K.homeNetwork] = Json.encodeToString(it) }

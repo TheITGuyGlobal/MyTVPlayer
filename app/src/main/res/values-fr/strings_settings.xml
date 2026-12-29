@@ -36,6 +36,10 @@
     <string name="settings_surround_dolby_help">Convertit l\'AAC 5.1 en Dolby Digital 5.1, pour une barre de son ou un ampli qui ne décode pas l\'AAC multicanal.</string>
     <string name="settings_match_frame_rate">Adapter la fréquence d\'images</string>
     <string name="settings_match_frame_rate_help">Change la fréquence de rafraîchissement de l\'écran selon la vidéo. L\'écran peut devenir noir un instant lors du changement.</string>
+    <string name="settings_picture_place">Position de l’image</string>
+    <string name="settings_picture_place_help">En haut place tout l’espace noir d’un film large sous l’image</string>
+    <string name="settings_picture_place_middle">Au milieu</string>
+    <string name="settings_picture_place_top">En haut</string>
     <string name="settings_subtitles">Sous-titres par défaut</string>
     <string name="settings_subtitles_help">Forcés uniquement : sous-titres seulement pour les répliques en langue étrangère</string>
     <string name="settings_subtitles_forced_only">Forcés uniquement</string>

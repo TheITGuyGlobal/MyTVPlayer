@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.70.1
+
+- On a phone, the picture of a wide film can be at the top of the screen ("Picture position" in Settings › Playback).
+
 ## 1.70.0
 
 - You can choose the user agent for videos and downloads: MyTVPlayer, VLC or a web browser (Settings › Playback).
