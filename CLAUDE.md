@@ -577,7 +577,9 @@ These are built in already. Keep them when changing the areas they cover.
     once too, but the tile follows the database, so it can lag behind the arrows during an update.
   - `KeepInView` keeps all of the moving tile on the screen (1.69.2, the owner, 2026-12-28). It looks at each layout,
     not only at the step: a lazy list keeps its first card in place by its key, so the layout after a step to the left
-    took the tile off the screen.
+    took the tile off the screen. Since 1.71.1 (the owner, 2026-12-30), it scrolls as the list does for the card with
+    focus (`LocalBringIntoViewSpec`: about a third of the way along on a TV). Before, the tile went to the screen's edge,
+    and the next place did not show.
 - **Order of the Movies and Series grids** (1.65.0, the owner, 2026-12-23; `VodSort`, `sortedCards` in Daos.kt): a
   button over the grid goes through Default (the provider's order), A to Z, highest rated and lowest rated. It applies
   to All and to a category, not to Favourites or the newest, and is kept while the app is open.
