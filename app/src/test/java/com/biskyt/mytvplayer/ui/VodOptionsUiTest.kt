@@ -25,10 +25,12 @@ import com.biskyt.mytvplayer.testutil.Navigators
 import com.biskyt.mytvplayer.testutil.TestApp
 import com.biskyt.mytvplayer.testutil.addHomeTv
 import com.biskyt.mytvplayer.testutil.createUiComposeRule
+import com.biskyt.mytvplayer.testutil.settle
 import com.biskyt.mytvplayer.testutil.waitAdvancingClock
 import com.biskyt.mytvplayer.testutil.waitForEnabled
 import com.biskyt.mytvplayer.testutil.waitForFocus
 import com.biskyt.mytvplayer.testutil.waitForText
+import com.biskyt.mytvplayer.ui.common.Tab
 import com.biskyt.mytvplayer.ui.theme.MyTvTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -40,7 +42,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** A card's options are the same on every screen (the owner, 2026-12-30): Home, the grids, Search and the TV guide. */
+/** A card's options are the same on every screen (the owner, 2026-12-30): Home, the grids, Search, TMDB's pages and the TV guide. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestApp::class, qualifiers = "+w960dp-h540dp-tvdpi")
 class VodOptionsUiTest {
@@ -57,6 +59,8 @@ class VodOptionsUiTest {
 
     @Before
     fun setUp() = runBlocking {
+        // Suggested by TMDB for Line of Duty.
+        provider.series += Triple(FakeTmdb.BODYGUARD, "UK - Bodyguard", "20")
         playlistId = app.container.addHomeTv(provider, vod = true)
         tmdb.use(app.container)
         app.container.settings.update { it.copy(downloads = true) }
@@ -124,6 +128,24 @@ class VodOptionsUiTest {
     @Test
     fun `a series has the same options in Search, in Series and on Home`() =
         assertSameOptions(CAT_SERIES, "Line of Duty", downloads = false)
+
+    @Test
+    fun `a title in the playlist has the same options on More like this and on a person's page`() {
+        show(Screen.Settings)
+        val film = options(Screen.Search("dune"), "Dune")
+        val person = Screen.Person(playlistId, FakeTmdb.PERSON, "Timothée Chalamet", null, null, "Dune", Tab.MOVIES)
+        assertEquals(film, options(person, "Dune"))
+        compose.runOnUiThread { navigator.push(person) }
+        // A title that the playlist does not have: no options.
+        compose.waitAdvancingClock { labels().isEmpty() }
+        compose.waitForText("Little Women")
+        compose.onAllNodes(card("Little Women"))[0].performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.settle()
+        assertEquals(emptyList<String>(), labels())
+        runBlocking { app.container.vod.setFavourite(playlistId, CAT_SERIES, FakeTmdb.BODYGUARD, true) }
+        val series = options(Screen.Search("bodyguard"), "Bodyguard")
+        assertEquals(series, options(Screen.MoreLike(playlistId, 31917, series = true, "Line of Duty", Tab.SERIES), "Bodyguard"))
+    }
 
     @Test
     fun `back from a screen that an option opened, the focus is on the card, without its options`() {

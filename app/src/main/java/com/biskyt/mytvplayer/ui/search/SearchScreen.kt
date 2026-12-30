@@ -74,6 +74,7 @@ import com.biskyt.mytvplayer.ui.live.findAction
 import com.biskyt.mytvplayer.ui.phone.PhoneSearch
 import com.biskyt.mytvplayer.ui.theme.LocalFormFactor
 import com.biskyt.mytvplayer.ui.theme.Palette
+import com.biskyt.mytvplayer.ui.vod.PickedTitle
 import com.biskyt.mytvplayer.ui.vod.VodOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -372,8 +373,7 @@ internal fun ResultOptions(item: Picked, pid: Long, vm: SearchViewModel, onDismi
             val favourites by vm.favourites.of(item.type).collectAsState()
             VodOptions(
                 pid,
-                item.type,
-                item.card,
+                PickedTitle(item.type, item.card.id, item.card.title),
                 favourites?.let { item.card.id in it },
                 setFavourite = { vm.setVodFavourite(pid, item.type, item.card.id, it) },
                 onDismiss

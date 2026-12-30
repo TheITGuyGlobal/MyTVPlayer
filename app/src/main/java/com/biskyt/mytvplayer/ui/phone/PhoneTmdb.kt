@@ -53,6 +53,8 @@ import com.biskyt.mytvplayer.ui.theme.Palette
 import com.biskyt.mytvplayer.ui.vod.BiographyPanel
 import com.biskyt.mytvplayer.ui.vod.MoreLikeViewModel
 import com.biskyt.mytvplayer.ui.vod.PersonViewModel
+import com.biskyt.mytvplayer.ui.vod.PickedTitle
+import com.biskyt.mytvplayer.ui.vod.PickedTitleOptions
 import com.biskyt.mytvplayer.ui.vod.TitleInfo
 import com.biskyt.mytvplayer.ui.vod.TmdbTitleViewModel
 import com.biskyt.mytvplayer.ui.vod.aboutLine
@@ -62,6 +64,7 @@ import com.biskyt.mytvplayer.ui.vod.libraryScreen
 import com.biskyt.mytvplayer.ui.vod.nextEpisodeLine
 import com.biskyt.mytvplayer.ui.vod.originalTitle
 import com.biskyt.mytvplayer.ui.vod.people
+import com.biskyt.mytvplayer.ui.vod.picked
 import com.biskyt.mytvplayer.ui.vod.seasonName
 import com.biskyt.mytvplayer.ui.vod.seriesStatusLine
 import com.biskyt.mytvplayer.ui.vod.similarLine
@@ -107,7 +110,7 @@ private fun LazyListScope.loadState(error: String?, loaded: Boolean, retry: () -
 
 /**
  * "More like Dune", then the suggestions in a grid, as the Movies and Series tabs show posters. A tap on one in the
- * playlist opens its page there; on another, its TMDB page.
+ * playlist opens its page there, and a long press its options; on another, either opens its TMDB page.
  */
 @Composable
 fun PhoneMoreLike(screen: Screen.MoreLike, vm: MoreLikeViewModel) {
@@ -125,6 +128,7 @@ fun PhoneMoreLike(screen: Screen.MoreLike, vm: MoreLikeViewModel) {
 private fun SimilarGrid(screen: Screen.MoreLike, vm: MoreLikeViewModel, wide: Boolean) {
     val nav = LocalNavigator.current
     val page = vm.page
+    var options by remember { mutableStateOf<PickedTitle?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val (columns, width) = gridColumns(maxWidth, wide)
         LazyVerticalGrid(
@@ -146,13 +150,14 @@ private fun SimilarGrid(screen: Screen.MoreLike, vm: MoreLikeViewModel, wide: Bo
                         card?.title ?: s.title,
                         similarLine(card?.year ?: s.year, s.score, card != null).orEmpty(),
                         width = width,
-                        onLongClick = open,
+                        onLongClick = t.picked(screen)?.let { { options = it } } ?: open,
                         onClick = open
                     )
                 }
             }
         }
     }
+    options?.let { PickedTitleOptions(screen.playlistId, it) { options = null } }
 }
 
 /**
@@ -164,6 +169,7 @@ fun PhonePerson(screen: Screen.Person, vm: PersonViewModel) {
     val nav = LocalNavigator.current
     val page = vm.page
     var biography by rememberSaveable { mutableStateOf(false) }
+    var options by remember { mutableStateOf<PickedTitle?>(null) }
     // "Full biography" only when the biography is cut short.
     var cut by remember { mutableStateOf(false) }
     val name = page?.name ?: screen.name
@@ -215,13 +221,12 @@ fun PhonePerson(screen: Screen.Person, vm: PersonViewModel) {
                     item {
                         PhoneSection(stringResource(R.string.vod_person_library)) {
                             PhonePosterRow(page.library, { "${it.show}${it.id}" }) { t ->
-                                val open = { nav.push(libraryScreen(screen.playlistId, t)) }
                                 PhonePoster(
                                     t.posterUrl,
                                     t.title,
                                     creditLine(t.show, t.year, t.role, t.kind).orEmpty(),
-                                    onLongClick = open,
-                                    onClick = open
+                                    onLongClick = { options = t.picked() },
+                                    onClick = { nav.push(libraryScreen(screen.playlistId, t)) }
                                 )
                             }
                         }
@@ -251,6 +256,7 @@ fun PhonePerson(screen: Screen.Person, vm: PersonViewModel) {
         }
     }
     page?.biography?.takeIf { biography }?.let { BiographyPanel(page.name, it) { biography = false } }
+    options?.let { PickedTitleOptions(screen.playlistId, it) { options = null } }
 }
 
 /** A credit: its year, then its title (a show's with " (TV show)") over the part or job. */

@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,11 +22,14 @@ import com.biskyt.mytvplayer.R
 import com.biskyt.mytvplayer.appString
 import com.biskyt.mytvplayer.data.SimilarPage
 import com.biskyt.mytvplayer.data.SimilarTitle
+import com.biskyt.mytvplayer.data.db.CAT_MOVIE
+import com.biskyt.mytvplayer.data.db.CAT_SERIES
 import com.biskyt.mytvplayer.ui.LocalNavigator
 import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.appViewModel
 import com.biskyt.mytvplayer.ui.common.ErrorRetry
 import com.biskyt.mytvplayer.ui.common.Muted
+import com.biskyt.mytvplayer.ui.common.vodDetails
 import com.biskyt.mytvplayer.ui.phone.PhoneMoreLike
 import com.biskyt.mytvplayer.ui.theme.BoardStyle
 import com.biskyt.mytvplayer.ui.theme.LocalFormFactor
@@ -71,6 +75,7 @@ fun MoreLikeScreen(screen: Screen.MoreLike) {
     if (!LocalFormFactor.current.isTv) return PhoneMoreLike(screen, vm)
     val nav = LocalNavigator.current
     val page = vm.page
+    var options by remember { mutableStateOf<PickedTitle?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
         item {
             Text(
@@ -87,14 +92,20 @@ fun MoreLikeScreen(screen: Screen.MoreLike) {
             error != null -> item { Box(below) { ErrorRetry(error) { vm.load() } } }
             page == null -> item { Muted(stringResource(R.string.common_loading), below) }
             page.titles.isEmpty() -> item { Muted(stringResource(R.string.vod_similar_none), below) }
-            else -> item { Suggestions(page.titles) { nav.push(similarScreen(screen, it)) } }
+            else -> item { Suggestions(screen, page.titles, { options = it }) { nav.push(similarScreen(screen, it)) } }
         }
     }
+    options?.let { PickedTitleOptions(screen.playlistId, it) { options = null } }
 }
 
-/** The suggestions in one row, which has the remote. One in the playlist says so under its card. */
+/** The suggestions in one row, which has the remote. One in the playlist says so under its card, and has its options. */
 @Composable
-private fun Suggestions(titles: List<SimilarTitle>, open: (SimilarTitle) -> Unit) {
+private fun Suggestions(
+    screen: Screen.MoreLike,
+    titles: List<SimilarTitle>,
+    showOptions: (PickedTitle) -> Unit,
+    open: (SimilarTitle) -> Unit
+) {
     PosterRow(stringResource(R.string.vod_similar_suggested), titles, focus = true, top = FIRST_GAP) { t, modifier ->
         val s = t.suggestion
         val card = t.card
@@ -102,18 +113,25 @@ private fun Suggestions(titles: List<SimilarTitle>, open: (SimilarTitle) -> Unit
             card?.title ?: s.title,
             card?.imageUrl ?: s.posterUrl,
             similarLine(card?.year ?: s.year, s.score, card != null),
-            modifier
+            modifier,
+            onLongClick = t.picked(screen)?.let { { showOptions(it) } }
         ) {
             open(t)
         }
     }
 }
 
+/** The playlist's title for a suggestion of [screen], for its options; null when the playlist does not have it. */
+internal fun SimilarTitle.picked(screen: Screen.MoreLike): PickedTitle? =
+    card?.let { PickedTitle(if (screen.series) CAT_SERIES else CAT_MOVIE, it.id, it.title) }
+
 /** A suggestion's page: the playlist's, where it has the title; else TMDB's. */
 internal fun similarScreen(screen: Screen.MoreLike, t: SimilarTitle): Screen {
     val id = screen.playlistId
-    val card = t.card ?: return Screen.TmdbTitle(id, t.suggestion.id, screen.series, t.suggestion.title, t.suggestion.posterUrl, screen.tab)
-    return if (screen.series) Screen.SeriesDetails(id, card.id) else Screen.MovieDetails(id, card.id)
+    val picked =
+        t.picked(screen)
+            ?: return Screen.TmdbTitle(id, t.suggestion.id, screen.series, t.suggestion.title, t.suggestion.posterUrl, screen.tab)
+    return vodDetails(id, picked.type, picked.id)
 }
 
 /** Under a card: "2019 · TMDB 78%", or "2019 · In your playlist" ([inPlaylist]). A part not known is left out. */

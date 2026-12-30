@@ -6,12 +6,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mytvplayer.testutil.FakeProvider
 import com.biskyt.mytvplayer.testutil.FakeTmdb
@@ -138,6 +141,26 @@ class PhoneScreensUiTest {
         tap("Find in your playlist")
         compose.waitAdvancingClock { navigator.current.screen is Screen.Search }
         assertEquals(Screen.Search("Happy Valley"), navigator.current.screen)
+    }
+
+    @Test
+    fun `a long press on a title in the playlist opens its options, on TMDB's pages`() {
+        tmdb.use(app.container)
+        show(Screen.MoreLike(pid, 31917, series = true, "Line of Duty", Tab.SERIES))
+        longPress("Bodyguard")
+        compose.runOnUiThread {
+            navigator.push(Screen.Person(pid, FakeTmdb.PERSON, "Timothée Chalamet", null, null, "Dune", Tab.MOVIES))
+        }
+        longPress("Dune")
+    }
+
+    /** Holds [title]'s poster, and waits for its options. */
+    private fun longPress(title: String) {
+        compose.waitForText(title, stepMs = 50)
+        compose.onAllNodes(hasText(title) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))[0]
+            .performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitForText("Add to favourites", stepMs = 50)
+        compose.waitForText("Cast and crew", stepMs = 50)
     }
 
     @Test
