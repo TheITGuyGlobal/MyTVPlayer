@@ -82,7 +82,6 @@ import com.biskyt.mytvplayer.ui.common.SectionTitle
 import com.biskyt.mytvplayer.ui.common.Tab
 import com.biskyt.mytvplayer.ui.common.TabScaffold
 import com.biskyt.mytvplayer.ui.common.arranged
-import com.biskyt.mytvplayer.ui.common.favouriteAction
 import com.biskyt.mytvplayer.ui.common.glowRoom
 import com.biskyt.mytvplayer.ui.common.glowRoomPadding
 import com.biskyt.mytvplayer.ui.common.guideNowNext
@@ -94,7 +93,6 @@ import com.biskyt.mytvplayer.ui.common.settleFor
 import com.biskyt.mytvplayer.ui.common.shownPicture
 import com.biskyt.mytvplayer.ui.common.sidewaysOnly
 import com.biskyt.mytvplayer.ui.common.titledRow
-import com.biskyt.mytvplayer.ui.common.vodActions
 import com.biskyt.mytvplayer.ui.common.vodDetails
 import com.biskyt.mytvplayer.ui.live.ChannelOptionsPanel
 import com.biskyt.mytvplayer.ui.phone.PhoneHome
@@ -102,10 +100,9 @@ import com.biskyt.mytvplayer.ui.player.episodeName
 import com.biskyt.mytvplayer.ui.theme.LocalFormFactor
 import com.biskyt.mytvplayer.ui.vod.TitlePanel
 import com.biskyt.mytvplayer.ui.vod.TitlePanels
+import com.biskyt.mytvplayer.ui.vod.VodOptions
 import com.biskyt.mytvplayer.ui.vod.describedEpisode
-import com.biskyt.mytvplayer.ui.vod.downloadAction
 import com.biskyt.mytvplayer.ui.vod.downloadEpisode
-import com.biskyt.mytvplayer.ui.vod.downloadMovie
 import com.biskyt.mytvplayer.ui.vod.episodeAndShowActions
 import com.biskyt.mytvplayer.ui.vod.episodeOf
 import com.biskyt.mytvplayer.ui.vod.episodeOwnActions
@@ -114,6 +111,7 @@ import com.biskyt.mytvplayer.ui.vod.rememberTmdb
 import com.biskyt.mytvplayer.ui.vod.rememberTmdbEpisode
 import com.biskyt.mytvplayer.ui.vod.setEpisodeWatched
 import com.biskyt.mytvplayer.ui.vod.titleExtraActions
+import com.biskyt.mytvplayer.ui.vod.titleMoreActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -470,25 +468,17 @@ private fun CarryOnOptions(p: WatchProgressEntity, onDismiss: (removed: Boolean)
     TitlePanels(panel, p.playlistId, p.title, tmdb, film = series == null) { panel = null }
 }
 
-/** What the film page's More… offers for film [p]: favourites, Download, then TMDB's options ([open] opens their panels). */
+/** What the film page's More… offers for film [p] ([open] opens TMDB's panels). */
 @Composable
 private fun filmMore(p: WatchProgressEntity, tmdb: TmdbTitle?, open: (TitlePanel) -> Unit): List<ItemAction> {
     val c = LocalContext.current.container
+    // The card's own playlist's.
     val favourite by remember(p.playlistId, p.itemId) { c.vod.observeFavourite(p.playlistId, CAT_MOVIE, p.itemId) }
         .collectAsState(initial = null)
-    val own = listOfNotNull(
-        // The card's own playlist's.
-        favourite?.let { f ->
-            favouriteAction(f) { add -> c.appScope.launch { c.vod.setFavourite(p.playlistId, CAT_MOVIE, p.itemId, add) } }
-        },
-        // With the provider's details, as the film page has them, for TMDB's look-up if the panel's has not answered yet.
-        downloadAction(p.playlistId) {
-            val m = vod.movie(p.playlistId, p.itemId) ?: return@downloadAction null
-            val details = playlists.get(p.playlistId)?.let { pl -> runCatching { vod.movieDetails(pl, p.itemId) }.getOrNull() }
-            downloadMovie(p.playlistId, m, tmdb, details)
-        }
-    )
-    return own + titleExtraActions(p.playlistId, tmdb, film = true, p.title, described = null, open)
+    val setFavourite: (Boolean) -> Unit = { add ->
+        c.appScope.launch { c.vod.setFavourite(p.playlistId, CAT_MOVIE, p.itemId, add) }
+    }
+    return titleMoreActions(p.playlistId, CAT_MOVIE, p.itemId, p.title, tmdb, favourite, setFavourite, open)
 }
 
 /**
@@ -539,24 +529,23 @@ private fun episodeMore(
     return episodeAndShowActions(own, show)
 }
 
-/** A favourite film's or series' options: open it, favourites and Move, then what its page's More… offers from TMDB. */
+/** A favourite film's or series' options: the same as everywhere, with Move ([VodOptions]). */
 @Composable
 private fun FavouriteOptions(tile: HomeTile.Vod, vm: HomeViewModel, pid: Long, movable: Boolean, onDismiss: (removed: Boolean) -> Unit) {
     val close = { onDismiss(false) }
-    val c = LocalContext.current.container
-    val film = tile.type == CAT_MOVIE
-    val tmdb = rememberTmdb(c, pid, tile.type, tile.card.id)
-    var panel by remember { mutableStateOf<TitlePanel?>(null) }
-    // A card on these rows is a favourite.
-    val actions = vodActions(pid, tile.type, tile.card.id, favourite = true) { favourite ->
-        vm.setVodFavourite(pid, tile.type, tile.card.id, favourite)
-        if (!favourite) onDismiss(true)
-    } + listOfNotNull(moveAction(vm.mover, tile.type, tile.card.id, close, VOD_ROW_LIMIT)?.takeIf { movable }) +
-        titleExtraActions(pid, tmdb, film, tile.card.title, described = null) { panel = it }
-    // Back from one of TMDB's panels goes back to the options, on the option that opened it.
-    val used = remember { mutableStateOf<OptionPlace?>(null) }
-    if (panel == null) ItemActionsPanel(tile.card.title, actions, close, used = used)
-    TitlePanels(panel, pid, tile.card.title, tmdb, film) { panel = null }
+    VodOptions(
+        pid,
+        tile.type,
+        tile.card,
+        // A card on these rows is a favourite.
+        favourite = true,
+        setFavourite = { favourite ->
+            vm.setVodFavourite(pid, tile.type, tile.card.id, favourite)
+            if (!favourite) onDismiss(true)
+        },
+        onDismiss = close,
+        move = moveAction(vm.mover, tile.type, tile.card.id, close, VOD_ROW_LIMIT)?.takeIf { movable }
+    )
 }
 
 @Composable

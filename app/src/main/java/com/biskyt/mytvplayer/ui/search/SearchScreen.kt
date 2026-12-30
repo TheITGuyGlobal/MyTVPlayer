@@ -40,6 +40,7 @@ import com.biskyt.mytvplayer.data.categoryLabel
 import com.biskyt.mytvplayer.data.db.CAT_MOVIE
 import com.biskyt.mytvplayer.data.db.CAT_SERIES
 import com.biskyt.mytvplayer.data.db.ChannelEntity
+import com.biskyt.mytvplayer.data.db.ChannelProgramme
 import com.biskyt.mytvplayer.data.db.ProgrammeHit
 import com.biskyt.mytvplayer.data.db.VodCard
 import com.biskyt.mytvplayer.data.db.VodHit
@@ -51,7 +52,6 @@ import com.biskyt.mytvplayer.ui.common.AppIcons
 import com.biskyt.mytvplayer.ui.common.ChannelCard
 import com.biskyt.mytvplayer.ui.common.ChannelLogo
 import com.biskyt.mytvplayer.ui.common.GLOW_GAP
-import com.biskyt.mytvplayer.ui.common.ItemActionsPanel
 import com.biskyt.mytvplayer.ui.common.Muted
 import com.biskyt.mytvplayer.ui.common.OnNowLabel
 import com.biskyt.mytvplayer.ui.common.OneLine
@@ -68,12 +68,13 @@ import com.biskyt.mytvplayer.ui.common.isLive
 import com.biskyt.mytvplayer.ui.common.rememberMinuteClock
 import com.biskyt.mytvplayer.ui.common.restoreFocusIf
 import com.biskyt.mytvplayer.ui.common.titledRow
-import com.biskyt.mytvplayer.ui.common.vodActions
 import com.biskyt.mytvplayer.ui.common.vodDetails
 import com.biskyt.mytvplayer.ui.live.ChannelOptionsPanel
+import com.biskyt.mytvplayer.ui.live.findAction
 import com.biskyt.mytvplayer.ui.phone.PhoneSearch
 import com.biskyt.mytvplayer.ui.theme.LocalFormFactor
 import com.biskyt.mytvplayer.ui.theme.Palette
+import com.biskyt.mytvplayer.ui.vod.VodOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -180,13 +181,17 @@ class SearchViewModel(private val c: AppContainer, initialQuery: String = "") : 
     /** Where the phone's list of results was scrolled to, for back from a result. */
     val phoneList = LazyListState()
 
-    /** The channel a programme is on (for catch-up in its options). */
-    suspend fun channel(pid: Long, streamId: Long) = c.channels.get(pid, streamId)
+    /** The channel of [picked], and the programme picked as the guide has it (what kind it is, and its description). */
+    internal suspend fun read(pid: Long, picked: Picked.Channel): Pair<ChannelEntity?, ChannelProgramme?> =
+        c.channels.get(pid, picked.streamId) to picked.programme?.let {
+            c.epg.withDetails(pid, ChannelProgramme(it.streamId, it.startMs, it.stopMs, it.title, it.subtitle, null))
+        }
 }
 
 /** A search result whose options panel is open. */
 internal sealed interface Picked {
-    data class Channel(val streamId: Long, val name: String) : Picked
+    /** A channel, or the [programme] found on it. */
+    data class Channel(val streamId: Long, val programme: ProgrammeHit? = null) : Picked
     data class Vod(val type: String, val card: VodCard) : Picked
 }
 
@@ -231,6 +236,12 @@ fun SearchScreen(initialQuery: String = "") {
         vm.opened = key
         nav.push(screen)
     }
+
+    /** Opens [result]'s options. Back from a screen that one opens, its card has the focus, as the one used last. */
+    fun pick(result: Picked) {
+        vm.opened = null
+        picked = result
+    }
     TabScaffold(null) {
         LazyColumn(
             // Room above the search box for its glow, which the list would cut off.
@@ -267,7 +278,7 @@ fun SearchScreen(initialQuery: String = "") {
                             it,
                             vm.nowNext,
                             now,
-                            { picked = Picked.Channel(it.streamId, it.shownName) },
+                            { pick(Picked.Channel(it.streamId)) },
                             returnFocus(key),
                             favourite = it.streamId in favouriteChannels,
                             category = results.channelCategories[it.categoryId].orEmpty()
@@ -284,7 +295,7 @@ fun SearchScreen(initialQuery: String = "") {
                             returnFocus(key),
                             favourite = hit.id in favourites,
                             detail = hit.category?.let { categoryLabel(it, hit.categoryLang) },
-                            onLongClick = { picked = Picked.Vod(type, hit.card) }
+                            onLongClick = { pick(Picked.Vod(type, hit.card)) }
                         ) {
                             open(key, vodDetails(pid, type, hit.id))
                         }
@@ -312,7 +323,7 @@ fun SearchScreen(initialQuery: String = "") {
                         item { SectionTitle(stringResource(R.string.search_on_tv), Modifier.padding(top = SECTION_GAP)) }
                         items(results.programmes, key = ::programmeKey) { p ->
                             val key = programmeKey(p)
-                            ProgrammeRow(p, now, returnFocus(key), { picked = Picked.Channel(p.streamId, p.channelName) }) {
+                            ProgrammeRow(p, now, returnFocus(key), { pick(Picked.Channel(p.streamId, p)) }) {
                                 open(key, Screen.Player(pid, p.streamId, ChannelFilter.All))
                             }
                         }
@@ -326,23 +337,21 @@ fun SearchScreen(initialQuery: String = "") {
 }
 
 /**
- * What can be done with a result: for a channel, the options that Live TV and Home give it, Channel info among them
- * (the owner, 2026-11-26); for a film or series, open it and favourites.
+ * What can be done with a result: the options that it has everywhere (the owner, 2026-12-30). For a channel, those of
+ * Live TV and Home, for a programme, the TV guide's, and for a film or series, those of Home and its grid.
  */
 @Composable
 internal fun ResultOptions(item: Picked, pid: Long, vm: SearchViewModel, onDismiss: () -> Unit) {
     when (item) {
         is Picked.Channel -> {
             val favourites by vm.favourites.channels.collectAsState()
-            // Read, and the channel (null if a playlist update took it away meanwhile).
-            val channel by produceState<Pair<Boolean, ChannelEntity?>>(false to null, item) {
-                value = true to vm.channel(pid, item.streamId)
-            }
+            // Null until read; its channel is null if a playlist update took it away meanwhile.
+            val read by produceState<Pair<ChannelEntity?, ChannelProgramme?>?>(null, item) { value = vm.read(pid, item) }
             val nav = LocalNavigator.current
-            val (read, found) = channel
-            if (read && found == null) LaunchedEffect(item) { onDismiss() }
+            val (channel, programme) = read ?: return
+            if (channel == null) LaunchedEffect(item) { onDismiss() }
             // Once both are read: a label saying "Add" for a favourite would undo it.
-            val ch = found ?: return
+            val ch = channel ?: return
             val f = favourites ?: return
             ChannelOptionsPanel(
                 ch,
@@ -355,14 +364,20 @@ internal fun ResultOptions(item: Picked, pid: Long, vm: SearchViewModel, onDismi
                     onDismiss()
                 },
                 restartFilter = { ChannelFilter.All },
+                programme = programme,
+                afterWatch = listOfNotNull(findAction(pid, programme, onDismiss)),
             )
         }
         is Picked.Vod -> {
             val favourites by vm.favourites.of(item.type).collectAsState()
-            val actions = vodActions(pid, item.type, item.card.id, favourites?.let { item.card.id in it }) {
-                vm.setVodFavourite(pid, item.type, item.card.id, it)
-            }
-            ItemActionsPanel(item.card.title, actions, onDismiss)
+            VodOptions(
+                pid,
+                item.type,
+                item.card,
+                favourites?.let { item.card.id in it },
+                setFavourite = { vm.setVodFavourite(pid, item.type, item.card.id, it) },
+                onDismiss
+            )
         }
     }
 }

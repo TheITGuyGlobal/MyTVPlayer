@@ -10,18 +10,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.biskyt.mytvplayer.AppContainer
-import com.biskyt.mytvplayer.core.epg.ProgrammeKind
 import com.biskyt.mytvplayer.data.ChannelFilter
 import com.biskyt.mytvplayer.data.ChannelKinds
 import com.biskyt.mytvplayer.data.db.CAT_LIVE
-import com.biskyt.mytvplayer.data.db.CAT_MOVIE
-import com.biskyt.mytvplayer.data.db.CAT_SERIES
 import com.biskyt.mytvplayer.data.db.CategoryCount
 import com.biskyt.mytvplayer.data.db.CategoryEntity
 import com.biskyt.mytvplayer.data.db.ChannelEntity
 import com.biskyt.mytvplayer.data.db.ChannelProgramme
 import com.biskyt.mytvplayer.ui.PickedLists
-import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.common.CategoryFilter
 import com.biskyt.mytvplayer.ui.common.FavouriteMover
 import com.biskyt.mytvplayer.ui.common.NumberEntry
@@ -31,7 +27,6 @@ import com.biskyt.mytvplayer.ui.common.openOnShown
 import com.biskyt.mytvplayer.ui.common.reveal
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -160,35 +155,6 @@ class LiveViewModel(
 
     fun closeOptions() {
         optionsFor = null
-    }
-
-    /**
-     * What "find" can offer for a guide programme (a ProgrammeKind): a series, a film, or (unknown, or a playlist
-     * without movies or series) a search for its title. Null for news, sport and the like, and with no title to look for.
-     */
-    suspend fun findKind(ch: ChannelEntity, p: ChannelProgramme): Int? = when {
-        p.kind == ProgrammeKind.OTHER || p.title.isBlank() -> null
-        c.playlists.get(ch.playlistId)?.hasVod != true -> ProgrammeKind.UNKNOWN
-        else -> p.kind
-    }
-
-    private var findJob: Job? = null
-
-    /** Opens the programme's series (at its episode) or film, or a search for its title when the playlist doesn't have it. */
-    fun find(ch: ChannelEntity, p: ChannelProgramme, kind: Int, open: (Screen) -> Unit) {
-        if (findJob?.isActive == true) return // a second press while the first is still looking
-        findJob = viewModelScope.launch {
-            val pid = ch.playlistId
-            open(
-                when (kind) {
-                    ProgrammeKind.SERIES -> c.vod.findTitle(pid, p.title, CAT_SERIES)?.let {
-                        Screen.SeriesDetails(pid, it, p.season, p.episode)
-                    }
-                    ProgrammeKind.MOVIE -> c.vod.findTitle(pid, p.title, CAT_MOVIE)?.let { Screen.MovieDetails(pid, it) }
-                    else -> null
-                } ?: Screen.Search(p.title)
-            )
-        }
     }
 
     /**

@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.72.0
+
+- The options of a film or series are the same in Search, Movies, Series and Home.
+- The options of a TV programme in Search are the same as in the TV guide.
+
 ## 1.71.1
 
 - While you move a favourite along its row, the next place always shows.

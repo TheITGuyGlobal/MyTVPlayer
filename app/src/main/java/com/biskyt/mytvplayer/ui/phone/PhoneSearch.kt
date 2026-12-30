@@ -131,7 +131,7 @@ internal fun PhoneSearch(vm: SearchViewModel) {
                     results.channels,
                     wide,
                     vm.nowNext,
-                    { picked = Picked.Channel(it.streamId, it.shownName) },
+                    { picked = Picked.Channel(it.streamId) },
                     favouriteChannels,
                     { results.channelCategories[it.categoryId] }
                 ) { play(it.streamId) }
@@ -144,7 +144,7 @@ internal fun PhoneSearch(vm: SearchViewModel) {
             if (results.programmes.isNotEmpty()) {
                 item { PhoneSectionTitle(stringResource(R.string.search_on_tv)) }
                 items(results.programmes, key = { "p${it.streamId}:${it.startMs}" }) { p ->
-                    ProgrammeRow(p, now, { picked = Picked.Channel(p.streamId, p.channelName) }) { play(p.streamId) }
+                    ProgrammeRow(p, now, { picked = Picked.Channel(p.streamId, p) }) { play(p.streamId) }
                 }
                 more(SearchKind.PROGRAMMES)
             }

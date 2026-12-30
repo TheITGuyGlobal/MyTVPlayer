@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -18,7 +17,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.biskyt.mytvplayer.R
-import com.biskyt.mytvplayer.core.epg.ProgrammeKind
 import com.biskyt.mytvplayer.data.ChannelFilter
 import com.biskyt.mytvplayer.data.db.CAT_LIVE
 import com.biskyt.mytvplayer.data.db.ChannelEntity
@@ -56,28 +54,9 @@ private enum class View { OPTIONS, GUIDE, INFO }
 /** Live TV's options for a channel (agreed "LiveMenu" design): [ChannelOptionsPanel], with Live TV's own options. */
 @Composable
 fun ChannelOptionsSheet(ch: ChannelEntity, vm: LiveViewModel, play: (ChannelEntity) -> Unit) {
-    val nav = LocalNavigator.current
     val favs = vm.favouriteIds.collectIds()
     val close = vm::closeOptions
     val programme = vm.optionsProgramme
-    // Looked up once for the panel (not again as the options come back).
-    val kind by produceState<Int?>(null, ch, programme) { if (programme != null) value = vm.findKind(ch, programme) }
-    val findKind = kind
-    val find = if (programme != null && findKind != null) {
-        val label = when (findKind) {
-            ProgrammeKind.SERIES -> stringResource(R.string.live_option_find_series)
-            ProgrammeKind.MOVIE -> stringResource(R.string.live_option_find_movie)
-            else -> stringResource(R.string.live_option_search_for, programme.title)
-        }
-        ItemAction.Run(label, stringResource(R.string.live_option_find_help)) {
-            close()
-            // Only if the user is still here when the lookup finishes.
-            val from = nav.current
-            vm.find(ch, programme, findKind) { if (nav.current === from) nav.push(it) }
-        }
-    } else {
-        null
-    }
     val switch = stringResource(if (vm.guideMode) R.string.live_option_switch_to_list else R.string.live_option_switch_to_grid)
     val switchHelp = stringResource(R.string.live_option_switch_help)
     ChannelOptionsPanel(
@@ -90,7 +69,7 @@ fun ChannelOptionsSheet(ch: ChannelEntity, vm: LiveViewModel, play: (ChannelEnti
         hide = { vm.hide(ch) },
         restartFilter = { vm.filter.value },
         programme = programme,
-        afterWatch = listOfNotNull(find),
+        afterWatch = listOfNotNull(findAction(ch.playlistId, programme, close)),
         beforeHide = listOfNotNull(moveAction(vm.mover, CAT_LIVE, ch.streamId, close)?.takeIf { vm.canMoveFavourite }),
         // Last (the owner, 2026-11-15).
         last = listOf(
