@@ -90,3 +90,22 @@ A release reaches testers once Google has reviewed it, usually within a few hour
 (or the app's page) makes it check for the update.
 
 Moving a release from closed testing to production is done in Play Console.
+
+## Amazon Appstore (Fire TV)
+Amazon takes the release's APK (`MyTVPlayer-<version>.apk`, from the GitHub release), not the `.aab`. The **Amazon
+upload** workflow (`amazon-upload.yml`, input `tag`, run on `main`) sends it with Amazon's App Submission API
+(`.github/scripts/amazon-upload.py`, from MyPlexPlayer). The release does not run it.
+- It replaces the APK's file in a new edit, which keeps the device list and the DRM answer. If Amazon refuses that, the
+  run stops. It never uploads a new file or deletes an APK: only the owner decides that.
+- It puts the same short notes as Play's "What's new" in each English listing's "Recent changes".
+- "Update the listing" also sends the text in `store/README.md`, and puts the pictures in `store/screenshots` in the
+  place of all the listing's Fire TV screenshots.
+- It submits the edit for Amazon's review. Untick "Submit for review" to leave the edit open, and check it in the
+  Developer Console first. Then submit it there, or run the workflow again with "Use open edit" ticked.
+- **The testing instructions for the reviewers are only in the Developer Console.** The API does not have them. The text
+  is in `store/README.md`.
+
+It needs three repository secrets, from the Developer Console's Apps & Services › API Access (a security profile for the
+App Submission API): `AMAZON_CLIENT_ID`, `AMAZON_CLIENT_SECRET` and `AMAZON_APP_ID` (this app's own
+`amzn1.devportal.mobileapp.…` id). Amazon re-signs the app, so an Amazon install and a GitHub or Play install cannot
+update each other.
