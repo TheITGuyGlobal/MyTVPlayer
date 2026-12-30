@@ -96,7 +96,10 @@ Amazon takes the release's APK (`MyTVPlayer-<version>.apk`, from the GitHub rele
 upload** workflow (`amazon-upload.yml`, input `tag`, run on `main`) sends it with Amazon's App Submission API
 (`.github/scripts/amazon-upload.py`, from MyPlexPlayer). The release does not run it.
 - It replaces the APK's file in a new edit, which keeps the device list and the DRM answer. If Amazon refuses that, the
-  run stops. It never uploads a new file or deletes an APK: only the owner decides that.
+  run stops. "New file" then deletes the old APK from the edit and uploads the new one, but only the owner decides that.
+  Amazon needs it for an APK whose minSdk is lower than the old one's: 1.71.0 (minSdk 25, for Fire OS 6) after version
+  code 72 (minSdk 28), approved by the owner on 2026-12-30. The DRM question can then need an answer in the Developer
+  Console (No), as the API cannot set it.
 - It puts the same short notes as Play's "What's new" in each English listing's "Recent changes".
 - "Update the listing" also sends the text in `store/listing`, and puts the pictures in `store/screenshots` in the
   place of all the listing's Fire TV screenshots.
