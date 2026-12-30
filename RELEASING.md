@@ -100,6 +100,8 @@ upload** workflow (`amazon-upload.yml`, input `tag`, run on `main`) sends it wit
   Amazon needs it for an APK whose minSdk is lower than the old one's: 1.71.0 (minSdk 25, for Fire OS 6) after version
   code 72 (minSdk 28), approved by the owner on 2026-12-30. The DRM question can then need an answer in the Developer
   Console (No), as the API cannot set it.
+- Amazon makes a new file's device list itself, and turns on two car screens. "Devices off" turns them off again:
+  `BMW 7 Series Theatre Screen; Stellantis (Jeep) - Wagoneer/Grand Wagoneer`. A replaced file keeps its list.
 - It puts the same short notes as Play's "What's new" in each English listing's "Recent changes".
 - "Update the listing" also sends the text in `store/listing`, and puts the pictures in `store/screenshots` in the
   place of all the listing's Fire TV screenshots.

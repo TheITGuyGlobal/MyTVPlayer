@@ -27,6 +27,9 @@ on:
         description: "Delete the old APK from the edit and add a new file (ask the owner each time: a new Amazon review)"
         type: boolean
         default: false
+      devices_off:
+        description: "Devices not to offer the app to: Amazon's names, with ; between them"
+        default: ""
 
 permissions:
   contents: read
@@ -80,7 +83,9 @@ jobs:
           USE_OPEN_EDIT: ${{ inputs.use_open_edit }}
           LISTING: ${{ inputs.listing }}
           NEW_FILE: ${{ inputs.new_file }}
+          DEVICES_OFF: ${{ inputs.devices_off }}
         run: |
           python3 .github/scripts/amazon-upload.py "amazon/MyTVPlayer-$VERSION.apk" amazon/notes.txt "$CODE" \
             $([ "$SUBMIT" = true ] || echo --no-submit) $([ "$USE_OPEN_EDIT" != true ] || echo --use-open-edit) \
-            $([ "$LISTING" != true ] || echo --listing store) $([ "$NEW_FILE" != true ] || echo --new-file)
+            $([ "$LISTING" != true ] || echo --listing store) $([ "$NEW_FILE" != true ] || echo --new-file) \
+            --devices-off "$DEVICES_OFF"

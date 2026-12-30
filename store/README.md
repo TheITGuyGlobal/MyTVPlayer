@@ -62,7 +62,7 @@ The text is in `listing/`, for Google Play and the Amazon Appstore:
 | `listing/short-description.txt` | Short description | 80 characters |
 | `listing/full-description.txt` | Full description (Amazon: long description) | 4000 characters |
 | `listing/amazon-bullets.txt` | Amazon product feature bullets, one on each line | 5 bullets |
-| `listing/amazon-keywords.txt` | Amazon keywords, with commas between them | |
+| `listing/amazon-keywords.txt` | Amazon keywords, with commas between them | single words |
 
 **Category:** Play: Video Players & Editors. Amazon: the nearest video or TV category that the console offers (for example, Movies & TV).
 

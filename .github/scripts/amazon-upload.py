@@ -1,6 +1,7 @@
 """Sends a release's APK and notes to the Amazon Appstore, through Amazon's App Submission API, and submits it.
 
 Usage: amazon-upload.py <apk> <notes.txt> <versionCode> [--no-submit] [--use-open-edit] [--listing store] [--new-file]
+       [--devices-off "name; name"]
 Needs AMAZON_CLIENT_ID, AMAZON_CLIENT_SECRET and AMAZON_APP_ID in the environment (see RELEASING.md).
 
 The steps:
@@ -13,7 +14,7 @@ The steps:
    minSdk than the old APK's. It then makes the device list again, and the DRM answer can be missing: the API cannot set it.
 4. Puts the notes in the "Recent changes" of every English listing. With --listing, also the text in store/listing and
    the Fire TV screenshots in store/screenshots, which replace all the listing's own.
-5. Prints the devices that Amazon offers the APK to. It only reads them: the list is changed in the console.
+5. Prints the devices that Amazon offers the APK to. It changes the list only to turn off the devices in --devices-off.
 6. Commits the edit, which sends it to Amazon's review. --no-submit leaves the edit open, to check in the console.
 An edit that is open already is used only with --use-open-edit: it can hold changes made by hand in the console. A
 second run with --use-open-edit submits an edit that an earlier --no-submit run left open.
@@ -118,6 +119,21 @@ def print_devices(edits, token):
         print(f"The device list could not be read ({type(e).__name__}): check it in the Developer Console")
 
 
+def turn_off(edits, names, token):
+    """Takes the devices with these names off the list that Amazon offers the APK to. A name that is not there stops the run."""
+    for apk in call("GET", f"{edits}/apks", token)[0] or []:
+        url = f"{edits}/apks/{apk['id']}/targeting"
+        targeting, etag = etag_of("GET", url, token)
+        for name in names:
+            found = [d for d in targeting.get("amazonDevices") or [] if d.get("name") == name]
+            if not found:
+                fail(f"Amazon has no device '{name}'")
+            for device in found:
+                if device.get("status") == "TARGETING":
+                    device["status"] = "NOT_TARGETING"
+        call("PUT", url, token, json.dumps(targeting).encode(), {"Content-Type": "application/json", "If-Match": etag})
+
+
 def main():
     parser = argparse.ArgumentParser(description="Sends a release's APK and notes to the Amazon Appstore.")
     parser.add_argument("apk")
@@ -127,6 +143,7 @@ def main():
     parser.add_argument("--use-open-edit", action="store_true", help="carry on in an edit that is open already")
     parser.add_argument("--listing", type=Path, help="the folder with the listing's text and screenshots, to send too")
     parser.add_argument("--new-file", action="store_true", help="delete the old APK from the edit first (ask the owner)")
+    parser.add_argument("--devices-off", default="", help="names of devices not to offer the app to, with ; between them")
     args = parser.parse_args()
     apk_path, notes_path, version_code, submit = args.apk, args.notes, args.version_code, not args.no_submit
     names = ("AMAZON_CLIENT_ID", "AMAZON_CLIENT_SECRET", "AMAZON_APP_ID")
@@ -212,6 +229,9 @@ def main():
             print(f"The Fire TV screenshots for {code}:")
             replace_screenshots(f"{edits}/listings/{code}", pictures, token)
 
+    devices_off = [name.strip() for name in args.devices_off.split(";") if name.strip()]
+    if devices_off:
+        turn_off(edits, devices_off, token)
     print_devices(edits, token)
 
     if not submit:
