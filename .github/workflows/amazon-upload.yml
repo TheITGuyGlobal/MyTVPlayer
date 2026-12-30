@@ -23,6 +23,10 @@ on:
         description: "Update the listing: its text and Fire TV screenshots, from store/ on main"
         type: boolean
         default: false
+      new_file:
+        description: "Delete the old APK from the edit and add a new file (ask the owner each time: a new Amazon review)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -75,7 +79,8 @@ jobs:
           SUBMIT: ${{ inputs.submit }}
           USE_OPEN_EDIT: ${{ inputs.use_open_edit }}
           LISTING: ${{ inputs.listing }}
+          NEW_FILE: ${{ inputs.new_file }}
         run: |
           python3 .github/scripts/amazon-upload.py "amazon/MyTVPlayer-$VERSION.apk" amazon/notes.txt "$CODE" \
             $([ "$SUBMIT" = true ] || echo --no-submit) $([ "$USE_OPEN_EDIT" != true ] || echo --use-open-edit) \
-            $([ "$LISTING" != true ] || echo --listing store)
+            $([ "$LISTING" != true ] || echo --listing store) $([ "$NEW_FILE" != true ] || echo --new-file)

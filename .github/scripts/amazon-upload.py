@@ -1,14 +1,16 @@
 """Sends a release's APK and notes to the Amazon Appstore, through Amazon's App Submission API, and submits it.
 
-Usage: amazon-upload.py <apk> <notes.txt> <versionCode> [--no-submit] [--use-open-edit] [--listing store]
+Usage: amazon-upload.py <apk> <notes.txt> <versionCode> [--no-submit] [--use-open-edit] [--listing store] [--new-file]
 Needs AMAZON_CLIENT_ID, AMAZON_CLIENT_SECRET and AMAZON_APP_ID in the environment (see RELEASING.md).
 
 The steps:
 1. Gets an access token.
 2. Uses the app's open edit, or makes one. Amazon allows only one open edit for an app.
 3. Replaces the old APK's file with the new one, which keeps its device list and DRM answer. If Amazon refuses that,
-   the run stops and changes nothing more: it never uploads a new file or deletes an APK (the owner, 2026-12-03: a
-   new file means a new review, with emails to Amazon's support). Tell the owner, who decides what to do.
+   the run stops and changes nothing more (the owner, 2026-12-03: a new file means a new review, with emails to
+   Amazon's support). Tell the owner, who decides what to do. Only with --new-file, which needs their approval each
+   time, the old APK is deleted from the edit and the new one is uploaded as a new file. Amazon needs that for a lower
+   minSdk than the old APK's. It then makes the device list again, and the DRM answer can be missing: the API cannot set it.
 4. Puts the notes in the "Recent changes" of every English listing. With --listing, also the text in store/listing and
    the Fire TV screenshots in store/screenshots, which replace all the listing's own.
 5. Prints the devices that Amazon offers the APK to. It only reads them: the list is changed in the console.
@@ -124,6 +126,7 @@ def main():
     parser.add_argument("--no-submit", action="store_true", help="leave the edit open, unsubmitted")
     parser.add_argument("--use-open-edit", action="store_true", help="carry on in an edit that is open already")
     parser.add_argument("--listing", type=Path, help="the folder with the listing's text and screenshots, to send too")
+    parser.add_argument("--new-file", action="store_true", help="delete the old APK from the edit first (ask the owner)")
     args = parser.parse_args()
     apk_path, notes_path, version_code, submit = args.apk, args.notes, args.version_code, not args.no_submit
     names = ("AMAZON_CLIENT_ID", "AMAZON_CLIENT_SECRET", "AMAZON_APP_ID")
@@ -165,6 +168,22 @@ def main():
     print("The edit's APKs: " + ", ".join(f"{a.get('id')} ({a.get('versionCode')}, {a.get('name')})" for a in apks))
     if any(a.get("versionCode") == version_code for a in apks):
         print(f"The edit has versionCode {version_code} already")
+    elif args.new_file:
+        if any(a.get("versionCode", 0) > version_code for a in apks):
+            fail(f"Amazon already has an APK newer than {version_code}")
+        # The old APKs go first: Amazon checks a new APK against those in the edit. Their device list goes in the log.
+        print_devices(edits, token)
+        with open(apk_path, "rb") as f:
+            data = f.read()
+        for old in apks:
+            _, etag = etag_of("GET", f"{edits}/apks/{old['id']}", token)
+            call("DELETE", f"{edits}/apks/{old['id']}", token, headers={"If-Match": etag})
+            print(f"Deleted versionCode {old.get('versionCode')} from the edit")
+        call("POST", f"{edits}/apks/upload", token, data, {
+            "Content-Type": APK_TYPE,
+            "fileName": os.path.basename(apk_path),
+        })
+        print(f"Uploaded versionCode {version_code} as a new file")
     elif len(apks) != 1:
         fail(f"The edit has {len(apks)} APKs, not 1: nothing was changed. Ask the owner what to do")
     else:
