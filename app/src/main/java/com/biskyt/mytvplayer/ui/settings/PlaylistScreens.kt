@@ -49,6 +49,7 @@ import com.biskyt.mytvplayer.ui.LocalNavigator
 import com.biskyt.mytvplayer.ui.Navigator
 import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.appViewModel
+import com.biskyt.mytvplayer.ui.common.CycleSettingRow
 import com.biskyt.mytvplayer.ui.common.ItemAction
 import com.biskyt.mytvplayer.ui.common.ItemActionsPanel
 import com.biskyt.mytvplayer.ui.common.LocalCardFilled
@@ -60,6 +61,7 @@ import com.biskyt.mytvplayer.ui.common.TvTextField
 import com.biskyt.mytvplayer.ui.common.WorkRunner
 import com.biskyt.mytvplayer.ui.common.WorkStatus
 import com.biskyt.mytvplayer.ui.common.cardColor
+import com.biskyt.mytvplayer.ui.common.cycle
 import com.biskyt.mytvplayer.ui.common.formatDate
 import com.biskyt.mytvplayer.ui.common.formatDateTime
 import com.biskyt.mytvplayer.ui.common.rememberFirstFocus
@@ -313,6 +315,9 @@ class PlaylistEditViewModel(private val c: AppContainer, private val id: Long?) 
     var proxyPort by mutableStateOf("")
     var proxyUsername by mutableStateOf("")
     var proxyPassword by mutableStateOf("")
+
+    /** What to add to the provider's clock in catch-up, in minutes. Null: automatic. */
+    var catchupShiftMin by mutableStateOf<Int?>(null)
     var busy by mutableStateOf(false)
         private set
     var message by mutableStateOf<FormMessage?>(null)
@@ -337,6 +342,7 @@ class PlaylistEditViewModel(private val c: AppContainer, private val id: Long?) 
                     proxyPort = it.proxyPort?.takeIf { port -> port != proxyType?.usualPort }?.toString().orEmpty()
                     proxyUsername = it.proxyUsername.orEmpty()
                     proxyPassword = it.proxyPassword.orEmpty()
+                    catchupShiftMin = it.catchupShiftMin
                 }
             }
         }
@@ -457,7 +463,8 @@ class PlaylistEditViewModel(private val c: AppContainer, private val id: Long?) 
                 }.takeIf { old.isM3u },
                 seriesUrl = typed(seriesUrl.trim(), old.seriesUrl.orEmpty(), current.seriesUrl.orEmpty()).ifEmpty {
                     null
-                }.takeIf { old.isM3u }
+                }.takeIf { old.isM3u },
+                catchupShiftMin = if (catchupShiftMin == old.catchupShiftMin) current.catchupShiftMin else catchupShiftMin
             ).withProxy(if (proxy == old.proxy) current.proxy else proxy)
             c.playlists.update(updated)
             val loginChanged =
@@ -609,6 +616,15 @@ fun PlaylistEditScreen(id: Long?, firstRun: Boolean) {
             }
         }
         ProxyFields(vm, proxyHostEdit)
+        // (Not for a new playlist: its catch-up has not played yet.)
+        if (id != null) {
+            CycleSettingRow(
+                stringResource(R.string.settings_catchup_time),
+                stringResource(if (vm.m3u) R.string.settings_catchup_time_help_m3u else R.string.settings_catchup_time_help),
+                catchupShiftText(vm.catchupShiftMin, vm.m3u),
+                { vm.catchupShiftMin = catchupShifts(vm.m3u).cycle(vm.catchupShiftMin ?: if (vm.m3u) 0 else null, it) }
+            )
+        }
         vm.message?.let {
             Text(it.text, style = MaterialTheme.typography.bodyLarge, color = if (it.ok) LocalAccent.current.color else Palette.warning)
         }
@@ -762,6 +778,27 @@ private const val PORT_DIGITS = 5
 
 /** A proxy's port as its box takes it: digits only, at most [PORT_DIGITS]. */
 private fun portText(typed: String) = typed.filter(Char::isDigit).take(PORT_DIGITS)
+
+/**
+ * What can be added to the provider's clock in catch-up: automatic, then 0, up to 14 hours more and from 12 hours less.
+ * Not automatic for an M3U playlist: the app does not check its streams.
+ */
+private fun catchupShifts(m3u: Boolean): List<Int?> = listOf<Int?>(null).filterNot { m3u } + (0..14 * 60 step 30) + (-12 * 60..-30 step 30)
+
+/** "+1:00", or "Automatic" ("0:00" for an M3U playlist, whose streams the app does not check). */
+@Composable
+internal fun catchupShiftText(minutes: Int?, m3u: Boolean): String {
+    if (minutes == null && !m3u) return stringResource(R.string.settings_catchup_time_auto)
+    val m = minutes ?: 0
+    val sign = if (m > 0) {
+        "+"
+    } else if (m < 0) {
+        "−"
+    } else {
+        ""
+    }
+    return sign + "%d:%02d".format(kotlin.math.abs(m) / 60, kotlin.math.abs(m) % 60)
+}
 
 /** The proxy type with this name ([ProxyType.name]); null for none, or for a name that is no type. */
 private fun proxyTypeNamed(name: String?) = ProxyType.entries.firstOrNull { it.name == name }

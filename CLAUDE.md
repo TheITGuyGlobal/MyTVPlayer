@@ -494,6 +494,27 @@ These are built in already. Keep them when changing the areas they cover.
   - A catch-up address uses the provider's own clock. A channel with an empty listing does not tell it (5 of 35 tried), so
     `CatchupRepository.listing` then asks the account (`XtreamAccount.clockOffsetMs`). Before, UTC was taken, and a
     provider in Amsterdam played from an hour too early.
+- **Catch-up at the wrong hour** (1.71.0, the owner, 2026-12-30: 11:00 played 10:00). The owner's provider says UTC
+  everywhere (its listing, its account), but names its recordings an hour ahead.
+  - Its recordings keep live TV's stream clock (PCR). So the app compares the clock at the start of the channel's live
+    stream (`CatchupRepository.noteLive`, MPEG-TS only) with the clock at the start of a catch-up file (`CatchupClock`,
+    core). A difference of whole half hours is a wrong time zone. Any other difference says nothing.
+  - `CatchupPlayerViewModel.atRightTime` then opens the stream again with the correction, and checks that one too. A
+    correction that was right is used for that channel while the app runs. It is kept for the playlist, on this device
+    (`SettingsRepository.catchupShift`), once a second channel gives the same one: a channel's encoder can start again
+    between a recording and live TV, and the difference can then look like a time zone. A wrong correction, or one whose
+    address has no recording, is taken back and not tried again for the channel until the app starts again.
+  - It needs a channel that played live since the app started, and then its catch-up. Until then, a playlist's catch-up, opened from the guide, can still be an hour off. The app does not ask for a live stream only to compare: a
+    provider can allow one stream.
+  - "Catch-up time" on the playlist's edit page (`playlist.catchupShiftMin`, database version 22; null is automatic) is
+    the user's own correction, and turns the check off. It is in the backup and in the playlist sync. It also counts for
+    M3U catch-up, which has no check. A TV with an older version that changes the playlist sets it to automatic again.
+  - A kept correction is one number. After a change to or from summer time it can be an hour off until two channels are
+    compared again.
+- **A slow start of a film or an episode** (1.71.0, the owner, 2026-12-29). In a log from the owner's phone, 7 of 11 file
+  servers answered "503" after 10 s, and the next one was asked. The app stopped the player after 20 s in all, often as a
+  good server was about to answer. Now each new request starts the 20 s again (`StallWatch.Sample.requests`), up to 90 s
+  in all. The user agent was not the cause.
 - **Phone pages** (the owner, 2026-12-21): on a TV, the TMDB key panel and the playlist form (first launch, Add and
   Edit) show a QR code of a page that the TV serves on the home network while they are open (`ui/common/PhoneEntry.kt`,
   core's `PhoneForm`). The playlist page has the boxes of the type chosen on the TV, then the proxy's type and boxes

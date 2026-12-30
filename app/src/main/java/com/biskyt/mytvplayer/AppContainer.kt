@@ -276,7 +276,7 @@ class AppContainer(context: Context, launcherWriter: LauncherWriter = TvLauncher
     val catchup = CatchupRepository(playlists, guide = { p, ch, from, to ->
         epg.programmes(p.id, listOf(ch.streamId), from, to, details = false)[ch.streamId].orEmpty()
             .map { CatchupProgramme(it.startMs, it.stopMs, it.title, it.description, hasArchive = true) }
-    })
+    }, settings = settings)
 
     /** How the last run of each part of the updates went (Misc settings › Last update). */
     val updateStats = UpdateStatsStore(context.filesDir)

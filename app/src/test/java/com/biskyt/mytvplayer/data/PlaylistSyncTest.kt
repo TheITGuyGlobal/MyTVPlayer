@@ -285,6 +285,7 @@ class PlaylistSyncTest {
         assertEquals(synced.copy(name = "Lounge"), old.changed(old.copy(name = "Lounge"), synced))
         assertEquals(synced.copy(proxyHost = "p", proxyPort = 9), old.changed(old.copy(proxyPort = 9), synced))
         assertEquals("3", old.changed(old.copy(password = "3"), synced).password)
+        assertEquals(60, old.changed(old.copy(name = "Lounge"), synced.copy(catchupShiftMin = 60)).catchupShiftMin)
     }
 
     @Test

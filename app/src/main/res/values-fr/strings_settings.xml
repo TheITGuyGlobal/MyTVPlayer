@@ -229,6 +229,10 @@
     <string name="settings_launcher">Afficher sur l\'écran d\'accueil de la TV</string>
     <string name="settings_launcher_help">Reprendre la lecture dans la rangée « À suivre » de l\'écran d\'accueil, et vos chaînes, films et séries favoris dans des rangées à part. Les titres et chaînes restreints n\'y apparaissent jamais.</string>
     <string name="launcher_favourites">Chaînes favorites</string>
+    <string name="settings_catchup_time">Heure du replay</string>
+    <string name="settings_catchup_time_auto">Automatique</string>
+    <string name="settings_catchup_time_help">Automatique compare le replay avec la TV en direct. Si le replay de 11:00 montre encore 10:00, choisissez +1:00.</string>
+    <string name="settings_catchup_time_help_m3u">Si le replay de 11:00 montre 10:00, choisissez +1:00.</string>
     <string name="settings_proxy_title">Proxy</string>
     <string name="settings_proxy_none">Aucun</string>
     <string name="settings_proxy_http">HTTP</string>

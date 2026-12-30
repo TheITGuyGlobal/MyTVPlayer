@@ -9,15 +9,23 @@ package com.biskyt.mytvplayer.core.player
  * [feed] gets each run of bytes that is read, with its place in the file, on the thread that reads. It keeps one known
  * point (a place and its time) for each second of the file that went by. [byteAt] gives the place of a moment between
  * the two nearest known points, and [offsetAt] the moment of a place.
+ *
+ * [startOnly]: only the clock at the start is wanted ([start]), as for a live stream. Later bytes are not looked at.
  */
-class TsTimes {
+class TsTimes(private val startOnly: Boolean = false) {
+    /** The stream's clock at its start ([clockMs]), and the time when that was read. */
+    class Start(val clockMs: Long, val at: Long = System.currentTimeMillis())
+
     /** A place in the file and the file's clock there, in ms. */
     private class Point(val byte: Long, val clockMs: Long)
 
     private val points = ArrayList<Point>()
 
     /** The clock at the file's start, once its first bytes went by. */
-    private var originMs: Long? = null
+    @get:Synchronized
+    var start: Start? = null
+        private set
+    private val originMs: Long? get() = start?.clockMs
 
     /** The stream of the file that carries the clock: the first one seen with it. */
     private var clockPid = -1
@@ -34,7 +42,7 @@ class TsTimes {
     /** [length] bytes of the file from [data] at [offset], which are at [position] of the file. */
     @Synchronized
     fun feed(data: ByteArray, offset: Int, length: Int, position: Long) {
-        if (broken || length <= 0) return
+        if (broken || length <= 0 || startOnly && start != null) return
         if (position != fedTo) nextPacket = -1
         fedTo = position + length
         val end = offset + length
@@ -79,7 +87,7 @@ class TsTimes {
 
     private fun add(p: Point) {
         if (broken) return
-        if (originMs == null && p.byte < START_BYTES) originMs = p.clockMs
+        if (originMs == null && p.byte < START_BYTES) start = Start(p.clockMs)
         // In order of place: after the last point before it.
         var i = points.size
         while (i > 0 && points[i - 1].byte > p.byte) i--
@@ -88,7 +96,7 @@ class TsTimes {
         if (before != null && since(before, p) < 0 || after != null && since(p, after) < 0) {
             broken = true
             points.clear()
-            originMs = null
+            start = null
             return
         }
         // One point for each second that went by.
@@ -136,22 +144,24 @@ class TsTimes {
         return beforeByte + ((afterByte - beforeByte) * part).toLong()
     }
 
-    private companion object {
-        const val PACKET = 188
-        const val SYNC: Byte = 0x47
+    internal companion object {
+        private const val PACKET = 188
+        private const val SYNC: Byte = 0x47
 
         /** A packet's bytes up to the end of its clock. */
-        const val CLOCK_END = 12
-        const val ADAPTATION = 0x20
-        const val HAS_CLOCK = 0x10
+        private const val CLOCK_END = 12
+        private const val ADAPTATION = 0x20
+        private const val HAS_CLOCK = 0x10
 
         /** The length of an adaptation field that has a clock, at least. */
-        const val CLOCK_FIELD = 7
-        const val TICKS_PER_MS = 90
+        private const val CLOCK_FIELD = 7
+        private const val TICKS_PER_MS = 90
+
+        /** The clock starts again from 0 after this. */
         const val WRAP_MS = (1L shl 33) / TICKS_PER_MS
 
         /** A clock in the file's first bytes is the file's start. */
-        const val START_BYTES = 1_000_000L
-        const val APART_MS = 1_000L
+        private const val START_BYTES = 1_000_000L
+        private const val APART_MS = 1_000L
     }
 }

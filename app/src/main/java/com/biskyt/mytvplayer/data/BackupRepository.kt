@@ -180,6 +180,7 @@ class BackupRepository(
             )
             db.choices().upsert(backup.playlists.map { SyncChoiceEntity(0, ChoiceKinds.RESTORED, it.id.toString(), ChoiceKinds.ON, 0) })
         }
+        settings.forgetProviders()
         val ids = backup.playlists.map { it.id }
         val active = backup.settings.activePlaylistId.takeIf { it in ids } ?: ids.firstOrNull() ?: 0
         // This TV's parental controls PIN stays (backups have none), and with one set, the hide settings too. So does

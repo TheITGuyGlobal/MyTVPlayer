@@ -112,6 +112,12 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
      */
     var catchupFile: ByteArray? = null
 
+    /** The file of a catch-up stream, by its provider path: for streams that differ. */
+    var catchupFileOf: (String) -> ByteArray? = { catchupFile }
+
+    /** What a live channel's MPEG-TS address sends. */
+    var liveFile: ByteArray? = null
+
     /**
      * The provider's address answers one request for each catch-up stream, and refuses a second one (401): as the
      * owner's provider does for a request that comes soon after another (one connection for each account).
@@ -135,9 +141,13 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
     private val catchupKeys = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private fun catchupReply(request: RecordedRequest): MockResponse? {
-        val file = catchupFile ?: return null
         val url = request.requestUrl!!
         val path = url.encodedPath
+        val file = when {
+            path.startsWith("/timeshift/") -> path
+            path == "/catchup-file" -> catchupKeys[url.queryParameter("key").orEmpty()]
+            else -> null
+        }?.let(catchupFileOf) ?: return null
         val from = request.getHeader("Range")?.removePrefix("bytes=")?.substringBefore("-")?.toInt() ?: 0
         return when {
             path.startsWith("/timeshift/") -> {
@@ -167,7 +177,9 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
         val live = path.startsWith("/live/")
         if (catchupTrickles && path.startsWith("/timeshift/")) return trickle()
         if (!live && !path.startsWith("/movie/")) return null
+        val file = liveFile
         return when {
+            live && file != null -> MockResponse().setHeader("Content-Type", "video/mp2t").setBody(Buffer().write(file))
             streamsTrickle && live -> trickle()
             emptyFilms && !live -> MockResponse().setBody("")
             silentFilms && !live -> MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)

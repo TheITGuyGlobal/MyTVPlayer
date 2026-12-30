@@ -119,6 +119,9 @@ class CatchupPlayerViewModel(
      */
     private var estimateFails = false
 
+    /** What was added to the provider's clock before the correction that plays now, until that is checked (see [atRightTime]). */
+    private var shiftBefore: Long? = null
+
     /** Set when a part of a file failed straight away: skips then open a new stream, as before. */
     private var partFails = false
 
@@ -175,6 +178,7 @@ class CatchupPlayerViewModel(
     private fun streamReady(player: Player) {
         val seekable = player.isCurrentMediaItemSeekable
         playlist?.let { c.catchup.noteSkipsInStream(it.id, seekable) }
+        if (!atRightTime()) return
         // An M3U archive can be a playlist of parts with some missing: its time is then not the clock's.
         val url = engine?.currentUrl
         val parts = seekable || !estimateFails && engine?.rangesServed == true
@@ -193,6 +197,60 @@ class CatchupPlayerViewModel(
             }
             // Else it cannot be skipped in at all: it plays from the start of its minute.
         }
+    }
+
+    /**
+     * Whether the stream shows the time asked for, by its own clock and live TV's (see CatchupClock; the owner,
+     * 2026-12-30: catch-up from 11:00 played 10:00). If not, it opens again with the provider's clock corrected. That
+     * stream is checked too: when it is right, the correction is kept, and when it is not, the correction is
+     * taken back and not tried again. Nothing is changed when the clocks do not tell, or the user chose the correction.
+     */
+    private fun atRightTime(): Boolean {
+        val ch = channel
+        val now = listing
+        val checks = playlist?.let { !it.isM3u && it.catchupShiftMin == null } == true
+        val more = if (checks && ch != null) engine?.startClock?.let { c.catchup.shiftFor(ch, it.clockMs, openedAt) } else null
+        val before = shiftBefore
+        // The clocks do not tell, and no correction waits for its check.
+        if (ch == null || now == null || more == null && before == null) return true
+        if (more == 0L) {
+            shiftBefore = null
+            // Kept even if the player is closed straight away.
+            if (before != null) c.appScope.launch { c.catchup.rememberShift(ch, now.shiftMs) }
+            return true
+        }
+        if (before == null) {
+            shiftBefore = now.shiftMs
+            listing = now.copy(shiftMs = now.shiftMs + (more ?: 0))
+        } else {
+            undoShift(ch, before)
+        }
+        openCorrected()
+        return false
+    }
+
+    /** Takes back a correction that was not right, and does not try one again. */
+    private fun undoShift(ch: ChannelEntity, before: Long) {
+        shiftBefore = null
+        c.catchup.noteMisled(ch)
+        listing = listing?.copy(shiftMs = before)
+    }
+
+    /** The same moment again, with the provider's clock as corrected now. A pause that the viewer asked for stays. */
+    private fun openCorrected() {
+        val paused = engine?.player?.playWhenReady == false
+        open(position(), carryOn = carriesOn)
+        if (paused) engine?.player?.pause()
+    }
+
+    /** The corrected address has no recording, and the one before it had: that one plays. */
+    override fun openedAnotherWay(): Boolean {
+        val before = shiftBefore
+        val ch = channel
+        if (before == null || ch == null) return false
+        undoShift(ch, before)
+        openCorrected()
+        return true
     }
 
     init {

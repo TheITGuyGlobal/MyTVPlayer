@@ -297,6 +297,10 @@
     <string name="settings_launcher_help">Continue watching in the home screen\'s Play Next row, and your favourite channels, movies and series as rows of their own. Restricted titles and channels never go there.</string>
     <!-- The name of the app\'s row of favourite channels on the TV\'s home screen. -->
     <string name="launcher_favourites">Favourite channels</string>
+    <string name="settings_catchup_time">Catch-up time</string>
+    <string name="settings_catchup_time_auto">Automatic</string>
+    <string name="settings_catchup_time_help">Automatic compares catch-up with live TV. If catch-up from 11:00 still shows 10:00, set +1:00.</string>
+    <string name="settings_catchup_time_help_m3u">If catch-up from 11:00 shows 10:00, set +1:00.</string>
     <string name="settings_proxy_title">Proxy</string>
     <string name="settings_proxy_none">None</string>
     <string name="settings_proxy_http">HTTP</string>

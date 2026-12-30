@@ -267,7 +267,7 @@ abstract class PlaybackViewModel(protected val c: AppContainer, private val appC
         val gone = goneMessage
         if (gone != null && missing != null) {
             // No second try: it gets the same answer, or a refusal (401) that hides it, as the first one counted as a stream.
-            fail(appString(gone), missing, url)
+            if (!openedAnotherWay()) fail(appString(gone), missing, url)
             return true
         }
         if (status != HTTP_REFUSED || !(waitingForProvider || refusalPasses())) return false
@@ -286,6 +286,9 @@ abstract class PlaybackViewModel(protected val c: AppContainer, private val appC
 
     /** What to say when the stream does not exist (404), if that is final: catch-up's recordings. Null: tried again as usual. */
     @get:StringRes protected open val goneMessage: Int? get() = null
+
+    /** The stream does not exist, and that is final. True when another one is opened in its place. */
+    protected open fun openedAnotherWay(): Boolean = false
 
     /** Whether a refusal (401) can be the provider's limit of one stream, which passes (see RefusalWait). */
     protected open fun refusalPasses(): Boolean = false

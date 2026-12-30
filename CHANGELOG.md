@@ -3,6 +3,13 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.71.0
+
+- Catch-up plays the time you chose, also from a provider whose recordings use another time zone.
+- You can set a playlist's "Catch-up time" yourself (Settings › Playlists, edit the playlist).
+- On a phone, catch-up shows the time of the picture.
+- Films and episodes wait longer for a slow server before they try again.
+
 ## 1.70.1
 
 - On a phone, the picture of a wide film can be at the top of the screen ("Picture position" in Settings › Playback).

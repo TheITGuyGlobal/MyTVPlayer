@@ -29,15 +29,18 @@ data class CatchupProgramme(
 data class CatchupListing(
     val programmes: List<CatchupProgramme>,
     /** The provider's offset as its account gives it, for a listing that has no local times. */
-    val accountOffsetMs: Long? = null
+    val accountOffsetMs: Long? = null,
+    /** Added to the provider's own offset, which can be wrong for its recordings (see CatchupClock). */
+    val shiftMs: Long = 0
 ) {
     /** Whether the listing itself tells the provider's offset. */
     val hasClock: Boolean get() = programmes.any { it.serverOffsetMs != null }
 
     /** The provider's offset from UTC at [t]: that of the programme then (or the nearest one). */
-    fun serverOffsetAt(t: Long): Long =
+    fun serverOffsetAt(t: Long): Long = shiftMs + (
         (programmes.lastOrNull { it.startMs <= t && it.serverOffsetMs != null } ?: programmes.firstOrNull { it.serverOffsetMs != null })
             ?.serverOffsetMs ?: accountOffsetMs ?: 0
+        )
 }
 
 private val serverTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")

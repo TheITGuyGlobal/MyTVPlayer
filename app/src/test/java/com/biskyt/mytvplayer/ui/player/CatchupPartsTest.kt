@@ -3,6 +3,8 @@ package com.biskyt.mytvplayer.ui.player
 import android.os.Looper
 import androidx.media3.common.Player
 import androidx.test.core.app.ApplicationProvider
+import com.biskyt.mytvplayer.core.player.TsTimes
+import com.biskyt.mytvplayer.data.ChannelFilter
 import com.biskyt.mytvplayer.player.PlaybackEngine
 import com.biskyt.mytvplayer.testutil.FakeProvider
 import com.biskyt.mytvplayer.testutil.TestApp
@@ -12,6 +14,9 @@ import com.biskyt.mytvplayer.testutil.fakeTs
 import com.biskyt.mytvplayer.testutil.sinkRenderers
 import com.biskyt.mytvplayer.ui.Screen
 import java.time.Duration
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -140,7 +145,105 @@ class CatchupPartsTest {
         assertEquals(asked.toString(), 1, asked.size)
     }
 
+    /** What the file's clock is at the start of the first stream's minute. */
+    private val clockAtStart = 10 * HOUR
+
+    /** The true time (from [start]) of the recording that a provider's address names, for recordings an hour ahead of UTC. */
+    private fun recorded(path: String) =
+        LocalDateTime.parse(path.split('/').let { it[it.size - 2] }, DateTimeFormatter.ofPattern("yyyy-MM-dd:HH-mm"))
+            .toInstant(ZoneOffset.UTC).toEpochMilli() - HOUR - start
+
+    /** The channel played live just now, with live TV's clock. */
+    private fun playedLive() = runBlocking {
+        app.container.catchup.noteLive(channel(), TsTimes.Start(clockAtStart + System.currentTimeMillis() - start))
+    }
+
+    private suspend fun channel() = app.container.channels.get(playlistId, 101)!!
+
+    /** The minutes from [start] that the provider was asked for, in UTC. */
+    private fun minutesAsked() = fromProvider(provider.catchupAsked).map { (recorded(it.split(' ')[1]) + HOUR) / MINUTE }
+
+    private fun shiftKept() = runBlocking { app.container.settings.catchupShift(playlistId) }
+
+    @Test
+    fun `recordings an hour away from the provider's clock play at the time asked for, and the next stream too`() {
+        provider.catchupFileOf = { fakeTs(FILE_S, clockAtStart + recorded(it)) }
+        playedLive()
+        open(20)
+        until("not corrected") { minutesAsked().size == 2 }
+        untilAt(20)
+        assertEquals(listOf(0L, 60L), minutesAsked())
+        vm!!.engine!!.release()
+        open(80)
+        untilAt(80)
+        assertEquals(listOf(0L, 60L, 61L), minutesAsked())
+        // The playlist's other channels use it only once a second channel agrees.
+        assertEquals(0L, shiftKept())
+        runBlocking { app.container.catchup.rememberShift(channel().copy(streamId = 102), HOUR) }
+        assertEquals(HOUR, shiftKept())
+    }
+
+    @Test
+    fun `a corrected address with no recording goes back to the one before, and a pause stays`() {
+        // Looks like an hour too early, but there is nothing an hour later.
+        provider.catchupFileOf = { fakeTs(FILE_S, clockAtStart - HOUR) }
+        provider.refuses = { path -> if (path.startsWith("/timeshift/") && recorded(path) == 0L) 404 else null }
+        playedLive()
+        open(20)
+        until("no player") { vm!!.engine?.currentUrl != null }
+        vm!!.engine!!.player.pause()
+        until("not taken back") { minutesAsked().size == 2 }
+        untilAt(20)
+        assertEquals(listOf(0L, 0L), minutesAsked())
+        assertEquals(null, vm!!.error)
+        assertTrue(!vm!!.engine!!.player.playWhenReady)
+    }
+
+    @Test
+    fun `recordings that do not keep live TV's clock play as the provider's clock says`() {
+        // Each one starts with the same clock, which looks like an hour too early.
+        provider.catchupFileOf = { fakeTs(FILE_S, clockAtStart - HOUR) }
+        playedLive()
+        open(20)
+        until("not taken back") { minutesAsked().size == 3 }
+        untilAt(20)
+        assertEquals(listOf(0L, 60L, 0L), minutesAsked())
+        assertEquals(0L, shiftKept())
+    }
+
+    @Test
+    fun `the user's own correction is used, and not checked`() {
+        provider.catchupFileOf = { fakeTs(FILE_S, clockAtStart + recorded(it)) }
+        runBlocking { app.container.playlists.run { update(get(playlistId)!!.copy(catchupShiftMin = 120)) } }
+        playedLive()
+        open(20)
+        untilAt(20)
+        assertEquals(listOf(120L), minutesAsked())
+    }
+
+    @Test
+    fun `live TV notes its clock for the channel's catch-up`() {
+        provider.liveFile = fakeTs(30, clockAtStart + 30 * MINUTE)
+        val live = PlayerViewModel(app.container, app, Screen.Player(playlistId, 101, ChannelFilter.All))
+
+        // The file of the minute [start] is half an hour old, and an hour's difference in its clock is found.
+        fun shift(ms: Long) = runBlocking { app.container.catchup.shiftFor(channel(), clockAtStart - ms, start) }
+        try {
+            until("no clock noted") { shift(0) != null }
+            assertEquals(listOf(0L, HOUR), listOf(shift(0), shift(HOUR)))
+            // Opened again (a reconnect), the stream's clock is read again.
+            val engine = live.engine!!
+            val first = engine.startClock
+            engine.player.stop()
+            engine.reopen()
+            until("the clock is not read again") { engine.startClock.let { it != null && it !== first } }
+        } finally {
+            live.engine?.release()
+        }
+    }
+
     private companion object {
+        const val HOUR = 3_600_000L
         const val MINUTE = 60_000L
 
         /** The file's length: its last 2 minutes are live for the player, and it skips in the rest. */

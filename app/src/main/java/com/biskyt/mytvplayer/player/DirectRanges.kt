@@ -81,12 +81,25 @@ internal class FilePart {
     @Volatile var times: TsTimes? = null
         private set
 
-    /** A new stream at [address], from its start. With [noteTimes], where its moments are is noted as it is read. */
-    fun whole(address: Uri, noteTimes: Boolean) {
+    /** The clock at the start of a live stream, only for a stream that asks for it. */
+    @Volatile var liveClock: TsTimes? = null
+        private set
+
+    /**
+     * A new stream at [address], from its start. With [noteTimes], where its moments are is noted as it is read. With
+     * [noteClock], only its clock at its start.
+     */
+    fun whole(address: Uri, noteTimes: Boolean, noteClock: Boolean = false) {
         stream = address
         from = 0
         bytes = 0
         times = if (noteTimes) TsTimes() else null
+        liveClock = if (noteClock) TsTimes(startOnly = true) else null
+    }
+
+    /** The live stream opens again: its clock can be another one now (its encoder started again). */
+    fun again() {
+        if (liveClock != null) liveClock = TsTimes(startOnly = true)
     }
 
     /** The same stream again, from [byte] of its file. */
@@ -125,7 +138,7 @@ internal class DirectRanges(
 
     override fun open(dataSpec: DataSpec): Long {
         val mine = dataSpec.uri == part.stream
-        times = if (mine) part.times else null
+        times = if (mine) part.times ?: part.liveClock else null
         val from = if (mine) part.from else 0L
         partSpec = null
         if (from == 0L) return openAt(dataSpec).also { if (mine && dataSpec.position == 0L && it > 0) part.bytes = it }

@@ -229,6 +229,10 @@
     <string name="settings_launcher">Mostrar en la pantalla de inicio de la TV</string>
     <string name="settings_launcher_help">Seguir viendo en la fila «Siguiente» de la pantalla de inicio, y tus canales, películas y series favoritos en filas propias. Los títulos y canales restringidos nunca aparecen allí.</string>
     <string name="launcher_favourites">Canales favoritos</string>
+    <string name="settings_catchup_time">Hora del diferido</string>
+    <string name="settings_catchup_time_auto">Automático</string>
+    <string name="settings_catchup_time_help">Automático compara el diferido con la TV en directo. Si el diferido de las 11:00 sigue mostrando las 10:00, pon +1:00.</string>
+    <string name="settings_catchup_time_help_m3u">Si el diferido de las 11:00 muestra las 10:00, pon +1:00.</string>
     <string name="settings_proxy_title">Proxy</string>
     <string name="settings_proxy_none">Ninguno</string>
     <string name="settings_proxy_http">HTTP</string>

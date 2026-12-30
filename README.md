@@ -71,6 +71,7 @@ cropped ([credits, with each image's author and licence](app/src/test/resources/
 - **Start over** watches what's on now from its beginning.
 - Works with Xtream Codes accounts, and with M3U playlists that declare catch-up on their channels (`catchup`,
   `catchup-days`, `catchup-source`). M3U catch-up is offered in hour-long slots.
+- If a provider's catch-up is an hour off, the app corrects it, or you can set the playlist's **Catch-up time**.
 
 ### Movies and series
 | | |
