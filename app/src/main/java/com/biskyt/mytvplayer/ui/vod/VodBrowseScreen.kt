@@ -301,8 +301,7 @@ internal fun PosterOptions(vm: VodBrowseViewModel, card: VodCard, filter: VodFil
     val inFavourites = filter == VodFilter.Favourites
     VodOptions(
         pid,
-        vm.type,
-        card,
+        PickedTitle(vm.type, card.id, card.title),
         favourite,
         setFavourite = {
             vm.setFavourite(card, it)

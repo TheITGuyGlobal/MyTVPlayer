@@ -98,6 +98,7 @@ import com.biskyt.mytvplayer.ui.live.ChannelOptionsPanel
 import com.biskyt.mytvplayer.ui.phone.PhoneHome
 import com.biskyt.mytvplayer.ui.player.episodeName
 import com.biskyt.mytvplayer.ui.theme.LocalFormFactor
+import com.biskyt.mytvplayer.ui.vod.PickedTitle
 import com.biskyt.mytvplayer.ui.vod.TitlePanel
 import com.biskyt.mytvplayer.ui.vod.TitlePanels
 import com.biskyt.mytvplayer.ui.vod.VodOptions
@@ -107,10 +108,10 @@ import com.biskyt.mytvplayer.ui.vod.episodeAndShowActions
 import com.biskyt.mytvplayer.ui.vod.episodeOf
 import com.biskyt.mytvplayer.ui.vod.episodeOwnActions
 import com.biskyt.mytvplayer.ui.vod.rememberEpisodeCredits
+import com.biskyt.mytvplayer.ui.vod.rememberFavourite
 import com.biskyt.mytvplayer.ui.vod.rememberTmdb
 import com.biskyt.mytvplayer.ui.vod.rememberTmdbEpisode
 import com.biskyt.mytvplayer.ui.vod.setEpisodeWatched
-import com.biskyt.mytvplayer.ui.vod.titleExtraActions
 import com.biskyt.mytvplayer.ui.vod.titleMoreActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -471,13 +472,7 @@ private fun CarryOnOptions(p: WatchProgressEntity, onDismiss: (removed: Boolean)
 /** What the film page's More… offers for film [p] ([open] opens TMDB's panels). */
 @Composable
 private fun filmMore(p: WatchProgressEntity, tmdb: TmdbTitle?, open: (TitlePanel) -> Unit): List<ItemAction> {
-    val c = LocalContext.current.container
-    // The card's own playlist's.
-    val favourite by remember(p.playlistId, p.itemId) { c.vod.observeFavourite(p.playlistId, CAT_MOVIE, p.itemId) }
-        .collectAsState(initial = null)
-    val setFavourite: (Boolean) -> Unit = { add ->
-        c.appScope.launch { c.vod.setFavourite(p.playlistId, CAT_MOVIE, p.itemId, add) }
-    }
+    val (favourite, setFavourite) = rememberFavourite(p.playlistId, CAT_MOVIE, p.itemId)
     return titleMoreActions(p.playlistId, CAT_MOVIE, p.itemId, p.title, tmdb, favourite, setFavourite, open)
 }
 
@@ -525,7 +520,9 @@ private fun episodeMore(
             }
         }
     )
-    val show = titleExtraActions(p.playlistId, tmdb, film = false, p.title, described = null, open)
+    // The show's favourite too (the owner, 2026-12-30), as a film's card has its own.
+    val (favourite, setFavourite) = rememberFavourite(p.playlistId, CAT_SERIES, series)
+    val show = titleMoreActions(p.playlistId, CAT_SERIES, series, p.title, tmdb, favourite, setFavourite, open)
     return episodeAndShowActions(own, show)
 }
 
@@ -535,8 +532,7 @@ private fun FavouriteOptions(tile: HomeTile.Vod, vm: HomeViewModel, pid: Long, m
     val close = { onDismiss(false) }
     VodOptions(
         pid,
-        tile.type,
-        tile.card,
+        PickedTitle(tile.type, tile.card.id, tile.card.title),
         // A card on these rows is a favourite.
         favourite = true,
         setFavourite = { favourite ->

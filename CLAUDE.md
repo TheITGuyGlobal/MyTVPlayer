@@ -550,6 +550,9 @@ These are built in already. Keep them when changing the areas they cover.
     place adds only Move. Its `titleMoreActions` also gives a Continue watching film its options. A new option for a
     card goes there, not in a screen. The film page's More… has its own list (`FilmPanels`), as its panels are the
     page's: add the option there too.
+  - Since 1.73.0 (the owner, 2026-12-30), the posters on "More like this" and on a person's page have it too, when the
+    playlist has the title (`PickedTitleOptions`). A title that it does not have gets no options. An episode's Continue
+    watching card has its series' favourite under "The show" (`titleMoreActions`), which the series page has as a button.
   - A channel: `ChannelOptionsPanel`. A TV programme found by Search gets the TV guide's options: the programme with its
     description, and Find (`findAction`).
   - `VodOptionsUiTest` compares the options of the same title on each screen.

@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.73.0
+
+- Hold OK on a poster in "More like this" or on a person's page for its options, if your playlist has the title.
+- A series in Continue watching can be added to the favourites from its options.
+
 ## 1.72.0
 
 - The options of a film or series are the same in Search, Movies, Series and Home.

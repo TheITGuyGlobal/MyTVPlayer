@@ -1,6 +1,7 @@
 package com.biskyt.mytvplayer.ui.vod
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -11,41 +12,59 @@ import com.biskyt.mytvplayer.R
 import com.biskyt.mytvplayer.container
 import com.biskyt.mytvplayer.core.tmdb.TmdbTitle
 import com.biskyt.mytvplayer.data.db.CAT_MOVIE
-import com.biskyt.mytvplayer.data.db.VodCard
 import com.biskyt.mytvplayer.ui.common.ItemAction
 import com.biskyt.mytvplayer.ui.common.ItemActionsPanel
 import com.biskyt.mytvplayer.ui.common.OptionPlace
 import com.biskyt.mytvplayer.ui.common.favouriteAction
 import com.biskyt.mytvplayer.ui.common.vodDetails
+import kotlinx.coroutines.launch
+
+/** A film or series of the playlist whose options are open: what [VodOptions] needs of it. */
+data class PickedTitle(val type: String, val id: Long, val title: String)
+
+/** [VodOptions] for a page that does not know which titles are favourites: More like this, and a person's page. */
+@Composable
+fun PickedTitleOptions(playlistId: Long, t: PickedTitle, onDismiss: () -> Unit) {
+    val (favourite, setFavourite) = rememberFavourite(playlistId, t.type, t.id)
+    VodOptions(playlistId, t, favourite, setFavourite, onDismiss)
+}
+
+/** Whether film or series [id] is a favourite (null until read), and what adds or removes it. */
+@Composable
+fun rememberFavourite(playlistId: Long, type: String, id: Long): Pair<Boolean?, (Boolean) -> Unit> {
+    val c = LocalContext.current.container
+    val favourite by remember(playlistId, type, id) { c.vod.observeFavourite(playlistId, type, id) }.collectAsState(initial = null)
+    return favourite to { add -> c.appScope.launch { c.vod.setFavourite(playlistId, type, id, add) } }
+}
 
 /**
  * The options of a film's or series' card, the same everywhere (the owner, 2026-12-30: Home, the Movies and Series
- * grids, Search and the TV's home screen): open its page, then [titleMoreActions]. [favourite] is null until it is
- * known. [move] is only for a card in a row of favourites.
+ * grids, Search, More like this, a person's page and the TV's home screen): open its page, then [titleMoreActions].
+ * [favourite] is null until it is known. [move] is only for a card in a row of favourites.
  */
 @Composable
 @Suppress("LongParameterList") // the card, and what its place does with it
 fun VodOptions(
     playlistId: Long,
-    type: String,
-    card: VodCard,
+    card: PickedTitle,
     favourite: Boolean?,
     setFavourite: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     move: ItemAction? = null
 ) {
+    val (type, id, title) = card
     val film = type == CAT_MOVIE
-    val tmdb = rememberTmdb(LocalContext.current.container, playlistId, type, card.id)
+    val tmdb = rememberTmdb(LocalContext.current.container, playlistId, type, id)
     var panel by remember { mutableStateOf<TitlePanel?>(null) }
     val open = ItemAction.Open(
         stringResource(if (film) R.string.search_open_movie else R.string.search_open_series),
-        vodDetails(playlistId, type, card.id)
+        vodDetails(playlistId, type, id)
     )
-    val more = titleMoreActions(playlistId, type, card.id, card.title, tmdb, favourite, setFavourite, { panel = it }, move)
+    val more = titleMoreActions(playlistId, type, id, title, tmdb, favourite, setFavourite, { panel = it }, move)
     // Back from one of TMDB's panels goes back to the options, on the option that opened it.
     val used = remember { mutableStateOf<OptionPlace?>(null) }
-    if (panel == null) ItemActionsPanel(card.title, listOf(open) + more, onDismiss, used = used)
-    TitlePanels(panel, playlistId, card.title, tmdb, film) { panel = null }
+    if (panel == null) ItemActionsPanel(title, listOf(open) + more, onDismiss, used = used)
+    TitlePanels(panel, playlistId, title, tmdb, film) { panel = null }
 }
 
 /**

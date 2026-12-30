@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mytvplayer.core.vod.DownloadNames
 import com.biskyt.mytvplayer.data.db.CAT_MOVIE
+import com.biskyt.mytvplayer.data.db.CAT_SERIES
 import com.biskyt.mytvplayer.data.db.VOD_EPISODE
 import com.biskyt.mytvplayer.data.db.VOD_MOVIE
 import com.biskyt.mytvplayer.data.db.WatchProgressEntity
@@ -223,6 +224,11 @@ class HomeCarryOnUiTest {
         tap("Download")
         compose.waitAdvancingClock(50) { started.isNotEmpty() }
         assertEquals(DownloadNames.Place("TV Shows/Line of Duty/Season 01", "Line of Duty S01E02.mkv"), started.single())
+        // Its series can be a favourite, as a film can (the owner, 2026-12-30).
+        options("Line of Duty")
+        compose.waitForText("Add to favourites")
+        tap("Add to favourites")
+        compose.waitAdvancingClock(50) { runBlocking { app.container.vod.favouriteOrder(pid, CAT_SERIES) } == listOf(77L) }
         options("Line of Duty")
         tap("Mark as watched")
         // Watched: the card is the episode after it.

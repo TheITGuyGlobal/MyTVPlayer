@@ -46,6 +46,8 @@ import com.biskyt.mytvplayer.core.tmdb.PersonCredit
 import com.biskyt.mytvplayer.core.vod.CastMember
 import com.biskyt.mytvplayer.data.LibraryTitle
 import com.biskyt.mytvplayer.data.PersonPage
+import com.biskyt.mytvplayer.data.db.CAT_MOVIE
+import com.biskyt.mytvplayer.data.db.CAT_SERIES
 import com.biskyt.mytvplayer.ui.LocalNavigator
 import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.appViewModel
@@ -59,6 +61,7 @@ import com.biskyt.mytvplayer.ui.common.formatDate
 import com.biskyt.mytvplayer.ui.common.initials
 import com.biskyt.mytvplayer.ui.common.quietFocus
 import com.biskyt.mytvplayer.ui.common.rememberFirstFocus
+import com.biskyt.mytvplayer.ui.common.vodDetails
 import com.biskyt.mytvplayer.ui.phone.PhonePerson
 import com.biskyt.mytvplayer.ui.theme.BoardStyle
 import com.biskyt.mytvplayer.ui.theme.LocalFormFactor
@@ -114,6 +117,7 @@ fun PersonScreen(screen: Screen.Person) {
     val nav = LocalNavigator.current
     val page = vm.page
     var biography by rememberSaveable { mutableStateOf(false) }
+    var options by remember { mutableStateOf<PickedTitle?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
         item { Header(screen, page) { biography = true } }
         val error = vm.error
@@ -125,24 +129,33 @@ fun PersonScreen(screen: Screen.Person) {
                 first = page.biography == null,
                 open = { t -> nav.push(libraryScreen(screen.playlistId, t)) },
                 openTmdb = { c -> tmdbScreen(screen, c)?.let(nav::push) },
+                showOptions = { options = it },
             )
         }
     }
     if (biography) page?.let { p -> p.biography?.let { BiographyPanel(p.name, it) { biography = false } } }
+    options?.let { PickedTitleOptions(screen.playlistId, it) { options = null } }
 }
 
 /**
  * The page's parts under the header. The first card or row has the remote when [first] (no biography button). [open]
- * opens a title in the playlist, [openTmdb] one that is not, on its TMDB page.
+ * opens a title in the playlist, and [showOptions] its options. [openTmdb] opens one that is not, on its TMDB page.
  */
-private fun LazyListScope.sections(page: PersonPage, first: Boolean, open: (LibraryTitle) -> Unit, openTmdb: (PersonCredit) -> Unit) {
+private fun LazyListScope.sections(
+    page: PersonPage,
+    first: Boolean,
+    open: (LibraryTitle) -> Unit,
+    openTmdb: (PersonCredit) -> Unit,
+    showOptions: (PickedTitle) -> Unit
+) {
     var focus = first
     fun takesFocus(): Boolean = focus.also { focus = false }
     if (page.library.isNotEmpty()) {
         val f = takesFocus()
         item {
             PosterRow(stringResource(R.string.vod_person_library), page.library, f, top = FIRST_GAP) { t, modifier ->
-                TitleCard(t.title, t.posterUrl, creditLine(t.show, t.year, t.role, t.kind), modifier) { open(t) }
+                val line = creditLine(t.show, t.year, t.role, t.kind)
+                TitleCard(t.title, t.posterUrl, line, modifier, onLongClick = { showOptions(t.picked()) }) { open(t) }
             }
         }
     }
@@ -275,9 +288,11 @@ fun aboutLine(page: PersonPage?, role: String?, title: String): String? = listOf
     role?.let { appString(R.string.vod_person_role_in, it, title) },
 ).joinToString(" · ").ifEmpty { null }
 
+/** A title of the person's that the playlist has, for its options. */
+internal fun LibraryTitle.picked() = PickedTitle(if (show) CAT_SERIES else CAT_MOVIE, id, title)
+
 /** A title of the person's that the playlist has: its page there. */
-internal fun libraryScreen(playlistId: Long, t: LibraryTitle): Screen =
-    if (t.show) Screen.SeriesDetails(playlistId, t.id) else Screen.MovieDetails(playlistId, t.id)
+internal fun libraryScreen(playlistId: Long, t: LibraryTitle): Screen = t.picked().let { vodDetails(playlistId, it.type, it.id) }
 
 /** Credit [c]'s TMDB page, from the person's page [screen]; null when its key has no TMDB id ("movie/603", "tv/1399"). */
 internal fun tmdbScreen(screen: Screen.Person, c: PersonCredit): Screen.TmdbTitle? =
