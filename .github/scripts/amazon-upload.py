@@ -9,7 +9,7 @@ The steps:
 3. Replaces the old APK's file with the new one, which keeps its device list and DRM answer. If Amazon refuses that,
    the run stops and changes nothing more: it never uploads a new file or deletes an APK (the owner, 2026-12-03: a
    new file means a new review, with emails to Amazon's support). Tell the owner, who decides what to do.
-4. Puts the notes in the "Recent changes" of every English listing. With --listing, also the text in store/README.md and
+4. Puts the notes in the "Recent changes" of every English listing. With --listing, also the text in store/listing and
    the Fire TV screenshots in store/screenshots, which replace all the listing's own.
 5. Prints the devices that Amazon offers the APK to. It only reads them: the list is changed in the console.
 6. Commits the edit, which sends it to Amazon's review. --no-submit leaves the edit open, to check in the console.
@@ -20,7 +20,6 @@ Every PUT and the commit send the ETag of the item they change (If-Match), as th
 import argparse
 import json
 import os
-import re
 import sys
 import urllib.error
 import urllib.parse
@@ -73,29 +72,20 @@ def listing_languages(reply):
 
 
 def store_listing(folder):
-    """The listing's text, from the blocks and lines of store/README.md that people paste from, and its screenshots."""
-    readme = (folder / "README.md").read_text(encoding="utf-8")
+    """The listing's text and Fire TV screenshots, from the store folder."""
+    def text(name):
+        return (folder / "listing" / name).read_text(encoding="utf-8").strip()
 
-    def find(pattern):
-        found = re.search(pattern, readme, re.S | re.M)
-        if not found:
-            fail(f"{folder}/README.md has no text for {pattern[:40]}")
-        return found.group(1).strip()
-
-    def block(name):
-        return find(r"^\*\*" + name + r"\*\*[^\n]*\n\n```text\n(.*?)\n```")
-
-    text = {
-        "title": find(r"^\*\*App name\*\*[^\n]*`([^`\n]+)`$"),
-        "shortDescription": block("Short description"),
-        "fullDescription": block("Full description"),
-        "featureBullets": block("Amazon product feature bullets").splitlines(),
-        "keywords": [word.strip() for word in find(r"^\*\*Amazon keywords:\*\* `([^`\n]+)`").split(",")],
-    }
     pictures = sorted((folder / "screenshots").glob("*.png"))
     if not 3 <= len(pictures) <= 10:
         fail(f"Amazon takes 3 to 10 Fire TV screenshots, not {len(pictures)}")
-    return text, pictures
+    return {
+        "title": text("title.txt"),
+        "shortDescription": text("short-description.txt"),
+        "fullDescription": text("full-description.txt"),
+        "featureBullets": text("amazon-bullets.txt").splitlines(),
+        "keywords": [word.strip() for word in text("amazon-keywords.txt").split(",")],
+    }, pictures
 
 
 def replace_screenshots(listing_url, pictures, token):

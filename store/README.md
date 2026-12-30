@@ -37,62 +37,32 @@ Elephants Dream, Sintel, Tears of Steel, Cosmos Laundromat, Charge, Caminandes),
 
 Without `--no-build-cache`, Gradle can bring back the pictures of an earlier run.
 
+## Send them to the stores
+
+Start these workflows from the Actions tab, on `main`:
+
+- **Play listing** (`play-listing.yml`) puts the TV, phone and tablet screenshots in the place of those in Play. The
+  tablet set goes to both the 7-inch and the 10-inch field. Tick "text" to send the app name and the two descriptions too.
+  - It writes en-GB, and the app's default language in Play Console if that is another. The other languages, the video
+    and the graphics stay as they are.
+  - Play reviews the change before it shows.
+- **Amazon upload** (`amazon-upload.yml`), with "Update the listing" ticked: see RELEASING.md › Amazon Appstore.
+
 ## Privacy policy
 
 `docs/privacy.html`, published with GitHub Pages at **https://theitguyglobal.github.io/MyTVPlayer/privacy.html**.
 
 ## Listing text
 
-Use the same text on Google Play and the Amazon Appstore. The text in each block below is exactly what to paste.
+The text is in `listing/`, for Google Play and the Amazon Appstore:
 
-**App name** (Play: 30 characters max · Amazon: title): `MyTVPlayer`
-
-**Short description** (Play: 80 characters max · Amazon: short description):
-
-```text
-Live TV, full TV guide, catch-up, movies and series. Lightweight, free, no ads.
-```
-
-**Full description** (Play: 4000 characters max · Amazon: long description):
-
-```text
-MyTVPlayer is a light, easy TV player for Android TV and Fire TV. Use it with the TV provider that you choose.
-
-Every feature is free. There are no ads, no tracking and no accounts.
-
-MAIN FEATURES
-• Lightweight: a small download that stays fast on low-cost TV sticks, even with thousands of channels.
-• Free: every feature, with no ads, no tracking and no data collection.
-• Easy to use: made for the TV remote. The Home screen shows your favourite channels and what you are part-way through.
-• Full TV guide: if your provider's guide is not complete, add more guide sources. MyTVPlayer matches them to your channels automatically.
-• Your own provider: add your provider's Xtream Codes login or M3U playlist.
-• Live TV, movies, series and catch-up TV in one app.
-
-OTHER FEATURES
-• Start over: watch the programme that is on now from its beginning, on channels that have catch-up.
-• Movies and episodes continue from where you stopped, and the next episode waits for you on the Home screen.
-• Choose the countries and languages that you want, so that large playlists stay quick.
-• One search for channels, TV programmes, movies and series.
-• Type a channel number on the remote, or press Guide to open the TV guide from any screen.
-• Dolby, DTS and Atmos sound goes directly to your soundbar or TV.
-• Back up your set-up to one file, and restore it on another TV.
-• Also works by touch on phones and tablets.
-• In English, Spanish, Portuguese (Brazil) and French.
-
-MyTVPlayer is a player only. It does not provide any channels, movies or series. You need your own TV provider's login or playlist. Only use services that you have the right to watch.
-```
-
-**Amazon product feature bullets** (one bullet on each line, a maximum of 5):
-
-```text
-Every feature free, with no ads, no tracking and no accounts
-Light and fast, even on low-cost TV sticks, and easy to use with the TV remote
-Full TV guide, with extra guide sources if your provider's guide is not complete
-Add your own provider's Xtream Codes login or M3U playlist
-Live TV, movies, series and catch-up TV in one app
-```
-
-**Amazon keywords:** `IPTV player, M3U, Xtream Codes, TV guide, EPG, XMLTV, catch-up TV, live TV, media player, Android TV`
+| File | Field | Limit |
+|---|---|---|
+| `listing/title.txt` | App name (Amazon: title) | 30 characters |
+| `listing/short-description.txt` | Short description | 80 characters |
+| `listing/full-description.txt` | Full description (Amazon: long description) | 4000 characters |
+| `listing/amazon-bullets.txt` | Amazon product feature bullets, one on each line | 5 bullets |
+| `listing/amazon-keywords.txt` | Amazon keywords, with commas between them | |
 
 **Category:** Play: Video Players & Editors. Amazon: the nearest video or TV category that the console offers (for example, Movies & TV).
 

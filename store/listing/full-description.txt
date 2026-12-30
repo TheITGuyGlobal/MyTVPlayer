@@ -1,0 +1,24 @@
+MyTVPlayer is a light, easy TV player for Android TV and Fire TV. Use it with the TV provider that you choose.
+
+Every feature is free. There are no ads, no tracking and no accounts.
+
+MAIN FEATURES
+• Lightweight: a small download that stays fast on low-cost TV sticks, even with thousands of channels.
+• Free: every feature, with no ads, no tracking and no data collection.
+• Easy to use: made for the TV remote. The Home screen shows your favourite channels and what you are part-way through.
+• Full TV guide: if your provider's guide is not complete, add more guide sources. MyTVPlayer matches them to your channels automatically.
+• Your own provider: add your provider's Xtream Codes login or M3U playlist.
+• Live TV, movies, series and catch-up TV in one app.
+
+OTHER FEATURES
+• Start over: watch the programme that is on now from its beginning, on channels that have catch-up.
+• Movies and episodes continue from where you stopped, and the next episode waits for you on the Home screen.
+• Choose the countries and languages that you want, so that large playlists stay quick.
+• One search for channels, TV programmes, movies and series.
+• Type a channel number on the remote, or press Guide to open the TV guide from any screen.
+• Dolby, DTS and Atmos sound goes directly to your soundbar or TV.
+• Back up your set-up to one file, and restore it on another TV.
+• Also works by touch on phones and tablets.
+• In English, Spanish, Portuguese (Brazil) and French.
+
+MyTVPlayer is a player only. It does not provide any channels, movies or series. You need your own TV provider's login or playlist. Only use services that you have the right to watch.
