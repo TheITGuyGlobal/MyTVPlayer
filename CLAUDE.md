@@ -544,6 +544,15 @@ These are built in already. Keep them when changing the areas they cover.
   - A channel's name shows in full (1.66.2, the owner, 2026-12-23): bold, over its category, which is smaller and
     dimmer. On a TV it has three lines (60 letters: 9 of 10 names in the owner's lists), and a longer name scrolls while
     its card has focus (`FoundName` in ChannelCard.kt). On a phone it takes the lines that it needs.
+- **A card's options are the same on every screen** (1.72.0, the owner, 2026-12-30): Search and the Movies and Series
+  grids had only "Open" and the favourite.
+  - A film or series: `VodOptions` (`ui/vod/VodOptions.kt`), on Home, in the grids, in Search and for the launcher. A
+    place adds only Move. Its `titleMoreActions` also gives a Continue watching film its options. A new option for a
+    card goes there, not in a screen. The film page's More… has its own list (`FilmPanels`), as its panels are the
+    page's: add the option there too.
+  - A channel: `ChannelOptionsPanel`. A TV programme found by Search gets the TV guide's options: the programme with its
+    description, and Find (`findAction`).
+  - `VodOptionsUiTest` compares the options of the same title on each screen.
 - **Section titles** (1.66.6, the owner, 2026-12-24: "draw the section titles as dividers, but only if this doesn't
   increase load time or use more resources"): a channel whose name has "#" signs around it, or since 1.67.2 symbols
   ("✦●✦ UEFA ✦●✦": 810 of the 28,925 channels of the owner's sixth provider; two marks at each end, U+2500 to

@@ -25,4 +25,5 @@
     <string name="settings_rematch">Re-match favourites and watch status</string>
     <string name="settings_rematch_confirm">Re-match favourites and watch status?</string>
     <string name="settings_rematch_warning">Do this only if the provider has changed its lists. Favourites and watch status that no longer fit their channel or title are matched again by name. Ones that now point at something else, and are not found, are removed.</string>
+    <string name="settings_picture_place_help">Top puts all the black space of a wide film under the picture</string>
 </resources>

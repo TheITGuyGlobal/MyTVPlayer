@@ -42,6 +42,13 @@ suspend fun AppContainer.downloadMovie(
     return place
 }
 
+/** As [downloadMovie], for film [id], with the provider's details, as the film page has them, for TMDB's look-up. */
+suspend fun AppContainer.downloadMovie(playlistId: Long, id: Long, known: TmdbTitle?): DownloadNames.Place? {
+    val m = vod.movie(playlistId, id) ?: return null
+    val details = playlists.get(playlistId)?.let { p -> runCatching { vod.movieDetails(p, id) }.getOrNull() }
+    return downloadMovie(playlistId, m, known, details)
+}
+
 /**
  * Starts downloading episode [e] of [show] (see Downloads): where it goes, or null if it can't be. Its series is named as
  * [downloadMovie] names a film, so that every episode goes to one folder.

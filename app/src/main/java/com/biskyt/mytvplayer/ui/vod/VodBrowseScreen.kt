@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,7 +49,6 @@ import com.biskyt.mytvplayer.ui.common.CategoryFilter
 import com.biskyt.mytvplayer.ui.common.FavouriteMover
 import com.biskyt.mytvplayer.ui.common.FilteredCategoryColumn
 import com.biskyt.mytvplayer.ui.common.GLOW_ROOM
-import com.biskyt.mytvplayer.ui.common.ItemActionsPanel
 import com.biskyt.mytvplayer.ui.common.KeepInView
 import com.biskyt.mytvplayer.ui.common.ListHeader
 import com.biskyt.mytvplayer.ui.common.LockedCategory
@@ -78,7 +78,6 @@ import com.biskyt.mytvplayer.ui.common.raiseOnFocus
 import com.biskyt.mytvplayer.ui.common.restoreFocusIf
 import com.biskyt.mytvplayer.ui.common.reveal
 import com.biskyt.mytvplayer.ui.common.rowsInView
-import com.biskyt.mytvplayer.ui.common.vodActions
 import com.biskyt.mytvplayer.ui.common.vodDetails
 import com.biskyt.mytvplayer.ui.phone.PhoneBrowse
 import com.biskyt.mytvplayer.ui.theme.LocalFormFactor
@@ -195,9 +194,14 @@ class VodBrowseViewModel(
     }
 
     fun open(card: VodCard, pid: Long): Screen {
+        returnTo(card)
+        return vodDetails(pid, type, card.id)
+    }
+
+    /** The focus goes to [card] when the grid shows again. */
+    fun returnTo(card: VodCard) {
         focusId = card.id
         restoreFocusPending = true
-        return vodDetails(pid, type, card.id)
     }
 }
 
@@ -276,23 +280,41 @@ internal fun emptyTitles(vm: VodBrowseViewModel, pid: Long, favourites: Boolean)
     }
 }
 
-/** Holding OK on a poster: open it, favourites, and in Favourites, move it. */
+/** Holding OK on a poster: the options of its card everywhere ([VodOptions]), and in Favourites, Move. */
 @Composable
 internal fun PosterOptions(vm: VodBrowseViewModel, card: VodCard, filter: VodFilter, pid: Long) {
+    val nav = LocalNavigator.current
     val close = { vm.optionsFor = null }
+    // An option that opened a screen: back from it, the grid shows, on this poster, without its options.
+    DisposableEffect(nav, card) {
+        val from = nav.current
+        onDispose {
+            if (nav.current !== from) {
+                close()
+                vm.returnTo(card)
+            }
+        }
+    }
     val favourites by vm.favouriteIds.collectAsState()
     val query by vm.query.collectAsState()
     val favourite = favourites?.let { card.id in it }
     val inFavourites = filter == VodFilter.Favourites
-    val actions = vodActions(pid, vm.type, card.id, favourite) {
-        vm.setFavourite(card, it)
-        if (!it && inFavourites) {
-            close()
-            vm.removedAt = vm.focusedAt
-            vm.removedId = card.id
-        }
-    } + listOfNotNull(if (inFavourites && favourite == true && query.isEmpty()) moveAction(vm.mover, vm.type, card.id, close) else null)
-    ItemActionsPanel(card.title, actions, close)
+    VodOptions(
+        pid,
+        vm.type,
+        card,
+        favourite,
+        setFavourite = {
+            vm.setFavourite(card, it)
+            if (!it && inFavourites) {
+                close()
+                vm.removedAt = vm.focusedAt
+                vm.removedId = card.id
+            }
+        },
+        onDismiss = close,
+        move = if (inFavourites && favourite == true && query.isEmpty()) moveAction(vm.mover, vm.type, card.id, close) else null
+    )
 }
 
 @Composable

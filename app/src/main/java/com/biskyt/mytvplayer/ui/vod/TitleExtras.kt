@@ -80,12 +80,12 @@ fun describedEpisode(show: String?, e: EpisodeInfo, t: TmdbEpisode?) = Described
 
 /**
  * [tmdbFor], read for a panel: null until it is known (the panel's other options show at once). Read again when a TMDB
- * key is added.
+ * key is added. Without a key, the provider is not asked for the details, which only TMDB's look-up needs.
  */
 @Composable
 fun rememberTmdb(c: AppContainer, playlistId: Long, type: String, id: Long): TmdbTitle? {
     val on by c.tmdbOn.collectAsState()
-    val title by produceState<TmdbTitle?>(null, playlistId, type, id, on) { if (on != null) value = c.tmdbFor(playlistId, type, id) }
+    val title by produceState<TmdbTitle?>(null, playlistId, type, id, on) { if (on == true) value = c.tmdbFor(playlistId, type, id) }
     return title
 }
 

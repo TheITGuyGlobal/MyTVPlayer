@@ -116,19 +116,6 @@ fun channelActions(ch: ChannelEntity, favourite: Boolean, setFavourite: (Boolean
     )
 }
 
-/**
- * What a movie or series menu offers (search, Home): open it, and add or remove it from favourites once that's known
- * ([favourite] null until read: "Add" for a favourite would undo it).
- */
-fun vodActions(playlistId: Long, type: String, id: Long, favourite: Boolean?, setFavourite: (Boolean) -> Unit): List<ItemAction> =
-    listOfNotNull(
-        ItemAction.Open(
-            appString(if (type == CAT_MOVIE) R.string.search_open_movie else R.string.search_open_series),
-            vodDetails(playlistId, type, id)
-        ),
-        favourite?.let { f -> favouriteAction(f, setFavourite) }
-    )
-
 /** A movie's or series' page ([type] is CAT_MOVIE or CAT_SERIES). */
 fun vodDetails(playlistId: Long, type: String, id: Long): Screen =
     if (type == CAT_MOVIE) Screen.MovieDetails(playlistId, id) else Screen.SeriesDetails(playlistId, id)
