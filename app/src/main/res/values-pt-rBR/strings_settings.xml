@@ -229,6 +229,10 @@
     <string name="settings_launcher">Mostrar na tela inicial da TV</string>
     <string name="settings_launcher_help">Continuar assistindo na fileira "A seguir" da tela inicial, e seus canais, filmes e séries favoritos em fileiras próprias. Títulos e canais restritos nunca aparecem lá.</string>
     <string name="launcher_favourites">Canais favoritos</string>
+    <string name="settings_catchup_time">Horário das reprises</string>
+    <string name="settings_catchup_time_auto">Automático</string>
+    <string name="settings_catchup_time_help">Automático compara as reprises com a TV ao vivo. Se a reprise das 11:00 ainda mostrar 10:00, escolha +1:00.</string>
+    <string name="settings_catchup_time_help_m3u">Se a reprise das 11:00 mostrar 10:00, escolha +1:00.</string>
     <string name="settings_proxy_title">Proxy</string>
     <string name="settings_proxy_none">Nenhum</string>
     <string name="settings_proxy_http">HTTP</string>

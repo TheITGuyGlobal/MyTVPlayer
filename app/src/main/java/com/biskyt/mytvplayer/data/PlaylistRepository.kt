@@ -241,7 +241,7 @@ class PlaylistRepository(
     suspend fun updateSynced(p: PlaylistEntity): Boolean {
         val old = playlists.get(p.id) ?: return false
         val moved = moved(old, p)
-        if (moved) settings.forgetStreamFormat(p.id)
+        if (moved) settings.forgetProvider(p.id)
         store(p, moved)
         return moved || old.moviesUrl != p.moviesUrl || old.seriesUrl != p.seriesUrl
     }
@@ -261,7 +261,7 @@ class PlaylistRepository(
         if (moved) {
             testConnection(p.isM3u, p.server, p.username, p.password, p.proxy)
             // Perhaps another provider now: what the old one fell back to may not apply.
-            settings.forgetStreamFormat(p.id)
+            settings.forgetProvider(p.id)
         }
         if (old == null) return store(p, moved)
         // The connection test takes a while: a sync can have changed, or deleted, the playlist meanwhile.
@@ -331,7 +331,7 @@ class PlaylistRepository(
             // Also deletes its list keys (list_sum: ON DELETE CASCADE).
             playlists.delete(id)
         }
-        settings.forgetStreamFormat(id)
+        settings.forgetProvider(id)
         val next = playlists.all().firstOrNull()?.id ?: 0
         if (settings.current().activePlaylistId == id) settings.update { it.copy(activePlaylistId = next) }
     }

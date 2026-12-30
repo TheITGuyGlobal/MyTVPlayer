@@ -201,7 +201,12 @@ class PlayerViewModel(c: AppContainer, appContext: Context, private val screen: 
     private fun playFrom(client: XtreamClient, ch: ChannelEntity, f: StreamFormat) {
         tuning = f
         val hls = f == StreamFormat.HLS
-        engine?.play(client.liveStreamUrl(ch.streamId, if (hls) "m3u8" else "ts"), hls, proxy = proxy)
+        engine?.play(
+            client.liveStreamUrl(ch.streamId, if (hls) "m3u8" else "ts"),
+            hls,
+            proxy = proxy,
+            noteClock = !hls && ch.archiveDays > 0
+        )
     }
 
     /** Some providers only offer one of HLS and MPEG-TS (or only one works): a channel that won't start gets the other. */
@@ -217,6 +222,8 @@ class PlayerViewModel(c: AppContainer, appContext: Context, private val screen: 
     /** The other format played: this provider starts with it from now on. */
     override fun onPlayingChanged(playing: Boolean) {
         val playingIn = tuning
+        // For the channel's catch-up: whether it plays the time asked for (see CatchupClock).
+        if (playing) channel?.let { ch -> engine?.startClock?.let { c.catchup.noteLive(ch, it) } }
         if (!playing || playingIn == null || playingIn == format) return
         format = playingIn
         // Kept even if the player is closed straight away.

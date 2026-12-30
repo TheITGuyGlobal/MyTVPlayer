@@ -232,7 +232,8 @@ internal fun PlaylistDetails.changed(new: PlaylistDetails, now: PlaylistDetails)
         proxyHost = proxyFrom.proxyHost,
         proxyPort = proxyFrom.proxyPort,
         proxyUsername = proxyFrom.proxyUsername,
-        proxyPassword = proxyFrom.proxyPassword
+        proxyPassword = proxyFrom.proxyPassword,
+        catchupShiftMin = pick { it.catchupShiftMin }
     )
 }
 
@@ -241,7 +242,8 @@ private fun PlaylistDetails.proxy() = listOf(proxyType, proxyHost, proxyPort, pr
 
 /** What the user typed for this playlist. */
 internal fun PlaylistEntity.details() = PlaylistDetails(
-    name, kind, server, username, password, moviesUrl, seriesUrl, proxyType, proxyHost, proxyPort, proxyUsername, proxyPassword
+    name, kind, server, username, password, moviesUrl, seriesUrl, proxyType, proxyHost, proxyPort, proxyUsername, proxyPassword,
+    catchupShiftMin
 )
 
 /** This playlist with [d]. What this TV noted about it stays. */
@@ -257,5 +259,6 @@ internal fun PlaylistEntity.with(d: PlaylistDetails) = copy(
     proxyHost = d.proxyHost,
     proxyPort = d.proxyPort,
     proxyUsername = d.proxyUsername,
-    proxyPassword = d.proxyPassword
+    proxyPassword = d.proxyPassword,
+    catchupShiftMin = d.catchupShiftMin
 )

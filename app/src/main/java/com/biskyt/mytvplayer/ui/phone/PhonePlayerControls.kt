@@ -63,8 +63,9 @@ import com.biskyt.mytvplayer.ui.theme.Palette
 
 /**
  * The play bar of the phone controls: where playback is ([bar]), with the times either side ([start] and [end]).
+ * [at]: the time of the picture, after them (catch-up).
  */
-internal class PhoneSeek(val bar: PlayBar, val start: String, val end: String)
+internal class PhoneSeek(val bar: PlayBar, val start: String, val end: String, val at: String? = null)
 
 /**
  * Taps on the video on a phone: one tap shows or hides the controls, as on a TV with touch; a double tap on the left
@@ -147,7 +148,9 @@ internal fun PhoneCatchupControls(vm: CatchupPlayerViewModel) {
     val at = scrub ?: vm.at
     val p = scrub?.let(vm::programmeAt) ?: vm.programme
     val behind = ((System.currentTimeMillis() - at) / 1000).toInt()
-    val seek = p?.let { PhoneSeek(vm.catchupBar(p.startMs..p.stopMs), formatTime(p.startMs), formatTime(p.stopMs)) }
+    // The time of the picture, or of where a skip goes, as on a TV (the owner, 2026-12-29).
+    val clock = stringResource(R.string.player_catchup_at, formatTime(at))
+    val seek = p?.let { PhoneSeek(vm.catchupBar(p.startMs..p.stopMs), formatTime(p.startMs), formatTime(p.stopMs), clock) }
     val line = listOfNotNull(
         p?.let { programmeTitle(it.title) },
         stringResource(R.string.player_catchup_behind_live, formatRuntime(behind))
@@ -267,13 +270,14 @@ private fun SideButton(icon: ImageVector, label: String, number: String? = null,
     number = number
 )
 
-/** The times either side of the play bar. */
+/** The times either side of the play bar, and the time of the picture in catch-up. */
 @Composable
 private fun SeekRow(seek: PhoneSeek) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         TimeText(seek.start)
         PhoneSeekBar(seek.bar, Modifier.weight(1f))
         TimeText(seek.end)
+        seek.at?.let { TimeText(it) }
     }
 }
 

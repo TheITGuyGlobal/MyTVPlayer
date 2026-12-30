@@ -42,6 +42,7 @@ data class PlaylistDetails(
     val proxyPort: Int? = null,
     val proxyUsername: String? = null,
     val proxyPassword: String? = null,
+    val catchupShiftMin: Int? = null,
 ) {
     /**
      * The id that this playlist starts with (see [SyncedPlaylist.id]): the same on each TV that has it already. Its key in

@@ -12,6 +12,6 @@ import kotlinx.coroutines.runBlocking
 fun resetSettings(context: Context) = runBlocking {
     SettingsRepository(context).run {
         update { Settings() }
-        setStreamFormat(Settings().streamFormat)
+        forgetProviders()
     }
 }

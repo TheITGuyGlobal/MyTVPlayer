@@ -381,6 +381,20 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun `version 21 to 22 keeps playlists, with an automatic catch-up time`() {
+        helper.createDatabase("migration-test-22", 21).use { db ->
+            db.execSQL(
+                "INSERT INTO playlist (id, name, server, username, password, lastSyncAt, kind) VALUES (1, 'P', 'http://x', 'u', 'p', 0, 'xtream')"
+            )
+        }
+        helper.runMigrationsAndValidate("migration-test-22", 22, true).use { db ->
+            val row = db.rows("playlist")
+            assertEquals("P", row["name"])
+            assertTrue("catchupShiftMin" in row && row["catchupShiftMin"] == null)
+        }
+    }
+
     /** The first row of [table], column by column, as text (no row: empty). */
     private fun SupportSQLiteDatabase.rows(table: String): Map<String, String?> = query("SELECT * FROM `$table`").use { c ->
         if (!c.moveToFirst()) return emptyMap()

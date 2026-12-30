@@ -191,8 +191,22 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    suspend fun forgetStreamFormat(playlistId: Long) {
-        context.dataStore.edit { it.remove(formatKey(playlistId)) }
+    /**
+     * What to add to [playlistId]'s provider's clock in catch-up, in ms, as the app found it on this device (see
+     * CatchupClock); 0 when nothing.
+     */
+    suspend fun catchupShift(playlistId: Long): Long = context.dataStore.data.first()[catchupKey(playlistId)] ?: 0
+
+    suspend fun rememberCatchupShift(playlistId: Long, ms: Long) {
+        context.dataStore.edit { it[catchupKey(playlistId)] = ms }
+    }
+
+    /** Forgets what the app found out about [playlistId]'s provider: it can be another provider now. */
+    suspend fun forgetProvider(playlistId: Long) {
+        context.dataStore.edit {
+            it.remove(formatKey(playlistId))
+            it.remove(catchupKey(playlistId))
+        }
     }
 
     /** The version of the app that last grouped the saved categories (see AppContainer.regroupCategories); 0: none yet. */
@@ -202,7 +216,18 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[K.regroupedBy] = versionCode }
     }
 
+    /** The same for every playlist: a restored backup can give a playlist's id to another provider. */
+    suspend fun forgetProviders() {
+        context.dataStore.edit { prefs ->
+            prefs.asMap().keys.filter {
+                it.name.startsWith(FORMAT_FOR) || it.name.startsWith(CATCHUP_SHIFT_FOR)
+            }.forEach { prefs.remove(it) }
+        }
+    }
+
     private fun formatKey(playlistId: Long) = stringPreferencesKey("$FORMAT_FOR$playlistId")
+
+    private fun catchupKey(playlistId: Long) = longPreferencesKey("$CATCHUP_SHIFT_FOR$playlistId")
 
     /** The value saved for [key], or [default] when none is saved. */
     private fun <T> Preferences.valueOr(key: Preferences.Key<T>, default: T): T = this[key] ?: default
@@ -300,5 +325,6 @@ class SettingsRepository(private val context: Context) {
 
     private companion object {
         const val FORMAT_FOR = "stream_format_for_"
+        const val CATCHUP_SHIFT_FOR = "catchup_shift_for_"
     }
 }

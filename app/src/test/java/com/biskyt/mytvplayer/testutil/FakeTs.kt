@@ -6,8 +6,9 @@ import java.io.ByteArrayOutputStream
  * An MPEG-TS file that the player can read and skip in, made in memory: [seconds] of silent MPEG audio, each frame in
  * a packet of its own with the file's clock (PCR), as a provider's catch-up file has. The tests have no real stream
  * (a provider's is its own), and catch-up's skips read the file's clock.
+ * Its clock starts at [clockMs].
  */
-fun fakeTs(seconds: Int): ByteArray {
+fun fakeTs(seconds: Int, clockMs: Long = 9_500): ByteArray {
     val out = ByteArrayOutputStream()
     val counters = HashMap<Int, Int>()
     fun packet(pid: Int, start: Boolean, adaptation: ByteArray?, payload: ByteArray) {
@@ -34,7 +35,7 @@ fun fakeTs(seconds: Int): ByteArray {
                 section(0x02, byteArrayOf(0xE1.toByte(), 0x00, 0xF0.toByte(), 0x00, 0x03, 0xE1.toByte(), 0x00, 0xF0.toByte(), 0x00))
             )
         }
-        val pts = FIRST_PTS + frame * FRAME_MS * TICKS_PER_MS
+        val pts = clockMs * TICKS_PER_MS + CLOCK_LEAD + frame * FRAME_MS * TICKS_PER_MS
         packet(AUDIO, true, clock(pts - CLOCK_LEAD), pes(pts) + FRAME)
     }
     return out.toByteArray()
@@ -58,7 +59,6 @@ private val FRAME = ByteArray(FRAME_BYTES).also {
 
 /** The tables about each second. */
 private const val TABLES_EVERY = 25
-private const val FIRST_PTS = 900_000L
 private const val CLOCK_LEAD = 45_000L
 
 /** An adaptation field with the clock [ticks], which fills the packet up to its payload (a PES header and a frame). */

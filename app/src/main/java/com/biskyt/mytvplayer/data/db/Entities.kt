@@ -41,6 +41,8 @@ data class PlaylistEntity(
     val proxyPort: Int? = null,
     val proxyUsername: String? = null,
     val proxyPassword: String? = null,
+    /** The user's choice of what to add to the provider's clock in catch-up, in minutes. Null: automatic (see CatchupClock). */
+    val catchupShiftMin: Int? = null,
 ) {
     val isM3u: Boolean get() = kind == KIND_M3U
 

@@ -39,6 +39,14 @@ class CatchupClockTest {
     }
 
     @Test
+    fun `a restored backup forgets the correction found for another provider with the same playlist id`() = runBlocking {
+        val id = c.addHomeTv(provider)
+        c.settings.rememberCatchupShift(id, 3_600_000)
+        c.backup.apply(c.backup.read(c.backup.export().inputStream()))
+        assertEquals(0L, c.settings.catchupShift(id))
+    }
+
+    @Test
     fun `a listing's own clock comes first, and the account is not asked`() {
         provider.serverInfo = ""","server_info":{"timestamp_now":1798389151,"time_now":"2026-12-27 17:32:30"}"""
         assertEquals("2026-12-27:14-00", startAsked())

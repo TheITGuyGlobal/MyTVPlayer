@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.biskyt.mytvplayer.core.epg.CategoryLanguageDetector
 
 @Database(
-    version = 21,
+    version = 22,
     exportSchema = true,
     // 2: M3U playlists (playlist.kind; channel.streamUrl/userAgent/referrer).
     // 3: movies and series (category.type; movie, series, watch_progress, vod_favourite).
@@ -35,6 +35,7 @@ import com.biskyt.mytvplayer.core.epg.CategoryLanguageDetector
     // 20: each favourite's name and language group, and a film's or series' year, to find it again when a provider's
     //     ids change (favourite.savedName/savedLang, vod_favourite.savedName/savedYear/savedLang; see MIGRATION_19_20).
     // 21: indexes for the film and series grids sorted by title or by rating (see VodSort).
+    // 22: what to add to the provider's clock in catch-up (playlist.catchupShiftMin).
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -53,7 +54,8 @@ import com.biskyt.mytvplayer.core.epg.CategoryLanguageDetector
         AutoMigration(from = 16, to = 17, spec = AppDatabase.DropSyncStamp::class),
         AutoMigration(from = 17, to = 18),
         AutoMigration(from = 18, to = 19),
-        AutoMigration(from = 20, to = 21)
+        AutoMigration(from = 20, to = 21),
+        AutoMigration(from = 21, to = 22)
     ],
     entities = [
         PlaylistEntity::class, CategoryEntity::class, ChannelEntity::class, FavouriteEntity::class, RecentEntity::class,
