@@ -74,7 +74,7 @@ Each release uploads its `.aab` to the closed testing track (**Closed testing - 
 
 ### One-time setup
 1. **Google Cloud** (free, no billing needed): at [console.cloud.google.com](https://console.cloud.google.com/), create a project, enable the **Google Play Android Developer API**, create a service account (no roles) and download a **JSON key** for it.
-2. **Play Console** › *Users and permissions* › *Invite new users*: the service account's email, with MyTVPlayer under *App permissions* and **Release apps to testing tracks**.
+2. **Play Console** › *Users and permissions* › *Invite new users*: the service account's email, with MyTVPlayer under *App permissions*, with **Release apps to testing tracks** and **Manage store presence** (for the Play listing workflow, see `store/README.md`).
 3. **GitHub** › TheITGuyGlobal › *Settings* › *Secrets and variables* › *Actions*: an organisation secret
    `PLAY_SERVICE_ACCOUNT_JSON` holding the whole JSON file, which the apps share.
 
@@ -98,7 +98,7 @@ upload** workflow (`amazon-upload.yml`, input `tag`, run on `main`) sends it wit
 - It replaces the APK's file in a new edit, which keeps the device list and the DRM answer. If Amazon refuses that, the
   run stops. It never uploads a new file or deletes an APK: only the owner decides that.
 - It puts the same short notes as Play's "What's new" in each English listing's "Recent changes".
-- "Update the listing" also sends the text in `store/README.md`, and puts the pictures in `store/screenshots` in the
+- "Update the listing" also sends the text in `store/listing`, and puts the pictures in `store/screenshots` in the
   place of all the listing's Fire TV screenshots.
 - It submits the edit for Amazon's review. Untick "Submit for review" to leave the edit open, and check it in the
   Developer Console first. Then submit it there, or run the workflow again with "Use open edit" ticked.

@@ -20,12 +20,14 @@ on:
       - ".github/workflows/release-notes.yml"
       - ".github/workflows/play-upload.yml"
       - ".github/workflows/amazon-upload.yml"
+      - ".github/workflows/play-listing.yml"
       - ".github/workflows/benchmark.yml"
       - "baselineprofile/**"
       - ".github/actions/**"
       - ".github/scripts/release-notes.sh"
       - ".github/scripts/play-notes.py"
       - ".github/scripts/amazon-upload.py"
+      - ".github/scripts/play-listing.py"
       - ".github/scripts/robolectric-cache-key.sh"
   workflow_dispatch:
 
