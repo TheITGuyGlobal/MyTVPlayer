@@ -223,30 +223,32 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
                        "2":[{"id":"9003","episode_num":1,"title":"Episode 1","container_extension":"mp4","season":2,"info":{"releasedate":"2014-07-03"}}]}}"""
     }
 
-    /**
-     * Catch-up listing for any channel (times from now, in hours): one from yesterday, one earlier today, one on now,
-     * one too old to replay and one the provider didn't keep. Server time is UTC.
-     */
+    /** A programme in the catch-up listing, with its times from now in hours, and whether the provider [kept] it. */
+    class CatchupEntry(val title: String, val from: Double, val to: Double, val kept: Boolean = true, val about: String = "About $title")
+
+    /** Catch-up listing for any channel: one too old to replay, one from yesterday, one not kept, one earlier today and one on now. */
+    var catchupEntries = listOf(
+        CatchupEntry("Long Ago", -24.0 * 10, -24.0 * 10 + 1),
+        CatchupEntry("Yesterday Show", -26.0, -25.0),
+        CatchupEntry("Not Kept", -4.0, -3.0, kept = false),
+        CatchupEntry("Earlier Today", -2.0, -1.0),
+        CatchupEntry("On Now", -0.5, 0.5),
+        CatchupEntry("Later", 0.5, 1.5, kept = false)
+    )
+
+    /** [catchupEntries] as the provider sends them. Server time is UTC. */
     fun catchupListing(): String {
         val hour = 3_600_000L
-        fun entry(title: String, fromHours: Double, toHours: Double, archive: Int): String {
-            val start = now + (fromHours * hour).toLong()
-            val stop = now + (toHours * hour).toLong()
+        return catchupEntries.joinToString(",", """{"epg_listings":[""", "]}") {
+            val start = now + (it.from * hour).toLong()
+            val stop = now + (it.to * hour).toLong()
             val local = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply {
                 timeZone = TimeZone.getTimeZone("UTC")
             }.format(Date(start))
             val b64 = { s: String -> java.util.Base64.getEncoder().encodeToString(s.toByteArray()) }
-            return """{"title":"${b64(title)}","description":"${b64("About $title")}","start":"$local",""" +
-                """"start_timestamp":"${start / 1000}","stop_timestamp":"${stop / 1000}","has_archive":$archive}"""
+            """{"title":"${b64(it.title)}","description":"${b64(it.about)}","start":"$local",""" +
+                """"start_timestamp":"${start / 1000}","stop_timestamp":"${stop / 1000}","has_archive":${if (it.kept) 1 else 0}}"""
         }
-        return listOf(
-            entry("Long Ago", -24.0 * 10, -24.0 * 10 + 1, 1),
-            entry("Yesterday Show", -26.0, -25.0, 1),
-            entry("Not Kept", -4.0, -3.0, 0),
-            entry("Earlier Today", -2.0, -1.0, 1),
-            entry("On Now", -0.5, 0.5, 1),
-            entry("Later", 0.5, 1.5, 0)
-        ).joinToString(",", """{"epg_listings":[""", "]}")
     }
 
     var movieCategories = listOf("10" to "UK | MOVIES", "11" to "FR | FILMS", "12" to "ACTION")
@@ -413,6 +415,9 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
     /** Hours of programmes after the next one: "Later 1 on <id>", "Later 2 on <id>"…, an hour each (a full guide). */
     var laterHours = 0
 
+    /** The title of a guide channel's programme so many hours after the next one (see [laterHours]). */
+    var laterTitle: (String, Int) -> String = { id, hours -> "Later $hours on $id" }
+
     /** Each channel followed by its programmes, as some joined-up guides are (against the XMLTV format). */
     var interleavedGuide = false
 
@@ -435,7 +440,7 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
                 append(
                     "<programme start=\"${at(
                         30 + 60 * k
-                    )}\" stop=\"${at(90 + 60 * k)}\" channel=\"$id\"><title>Later $k on $id</title></programme>"
+                    )}\" stop=\"${at(90 + 60 * k)}\" channel=\"$id\"><title>${laterTitle(id, k)}</title></programme>"
                 )
             }
         }

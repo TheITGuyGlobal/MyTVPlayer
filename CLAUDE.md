@@ -167,7 +167,9 @@ See also:
 - **Check that translated text fits** with the store screenshots in a language:
   `./gradlew :app:recordRoborazziDebug --tests '*StoreAssetsTest*' -PstoreAssets -PstoreLanguage=<tag>` writes them to
   `app/build/store-assets/<tag>/`. Without `-PstoreLanguage` it rewrites the committed store listing assets
-  (`store/graphics` and `store/screenshots`).
+  (`store/graphics`, `store/screenshots` for the TV, `store/screenshots-phone` and `store/screenshots-tablet`). Play takes
+  8 screenshots at most for each. The guide's "now" line covers the titles just after the hour and the half hour, so
+  make them 20 to 25 minutes after.
 
 ## Gotchas learned the hard way
 - **Android regex is ICU, not Java.** A bare `}` in a regex passes on the JVM (where Robolectric runs) but crashes on devices. That crashed M3U setup in 0.9.5. `RegexPortabilityTest` (one in core, one in app, sharing core's `RegexPortability` test fixture) checks every `Regex(...)` literal. Escape braces.

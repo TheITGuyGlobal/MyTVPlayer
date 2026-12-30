@@ -10,7 +10,9 @@ paste in.
 | `graphics/icon-512.png` | App icon | 512 × 512, 32-bit PNG |
 | `graphics/feature-graphic-1024x500.png` | Feature graphic | 1024 × 500, 24-bit PNG |
 | `graphics/tv-banner-1280x720.png` | Android TV banner | 1280 × 720, 24-bit PNG |
-| `screenshots/*.png` | Android TV screenshots (and phone screenshots, if asked) | 1920 × 1080, 24-bit PNG |
+| `screenshots/*.png` | Android TV screenshots (8 at most) | 1920 × 1080, 24-bit PNG |
+| `screenshots-phone/*.png` | Phone screenshots (8 at most) | 1080 × 1920, 24-bit PNG |
+| `screenshots-tablet/*.png` | 7-inch and 10-inch tablet screenshots (8 at most for each) | 2560 × 1440, 24-bit PNG |
 
 For the **Amazon Appstore** (Fire TV):
 
@@ -18,13 +20,13 @@ For the **Amazon Appstore** (Fire TV):
 |---|---|---|
 | `graphics/tv-banner-1280x720.png` | Fire TV app icon | 1280 × 720 |
 | `graphics/fire-tv-background-1920x1080.png` | Background image (shown behind the app's details, so no text) | 1920 × 1080 |
-| `screenshots/*.png` | Fire TV screenshots (3 to 10), and phone/tablet ones if asked | 1920 × 1080 |
+| `screenshots/*.png` | Fire TV screenshots (3 to 10) | 1920 × 1080 |
 | `graphics/amazon-icon-114.png`, `graphics/amazon-icon-512.png` | Small and large icons, if the console asks for them | 114 × 114, 512 × 512 |
 
 Every file is a 24-bit PNG (no transparency) except Play's `icon-512.png`, which is 32-bit as Play asks.
 
 They're drawn by the app itself (`app/src/test/.../ui/StoreAssetsTest.kt`), with invented channels and programmes, so
-they never show a real broadcaster or programme. The channel logos are original, drawn by `demo-logos.py`. The movies
+they never show a real broadcaster or programme. The clock shows the evening, whenever they are made. The channel logos are original, drawn by `demo-logos.py`. The movies
 and series are the Blender Foundation's open movies, with their posters and stills, which are licensed CC BY. If a store asks, or the
 listing has room, credit them: "Movie and series art © Blender Foundation and the films' artists (Big Buck Bunny,
 Elephants Dream, Sintel, Tears of Steel, Cosmos Laundromat, Charge, Caminandes), CC BY 3.0/4.0, cropped. Credits: https://github.com/TheITGuyGlobal/MyTVPlayer/blob/main/app/src/test/resources/demo-art/CREDITS.md". To make them again after the app's look changes:
