@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.71.1
+
+- While you move a favourite along its row, the next place always shows.
+
 ## 1.71.0
 
 - Catch-up plays the time you chose, also from a provider whose recordings use another time zone.

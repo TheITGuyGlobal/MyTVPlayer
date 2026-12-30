@@ -1,7 +1,10 @@
 package com.biskyt.mytvplayer.ui.common
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
@@ -39,7 +42,7 @@ import com.biskyt.mytvplayer.data.Favourites
 import com.biskyt.mytvplayer.ui.theme.LocalAccent
 import com.biskyt.mytvplayer.ui.theme.LocalFormFactor
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -337,27 +340,31 @@ fun MoveHint(mover: FavouriteMover, type: String, layout: MoveLayout, modifier: 
     Muted(hint, modifier)
 }
 
-/** Keeps the favourite being moved, at [index] of the list (null when none is), in view: all of it, not only an edge. */
+/** Keeps the favourite being moved, at [index] of the list (null when none is), where a card with focus would be. */
 @Composable
 fun KeepInView(state: LazyListState, index: () -> Int?) = KeepInView(state, index, state::scrollToItem) {
     val info = state.layoutInfo
-    LaidOut(info.visibleItemsInfo.map { Tile(it.index, it.offset, it.size) }, info.viewportEndOffset - info.afterContentPadding)
+    LaidOut(info.visibleItemsInfo.map { Tile(it.index, it.offset, it.size) }, info.viewportStartOffset, info.viewportEndOffset)
 }
 
-/** Keeps the favourite being moved, at [index] of the grid (null when none is), in view. */
+/** Keeps the favourite being moved, at [index] of the grid (null when none is), where a card with focus would be. */
 @Composable
 fun KeepInView(state: LazyGridState, index: () -> Int?) = KeepInView(state, index, state::scrollToItem) {
     val info = state.layoutInfo
     LaidOut(
         info.visibleItemsInfo.map { Tile(it.index, it.offset.y, it.size.height) },
-        info.viewportEndOffset - info.afterContentPadding
+        info.viewportStartOffset,
+        info.viewportEndOffset
     )
 }
 
 /**
- * Looks at the list as it is laid out, not only at [index]: a list keeps its first card in place by its key, so the
- * layout after a step can take the card that moved off the screen (the owner, 2026-12-28).
+ * Scrolls as the list does for the card with focus ([LocalBringIntoViewSpec]). On a TV, that is about a third of the
+ * way along, so the next places show too (the owner, 2026-12-30). It looks at the list as it is laid out, not only at
+ * [index]: a list keeps its first card in place by its key, so the layout after a step can take the card that moved off
+ * the screen (the owner, 2026-12-28).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun KeepInView(
     state: ScrollableState,
@@ -366,9 +373,10 @@ private fun KeepInView(
     laidOut: () -> LaidOut
 ) {
     val current by rememberUpdatedState(index)
-    LaunchedEffect(state) {
+    val spec = LocalBringIntoViewSpec.current
+    LaunchedEffect(state, spec) {
         // Nothing of the list is read while none is moved.
-        snapshotFlow { current()?.takeIf { it >= 0 }?.let { laidOut().scrollFor(it) } }.filterNotNull().collect { scroll ->
+        snapshotFlow { current()?.takeIf { it >= 0 }?.let { laidOut().scrollFor(it, spec) } }.filterNotNull().collect { scroll ->
             try {
                 if (scroll.by == null) scrollTo(scroll.index, scroll.offset) else state.scrollBy(scroll.by.toFloat())
             } catch (_: CancellationException) {
@@ -382,21 +390,23 @@ private fun KeepInView(
 /** A card's place along its list, in pixels. */
 private class Tile(val index: Int, val start: Int, val size: Int)
 
-/** The scroll that brings the card at [index] into view: [by] so much, or for one not laid out (null), to it with [offset]. */
+/** The scroll that brings the card at [index] into place: [by] so much, or for one not laid out (null), to it with [offset]. */
 private data class ScrollFor(val index: Int, val by: Int?, val offset: Int = 0)
 
-/** The cards laid out, and where the room for them ends (it starts at 0). */
-private class LaidOut(val tiles: List<Tile>, val end: Int) {
-    /** Null when the card at [index] is in view already. */
-    fun scrollFor(index: Int): ScrollFor? {
-        val tile = tiles.find { it.index == index }
-        val last = tiles.lastOrNull()
-        return when {
-            // Past the end: it comes in at the end, so that the list moves on by one card.
-            tile == null -> ScrollFor(index, null, if (last != null && index > last.index) last.size - end else 0)
-            tile.start < 0 -> ScrollFor(index, tile.start)
-            // (Never past its start, for a card larger than the room.)
-            else -> min(tile.start + tile.size - end, tile.start).takeIf { it > 0 }?.let { ScrollFor(index, it) }
+/** The cards laid out, and the list's own room for them, from [from] to [to] (with its padding, as for the focus). */
+private class LaidOut(val tiles: List<Tile>, val from: Int, val to: Int) {
+    /** Null when [spec] has the card at [index] in place already. */
+    @OptIn(ExperimentalFoundationApi::class)
+    fun scrollFor(index: Int, spec: BringIntoViewSpec): ScrollFor? {
+        fun distance(start: Int, size: Int) =
+            spec.calculateScrollDistance((start - from).toFloat(), size.toFloat(), (to - from).toFloat()).roundToInt()
+        tiles.find { it.index == index }?.let { tile ->
+            return distance(tile.start, tile.size).takeIf { it != 0 }?.let { ScrollFor(index, it) }
         }
+        // Not laid out: taken as just past the end that it is beyond, with the size of the card there.
+        val last = tiles.lastOrNull() ?: return ScrollFor(index, null)
+        val size = last.size
+        val start = if (index > last.index) to else from - size
+        return ScrollFor(index, null, distance(start, size) - start)
     }
 }
