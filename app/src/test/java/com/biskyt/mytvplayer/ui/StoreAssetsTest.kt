@@ -1,5 +1,6 @@
 package com.biskyt.mytvplayer.ui
 
+import android.content.pm.PackageManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,8 +43,12 @@ import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import coil3.EventListener
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
+import coil3.request.ErrorResult
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import com.biskyt.mytvplayer.AppText
 import com.biskyt.mytvplayer.InAppLanguage
 import com.biskyt.mytvplayer.R
@@ -60,19 +65,27 @@ import com.biskyt.mytvplayer.testutil.FakeProvider
 import com.biskyt.mytvplayer.testutil.Navigators
 import com.biskyt.mytvplayer.testutil.TestApp
 import com.biskyt.mytvplayer.testutil.createUiComposeRule
+import com.biskyt.mytvplayer.testutil.waitAdvancingClock
 import com.biskyt.mytvplayer.ui.common.initials
 import com.biskyt.mytvplayer.ui.theme.MyTvTheme
 import com.biskyt.mytvplayer.ui.theme.Palette
+import com.biskyt.mytvplayer.ui.theme.autoFindsTv
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.TimeZone
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -81,7 +94,8 @@ import org.robolectric.annotation.GraphicsMode
  * asked: `./gradlew :app:recordRoborazziDebug --tests '*StoreAssetsTest*' -PstoreAssets`. Files go to store/ at the
  * repository root. Demo channels and programmes are invented: no real broadcaster or title appears.
  *
- * xhdpi on a 960×540 dp screen gives the 1920×1080 pixels Play asks for in TV screenshots.
+ * xhdpi on a 960×540 dp screen gives the 1920×1080 pixels Play asks for in TV screenshots. Play asks for 9:16 or 16:9
+ * on a phone and a tablet too: 1080×1920 and 2560×1440 (see [phone] and [tablet]).
  *
  * With `-PstoreLanguage=<tag>` (one of AppText.languages) the screenshots are in that language, with some settings
  * pages too, in app/build/store-assets/<tag>/: for checking that the translated text fits.
@@ -96,7 +110,8 @@ class StoreAssetsTest {
     @get:Rule(order = Navigators.ORDER)
     val navigators = Navigators()
 
-    private val provider = FakeProvider().apply {
+    // Programmes start on the hour or the half hour.
+    private val provider = FakeProvider(now = System.currentTimeMillis().let { it - it % 1_800_000 }).apply {
         categories = listOf("1" to "News", "2" to "Sport", "3" to "Kids", "4" to "Entertainment", "5" to "Documentaries")
         streams = listOf(
             FakeProvider.Stream(101, 1, "Riverside One HD", "4", "one", archiveDays = 7),
@@ -139,6 +154,16 @@ class StoreAssetsTest {
             "docs" to "Night Skies",
             "comedy" to "Open Mic"
         )
+        catchupEntries = listOf(
+            FakeProvider.CatchupEntry("The Garden Planners", -0.5, 0.5, about = "Two neighbours turn a bare yard into a summer garden."),
+            FakeProvider.CatchupEntry("Early Bulletin", -1.0, -0.5, about = "The day's news, with the weather."),
+            FakeProvider.CatchupEntry("Market Street", -2.0, -1.0, about = "The baker has a new rival across the road."),
+            FakeProvider.CatchupEntry("House by the Sea", -3.0, -2.0, about = "A couple rescue a cottage from the damp."),
+            FakeProvider.CatchupEntry("The Repair Yard", -4.0, -3.0, about = "An old rowing boat gets a new life."),
+            FakeProvider.CatchupEntry("Afternoon Tea", -6.0, -4.0, about = "Guests, music and a recipe for the weekend.")
+        )
+        laterHours = 4
+        laterTitle = { id, hours -> LATER.getValue(id)[hours - 1] }
         // The Blender Foundation's open movies, with their posters (CC BY; see demo-art/CREDITS.md).
         movieCategories = listOf("30" to "Animation", "31" to "Sci-fi")
         movies = listOf(
@@ -149,11 +174,13 @@ class StoreAssetsTest {
             Triple(805L, "Big Buck Bunny (2008)", "30"),
             Triple(806L, "Elephants Dream (2006)", "30"),
         )
+        movieRating = { null } // real films: no invented score
         moviePoster = { id -> art(posterFile(movies.first { it.first == id }.second)) }
         // Only Big Buck Bunny's details page is shown.
         movieInfo = { id ->
             """{"info":{"plot":"$BUNNY_PLOT","director":"Sacha Goedegebure",""" +
                 """"genre":"Animation, Comedy","releasedate":"2008-05-30","duration_secs":596,""" +
+                """"video":{"codec_name":"h264","width":1920,"height":1080},"audio":{"codec_name":"ac3","channels":6},""" +
                 """"backdrop_path":["${art("big-buck-bunny-still.jpg")}"]},"movie_data":{"stream_id":$id,"container_extension":"mkv"}}"""
         }
         // And their series: Caminandes, three shorts about Koro the llama.
@@ -173,7 +200,28 @@ class StoreAssetsTest {
         }
     }
     private val app = ApplicationProvider.getApplicationContext<TestApp>()
+    private val timeZone = TimeZone.getDefault()
     private var playlistId = 0L
+
+    /** How many logos, posters and background pictures load now. */
+    private val loading = AtomicInteger()
+    private val countLoading = object : EventListener() {
+        override fun onStart(request: ImageRequest) {
+            loading.incrementAndGet()
+        }
+
+        override fun onCancel(request: ImageRequest) {
+            loading.decrementAndGet()
+        }
+
+        override fun onError(request: ImageRequest, result: ErrorResult) {
+            loading.decrementAndGet()
+        }
+
+        override fun onSuccess(request: ImageRequest, result: SuccessResult) {
+            loading.decrementAndGet()
+        }
+    }
     private val language = System.getProperty("storeLanguage").orEmpty()
     private val out = if (language.isEmpty()) OUT else "build/store-assets/$language"
 
@@ -182,9 +230,14 @@ class StoreAssetsTest {
         assumeTrue("Run with -PstoreAssets", System.getProperty("storeAssets") == "true")
         require(language.isEmpty() || language in AppText.languages) { "-PstoreLanguage: one of ${AppText.languages}" }
         AppText.setLanguage(app, language)
+        // It is between 8 and 9 in the evening on the screenshots, whenever they are made.
+        val hours = EVENING - Instant.now().atOffset(ZoneOffset.UTC).hour
+        TimeZone.setDefault(TimeZone.getTimeZone(ZoneOffset.ofHours(if (hours < -12) hours + 24 else hours)))
         val c = app.container
         // Robolectric's native graphics can only decode images on the main thread.
-        SingletonImageLoader.setUnsafe(app.newImageLoader(app).newBuilder().decoderCoroutineContext(Dispatchers.Main.immediate).build())
+        SingletonImageLoader.setUnsafe(
+            app.newImageLoader(app).newBuilder().decoderCoroutineContext(Dispatchers.Main.immediate).eventListener(countLoading).build()
+        )
         provider.images = { name -> javaClass.getResourceAsStream("/demo-art/$name")?.use { it.readBytes() } }
         playlistId = c.playlists.add("My TV provider", provider.url, "me", "secret")
         // The demo categories have no country prefix, so none is picked by default: show them all.
@@ -201,6 +254,7 @@ class StoreAssetsTest {
         provider.close()
         SingletonImageLoader.reset()
         AppText.setLanguage(app, "")
+        TimeZone.setDefault(timeZone)
     }
 
     /** A movie's poster file in demo-art/, from its title ("Big Buck Bunny (2008)" → big-buck-bunny.jpg). */
@@ -226,8 +280,15 @@ class StoreAssetsTest {
         node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text in placeholders }
     }
 
-    private fun screenshot(name: String, start: Screen, ready: String, then: () -> Unit = {}) {
-        val navigator = navigators.new(start)
+    /** A page of the listing: its file's name, and the text that says it is ready. */
+    private class Page(val name: String, val screen: Screen, val ready: String)
+
+    private fun screenshot(name: String, start: Screen, ready: String, then: () -> Unit = {}) =
+        screenshots("screenshots", listOf(Page(name, start, ready)), then)
+
+    /** Each of [pages] in turn, in store/[folder]. */
+    private fun screenshots(folder: String, pages: List<Page>, then: () -> Unit = {}) {
+        val navigator = navigators.new(pages.first().screen)
         compose.setContent {
             // On the app's background, as the app paints it below every screen.
             InAppLanguage {
@@ -236,34 +297,73 @@ class StoreAssetsTest {
                 }
             }
         }
-        runCatching { waitFor(ready) }.onFailure {
-            compose.onRoot().captureRoboImage("build/store-assets/stuck-$name.png")
-            throw AssertionError("'$ready' not shown on $name", it)
+        for (page in pages) {
+            if (page !== pages.first()) compose.runOnUiThread { navigator.reset(page.screen) }
+            runCatching { waitFor(page.ready) }.onFailure {
+                compose.onRoot().captureRoboImage("build/store-assets/stuck-${page.name}.png")
+                throw AssertionError("'${page.ready}' not shown on ${page.name}", it)
+            }
+            then()
+            // Pictures load in the background, and fade in. One can start only once the page's details are there.
+            repeat(2) {
+                repeat(PAUSES) { compose.waitAdvancingClock(stepMs = 100) { true } }
+                idleUntil(15_000) { loading.get() == 0 }
+            }
+            repeat(PAUSES) { compose.waitAdvancingClock(stepMs = 100) { true } }
+            assertEquals("a picture is missing on ${page.name}", 0, compose.onAllNodes(placeholder).fetchSemanticsNodes().size)
+            val file = "$out/$folder/${page.name}.png"
+            compose.onRoot().captureRoboImage(file)
+            flatten(file)
         }
-        then()
-        // Logos and posters load in the background: wait until none is still showing its initials.
-        idleUntil(15_000) { compose.onAllNodes(placeholder).fetchSemanticsNodes().isEmpty() }
-        compose.waitForIdle()
-        compose.onRoot().captureRoboImage("$out/screenshots/$name.png")
-        flatten("$out/screenshots/$name.png")
     }
 
     // Part-way through a film and a series, as well as the channels.
     @Test fun home() {
-        runBlocking {
-            val now = System.currentTimeMillis()
-            app.container.vod.saveProgress(
-                WatchProgressEntity(playlistId, VOD_MOVIE, 804, 530_000, 888_000, now, "Sintel", provider.moviePoster(804))
-            )
-            app.container.vod.saveProgress(
-                WatchProgressEntity(
-                    playlistId, VOD_EPISODE, 9102, 50_000, 146_000, now - 3_600_000, "Caminandes", provider.seriesCover(901),
-                    seriesId = 901, season = 1, episode = 2, episodeTitle = "Gran Dillama", hasNext = true
-                )
-            )
-        }
+        partWatched()
         screenshot("1-home", Screen.Home, "The Garden Planners")
     }
+
+    private fun partWatched() = runBlocking {
+        val now = System.currentTimeMillis()
+        app.container.vod.saveProgress(
+            WatchProgressEntity(playlistId, VOD_MOVIE, 804, 530_000, 888_000, now, "Sintel", provider.moviePoster(804))
+        )
+        app.container.vod.saveProgress(
+            WatchProgressEntity(
+                playlistId, VOD_EPISODE, 9102, 50_000, 146_000, now - 3_600_000, "Caminandes", provider.seriesCover(901),
+                seriesId = 901, season = 1, episode = 2, episodeTitle = "Gran Dillama", hasNext = true
+            )
+        )
+    }
+
+    /** The touch layout's pages: Play takes 8 at most for each kind of device. */
+    private fun touchPages(folder: String) {
+        shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_TOUCHSCREEN, true)
+        autoFindsTv = { false } // TestApp sets the TV's layout again for the next test
+        partWatched()
+        loadMoviesAndSeries()
+        screenshots(
+            folder,
+            listOf(
+                Page("1-home", Screen.Home, "The Garden Planners"),
+                Page("2-live-tv", Screen.Live(ChannelFilter.All), "Evening Bulletin"),
+                Page("3-tv-guide", Screen.Live(ChannelFilter.All, guide = true), "World Tonight"),
+                Page("4-movies", Screen.Movies(), "Elephants Dream"),
+                Page("5-movie-details", Screen.MovieDetails(playlistId, 805), "Sacha Goedegebure"),
+                Page("6-series-details", Screen.SeriesDetails(playlistId, 901), "Llamigos"),
+                Page("7-catch-up", Screen.Catchup(playlistId, 101), "The Garden Planners"),
+                Page("8-search", Screen.Search("har"), "Charge")
+            )
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "+w432dp-h768dp-400dpi")
+    fun phone() = touchPages("screenshots-phone")
+
+    @Test
+    @Config(qualifiers = "+w1280dp-h720dp-xhdpi")
+    fun tablet() = touchPages("screenshots-tablet")
 
     @Test fun liveTv() = screenshot("2-live-tv", Screen.Live(ChannelFilter.All), "Evening Bulletin")
 
@@ -300,7 +400,7 @@ class StoreAssetsTest {
             val source = app.container.db.epg().sourcesFor(listOf(playlistId)).first().id
             app.container.epg.setManual(playlistId, 108, source, "comedy", offsetMinutes = 60)
         }
-        screenshot("6-guide-matching", Screen.GuideMatching(playlistId), "Meadow Comedy") {
+        screenshot("6-guide-matching", Screen.GuideMatching(playlistId), "Atlas Documentary") {
             // As AppUiTest does: performClick() doesn't reach the TV card's onClick under Robolectric.
             compose.onAllNodes(hasText("Harbour Sport 2") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
             waitFor(appString(R.string.live_guide_time_shift, 0).substringBefore(':'))
@@ -444,11 +544,28 @@ class StoreAssetsTest {
     }
 
     private companion object {
+        /** What each guide channel shows in the hours after its next programme. */
+        val LATER = mapOf(
+            "one" to listOf("Quiz Night", "The Long Walk Home", "Late Bulletin", "Midnight Garden"),
+            "news" to listOf("Market Report", "World Weather", "The Interview", "News Through the Night"),
+            "sport1" to listOf("Rowing: Live", "Sport Tonight", "Coastal Cup: Highlights", "Classic Finals"),
+            "sport2" to listOf("Tennis: Open Court", "Trail Runners", "Pit Lane", "Sport Tonight"),
+            "kids" to listOf("Robot Post", "Bedtime Stories", "Moon Bus", "Little Sky Songs"),
+            "drama" to listOf("The Lighthouse Keeper", "Platform Nine O'Clock", "The Quiet Street", "Harbour Lights"),
+            "docs" to listOf("Desert Bloom", "How Bridges Work", "Deep Sea Diary", "Wild Rivers"),
+            "comedy" to listOf("Flat Share", "The Village Band", "Open Mic", "Late Laughs")
+        )
+
         const val BUNNY_PLOT = "A giant, gentle rabbit's lazy day in the meadow is spoiled by three bullying rodents. " +
             "Big mistake: he decides to get even."
         const val LLAMA_PLOT = "Koro the llama will go to any lengths for greener grass in the Patagonian hills. " +
             "Three short comedies from the Blender Foundation."
         const val OUT = "../store"
+
+        const val EVENING = 20
+
+        /** Enough for a page's pictures to be decoded and fade in. */
+        const val PAUSES = 20
 
         /** The Fire TV background's guide: programme widths per row, in tenths. */
         val GuideRows = listOf(listOf(4, 6), listOf(7, 3), listOf(3, 3, 4), listOf(5, 5), listOf(6, 4), listOf(2, 5, 3))

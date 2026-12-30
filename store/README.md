@@ -10,7 +10,9 @@ paste in.
 | `graphics/icon-512.png` | App icon | 512 × 512, 32-bit PNG |
 | `graphics/feature-graphic-1024x500.png` | Feature graphic | 1024 × 500, 24-bit PNG |
 | `graphics/tv-banner-1280x720.png` | Android TV banner | 1280 × 720, 24-bit PNG |
-| `screenshots/*.png` | Android TV screenshots (and phone screenshots, if asked) | 1920 × 1080, 24-bit PNG |
+| `screenshots/*.png` | Android TV screenshots (8 at most) | 1920 × 1080, 24-bit PNG |
+| `screenshots-phone/*.png` | Phone screenshots (8 at most) | 1080 × 1920, 24-bit PNG |
+| `screenshots-tablet/*.png` | 7-inch and 10-inch tablet screenshots (8 at most for each) | 2560 × 1440, 24-bit PNG |
 
 For the **Amazon Appstore** (Fire TV):
 
@@ -18,20 +20,22 @@ For the **Amazon Appstore** (Fire TV):
 |---|---|---|
 | `graphics/tv-banner-1280x720.png` | Fire TV app icon | 1280 × 720 |
 | `graphics/fire-tv-background-1920x1080.png` | Background image (shown behind the app's details, so no text) | 1920 × 1080 |
-| `screenshots/*.png` | Fire TV screenshots (3 to 10), and phone/tablet ones if asked | 1920 × 1080 |
+| `screenshots/*.png` | Fire TV screenshots (3 to 10) | 1920 × 1080 |
 | `graphics/amazon-icon-114.png`, `graphics/amazon-icon-512.png` | Small and large icons, if the console asks for them | 114 × 114, 512 × 512 |
 
 Every file is a 24-bit PNG (no transparency) except Play's `icon-512.png`, which is 32-bit as Play asks.
 
 They're drawn by the app itself (`app/src/test/.../ui/StoreAssetsTest.kt`), with invented channels and programmes, so
-they never show a real broadcaster or programme. The channel logos are original, drawn by `demo-logos.py`. The movies
+they never show a real broadcaster or programme. The clock shows the evening, whenever they are made. The channel logos are original, drawn by `demo-logos.py`. The movies
 and series are the Blender Foundation's open movies, with their posters and stills, which are licensed CC BY. If a store asks, or the
 listing has room, credit them: "Movie and series art © Blender Foundation and the films' artists (Big Buck Bunny,
 Elephants Dream, Sintel, Tears of Steel, Cosmos Laundromat, Charge, Caminandes), CC BY 3.0/4.0, cropped. Credits: https://github.com/TheITGuyGlobal/MyTVPlayer/blob/main/app/src/test/resources/demo-art/CREDITS.md". To make them again after the app's look changes:
 
 ```
-./gradlew :app:recordRoborazziDebug --tests '*StoreAssetsTest*' -PstoreAssets
+./gradlew :app:cleanTestDebugUnitTest :app:recordRoborazziDebug --tests '*StoreAssetsTest*' -PstoreAssets --no-build-cache
 ```
+
+Without `--no-build-cache`, Gradle can bring back the pictures of an earlier run.
 
 ## Privacy policy
 
@@ -75,21 +79,20 @@ OTHER FEATURES
 • Also works by touch on phones and tablets.
 • In English, Spanish, Portuguese (Brazil) and French.
 
-MyTVPlayer does not include any paid channels. To watch your provider's channels, you need a subscription with that provider. Only use services that you have the right to watch.
+MyTVPlayer is a player only. It does not provide any channels, movies or series. You need your own TV provider's login or playlist. Only use services that you have the right to watch.
 ```
 
-**Amazon product feature bullets** (one bullet on each line, a maximum of 10):
+**Amazon product feature bullets** (one bullet on each line, a maximum of 5):
 
 ```text
-Lightweight and fast, even on low-cost TV sticks
 Every feature free, with no ads, no tracking and no accounts
-Easy to use with the TV remote
+Light and fast, even on low-cost TV sticks, and easy to use with the TV remote
 Full TV guide, with extra guide sources if your provider's guide is not complete
-Free legal channels, or your own provider's Xtream Codes login or M3U playlist
+Add your own provider's Xtream Codes login or M3U playlist
 Live TV, movies, series and catch-up TV in one app
 ```
 
-**Amazon keywords:** `IPTV player, M3U, Xtream Codes, TV guide, EPG, XMLTV, catch-up TV, live TV, free TV, Android TV`
+**Amazon keywords:** `IPTV player, M3U, Xtream Codes, TV guide, EPG, XMLTV, catch-up TV, live TV, media player, Android TV`
 
 **Category:** Play: Video Players & Editors. Amazon: the nearest video or TV category that the console offers (for example, Movies & TV).
 
@@ -128,4 +131,16 @@ Live TV, movies, series and catch-up TV in one app
   - It has no user-to-user features, no purchases and no location sharing.
 - **Privacy labels:** no data collected and no data shared. Logins and history stay on the device.
 - **Privacy policy URL:** https://theitguyglobal.github.io/MyTVPlayer/privacy.html
-- **Testing instructions for the reviewers:** "On the first screen, choose "Add my TV provider". Then enter the M3U playlist address that we give in these notes."
+- **Testing instructions for the reviewers** (only in the console: Amazon's API does not have this field):
+
+```text
+MyTVPlayer is a media player only. It does not provide any channels, movies or series.
+
+To test it, you need your own IPTV provider: an Xtream Codes login (server address, username and password) or the address of an M3U playlist. We do not supply a test account.
+
+1. Open the app and choose "Add my TV provider".
+2. Choose the type of login, enter your provider's details and save.
+3. The channels, the TV guide, movies and series of your provider then show.
+
+The app needs no account of its own. It has no ads and no purchases.
+```
