@@ -334,4 +334,6 @@
     <string name="settings_home_network_other">Vous êtes sur un autre réseau. Sélectionnez ceci pour en faire votre réseau de la maison.</string>
     <string name="settings_home_network_none">Vous n\'êtes pas sur un réseau Wi-Fi ou câblé.</string>
     <string name="settings_home_network_unset">Pas encore défini : les proxys sont toujours utilisés. Sélectionnez ceci quand vous êtes à la maison.</string>
+    <string name="settings_debug_logs">Journaux de débogage</string>
+    <string name="settings_debug_logs_help">Enregistre les blocages, les étapes lentes et les erreurs dans %1$s quand vous quittez l’appli. Ils ne contiennent ni identifiants, ni titres, ni noms de chaînes.</string>
 </resources>

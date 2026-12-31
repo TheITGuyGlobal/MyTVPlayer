@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.75.0
+
+- A new setting, Debug logs in Settings › Misc, saves freezes and errors to a file that you can send.
+- Debug logs are off by default.
+
 ## 1.74.2
 
 - An update holds up the TV much less while its lists and guides download.

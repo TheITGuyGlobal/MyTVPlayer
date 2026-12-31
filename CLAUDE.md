@@ -236,6 +236,15 @@ See also:
   a wide picture, which needs its height to fill a poster's box. `ImageWithInitials` uses it. The background of the
   card with focus (`shownPicture`) and the launcher's pictures (`LauncherImages.open`) must read the same address, or
   they download the picture again at another size. The title pages use the address as the provider gives it.
+- **Debug logs** (1.75.0, the owner, 2026-12-31: "a setting (debug logs) that is off by default and causes no extra work
+  while it is off"; `DebugLog`, Settings › Misc): freezes over 250 ms with the main thread's stack, the steps of an update,
+  failures and the screens opened, in `Download/MyTVPlayer/MyTVPlayer-log.txt` (before Android 10, the app's own folder).
+  - While it is off, `DebugLog.session` is null: no thread, file or listener, and the text of a line is not made. So
+    a new line goes through `DebugLog.add { }` or `DebugLog.step({ }) { }`, never with its text made before the call.
+  - No address, login, title or name from a playlist goes in it: of a failure, only the class names.
+  - It runs only while the app is on the screen, and the file is copied to Download when the app is left.
+  - R8 shortens a release's names, except those of the screens and exceptions: read a stack with that release's
+    `mapping.txt` (in the Play bundle artifact).
 - **Large downloads go to the storage in steps** (1.74.2, the owner, 2026-12-31: an update froze the TV for seconds at a
   time). A log from the owner's Philips TV: each update saved 131 MB of lists unpacked, also with nothing new, then up to
   92 MB of guides. The network gives 10 MB a second or more, and that storage takes 5 to 9. All the rest waited behind it: a write

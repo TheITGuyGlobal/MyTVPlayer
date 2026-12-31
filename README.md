@@ -133,6 +133,8 @@ cropped ([credits, with each image's author and licence](app/src/test/resources/
     the action `com.biskyt.mytvplayer.action.TV_GUIDE`.
   - Search, as the search button does on Home's bar. Use the component `com.biskyt.mytvplayer/.Search`, or the action
     `com.biskyt.mytvplayer.action.SEARCH`.
+- **Debug logs** (off by default): a file with the app's freezes, slow steps and errors, to send with a bug report. It has
+  no logins, titles or channel names, and the app sends it nowhere.
 - **Looks after its own storage**: only the guide for channels you use is kept, logos are capped and the database is
   kept compact.
 

@@ -22,16 +22,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.biskyt.mytvplayer.AppContainer
 import com.biskyt.mytvplayer.MainActivity
 import com.biskyt.mytvplayer.container
 import com.biskyt.mytvplayer.data.ChannelFilter
+import com.biskyt.mytvplayer.data.DebugLog
 import com.biskyt.mytvplayer.data.LauncherTarget
 import com.biskyt.mytvplayer.data.Settings
 import com.biskyt.mytvplayer.data.UpdatePriority
@@ -123,6 +128,8 @@ fun AppRoot() {
     // Only the first settings value decides the start screen; later changes (e.g. last channel) mustn't recompose the app.
     val initial = remember { s }
     MyTvTheme(accentArgb = s.accent, largeText = s.largeText, layout = s.layout) {
+        // Before the first screen, whose opening starts the updates.
+        if (s.debugLogs) DebugLogs(root)
         LaunchedEffect(Unit) {
             if (root.navigator == null) root.navigator = firstScreen(container, initial, root.safeStart)
         }
@@ -213,6 +220,26 @@ fun AppRoot() {
                     cardPadding = PaddingValues(top = UPDATE_CARD_TOP, end = UPDATE_CARD_END),
                     linePadding = updateLinePadding(LocalFormFactor.current, nav.current.screen)
                 )
+            }
+        }
+    }
+}
+
+/** Settings › Misc › Debug logs: the log runs while the app is on the screen, and names the screens opened. */
+@Composable
+private fun DebugLogs(root: RootViewModel) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            DebugLog.start(context)
+            try {
+                // The kind of screen only: a screen's own values can hold a title.
+                snapshotFlow { root.navigator?.current?.screen }.filterNotNull().collect { screen ->
+                    DebugLog.add { "SCREEN ${screen.javaClass.name.substringAfterLast('$')}" }
+                }
+            } finally {
+                DebugLog.stop()
             }
         }
     }

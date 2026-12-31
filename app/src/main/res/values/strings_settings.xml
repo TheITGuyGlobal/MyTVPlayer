@@ -403,4 +403,6 @@
     <string name="settings_home_network_other">You are on another network now. Select this to make it your home network.</string>
     <string name="settings_home_network_none">You are not on Wi-Fi or a cable network now.</string>
     <string name="settings_home_network_unset">Not set yet, so the proxies are always used. Select this while you are at home.</string>
+    <string name="settings_debug_logs">Debug logs</string>
+    <string name="settings_debug_logs_help">Saves freezes, slow steps and errors to %1$s when you leave the app. It has no logins, titles or channel names.</string>
 </resources>
