@@ -557,7 +557,7 @@ class PlaylistRepository(
                 val download = suspend {
                     val start = System.currentTimeMillis()
                     try {
-                        fetch(url, proxy) { body -> temp.outputStream().use { body.byteStream().copyTo(it) } }
+                        fetch(url, proxy) { body -> PacedFile(temp).use { body.byteStream().copyTo(it) } }
                     } finally {
                         took = (took ?: 0) + System.currentTimeMillis() - start
                     }

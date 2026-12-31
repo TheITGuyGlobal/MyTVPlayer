@@ -236,6 +236,13 @@ See also:
   a wide picture, which needs its height to fill a poster's box. `ImageWithInitials` uses it. The background of the
   card with focus (`shownPicture`) and the launcher's pictures (`LauncherImages.open`) must read the same address, or
   they download the picture again at another size. The title pages use the address as the provider gives it.
+- **Large downloads go to the storage in steps** (1.74.2, the owner, 2026-12-31: an update froze the TV for seconds at a
+  time). A log from the owner's Philips TV: each update saved 131 MB of lists unpacked, also with nothing new, then up to
+  92 MB of guides. The network gives 10 MB a second or more, and that storage takes 5 to 9. All the rest waited behind it: a write
+  of 4 KB took up to 19 s, a commit 24 s, and the main thread 5 s to read the app's own code for a new screen. So
+  `PacedFile` waits for the storage (`fsync`) after each 1 MB, and the Xtream lists are packed (`fastGzip`: about a fifth of the
+  size). A new large download must use `PacedFile` too. The processor was not the cause, so more work at the same time
+  does not make an update faster on such a TV.
 - **A guide update reads the programmes that did not change, and writes only the others** (1.64.6, `ProgrammeWriter`).
   Up to 1.64.5, each unchanged programme got the update's stamp, which wrote its whole row again: 49 MB for 300,000
   programmes with nothing new. Now only new and changed rows carry the update's stamp. `deleteOthers` deletes the rows
