@@ -326,6 +326,11 @@ These are built in already. Keep them when changing the areas they cover.
   (`ProgrammeBatch.MOST_READS`, the largest first) when no player is open (`PlaybackEngine.openCount`) and the
   device can update movies with the channels (`UpdatesTogether`). Otherwise it reads one at a time. The two reads
   share the memory for their write batches (`ProgrammeBatch.reads`). This is decided once, before the reads start.
+- **A guide downloaded in the last 2 hours is not downloaded again** by an update of the whole playlist (1.74.1, the
+  owner, 2026-12-31; `GuideRun.skipRecent`, `GuideFiles.isRecent`). The guide's own update always downloads it. The time of the
+  download is kept only once the programmes were read to the end, so a stopped or failed update downloads it again. Measured
+  on the owner's phone: the lists were ready after about 3 s of 9, and the provider's guide took the rest. The app packs
+  that guide as it arrives, so the server sends it unpacked (about 80 MB).
 - **Guides do not wait for movies and series** (the owner, 2026-12-06): when the app opens, the guides that are out of
   date update straight after the channels, in the same refresh as movies and series (`SyncManager.Guides`). They
   update also when the channels fail, as they can come from another server.

@@ -61,7 +61,7 @@ internal class GuideFiles(private val cacheDir: File) {
             }
             "${s.url}\n${response.header("ETag").orEmpty()}\n${response.header("Last-Modified").orEmpty()}\n"
         }
-        meta.delete()
+        forget(s.id)
         if (!tmp.renameTo(target)) throw GuideError.notSaved()
         return tags
     }
@@ -92,7 +92,7 @@ internal class GuideFiles(private val cacheDir: File) {
      * its tags were saved. Nothing checks the packed data as it downloads.
      */
     inline fun <T> forgetIfBad(sourceId: Long, read: () -> T): T =
-        runCatching(read).onFailure { if (it !is CancellationException) meta(sourceId).delete() }.getOrThrow()
+        runCatching(read).onFailure { if (it !is CancellationException) forget(sourceId) }.getOrThrow()
 
     private fun InputStream.gzipMagic() = read() == 0x1f && read() == 0x8b
 
@@ -112,8 +112,62 @@ internal class GuideFiles(private val cacheDir: File) {
     /** The address, then the server's version tags (ETag, Last-Modified), of the downloaded file: to ask next time whether it changed. */
     fun meta(id: Long) = File(cacheDir, "epg/source-$id.meta")
 
+    /** Present once [playlistId]'s channels were matched with today's rules (see MATCH_RULES). */
+    fun matchRules(playlistId: Long) = File(cacheDir, "epg/$MATCH_RULES_PREFIX$playlistId")
+
+    /** Deletes the files of the guides that are not in [ids]. */
+    fun deleteOthers(ids: List<Long>) {
+        val kept = ids.flatMap { listOf(source(it), interleaved(it), meta(it), read(it)) }.toSet()
+        File(cacheDir, "epg").listFiles()?.filter { it !in kept && !it.name.startsWith(MATCH_RULES_PREFIX) }?.forEach { it.delete() }
+    }
+
+    fun deleteAll() {
+        File(cacheDir, "epg").listFiles()?.forEach { it.delete() }
+    }
+
+    /** Forgets what is known of guide [id]'s file: its server's version tags, and when it was read. */
+    fun forget(id: Long) {
+        meta(id).delete()
+        read(id).delete()
+    }
+
+    /** The address, then when the file from it was downloaded and read to its end, or its server then said "not changed". */
+    private fun read(id: Long) = File(cacheDir, "epg/source-$id.read")
+
+    /** When [s]'s file was read to its end after a download (see [setReadAt]); null when it was not, or is from another address. */
+    fun readAt(s: EpgSourceEntity): Long? =
+        runCatching { read(s.id).readLines() }.getOrNull()?.takeIf { it.size == 2 && it[0] == s.url }?.get(1)?.toLongOrNull()
+
+    /** (If it cannot be saved, the next update only downloads the guide again.) */
+    fun setReadAt(s: EpgSourceEntity, at: Long) {
+        runCatching { read(s.id).writeText("${s.url}\n$at") }
+    }
+
+    /** Each of [sources]' [readAt], by id, which is then forgotten. */
+    fun takeReadTimes(sources: List<EpgSourceEntity>): Map<Long, Long?> =
+        sources.associate { s -> s.id to readAt(s).also { read(s.id).delete() } }
+
+    /** Sets each of [sources]' [readAt] from [times], by id; one that is not there, or null, stays forgotten. */
+    fun setReadTimes(sources: List<EpgSourceEntity>, times: Map<Long, Long?>) =
+        sources.forEach { s -> times[s.id]?.let { setReadAt(s, it) } }
+
+    /**
+     * Downloaded in the last [RECENT_MS] and read to its end, or then "not changed" on its server: an update of the whole
+     * playlist does not ask for it again (the owner, 2026-12-31). A provider can send its guide unpacked: about 80 MB, most
+     * of the update's time. Not [EpgSourceEntity.lastImportAt]: that is set before the programmes are read, and also when a
+     * kept file is read again. A time still to come (the clock was put back) is not recent. A guide that failed since,
+     * was restored from a backup, or has no programmes ahead is asked for too.
+     */
+    fun isRecent(s: EpgSourceEntity, now: Long): Boolean = s.lastImportAt > 0 &&
+        s.lastError == null &&
+        s.programmesUntil > now &&
+        readAt(s)?.let { now - it in 0 until RECENT_MS } == true
+
     private companion object {
         /** The start of a download kept to look at, in bytes. */
         const val PEEK = 64 * 1024
+
+        /** See [isRecent]. */
+        const val RECENT_MS = 2 * 3_600_000L
     }
 }

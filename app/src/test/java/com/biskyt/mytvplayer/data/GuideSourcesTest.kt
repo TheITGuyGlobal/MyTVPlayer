@@ -110,6 +110,41 @@ class GuideSourcesTest {
     }
 
     @Test
+    fun `an update of the playlist leaves out a guide downloaded in the last 2 hours, and the guide's own update does not`() = runBlocking {
+        val c = app.container
+        val home = c.addHomeTv(provider, guide = true)
+        suspend fun guide() = c.db.epg().sourcesFor(listOf(home)).single()
+        val files = GuideFiles(app.filesDir)
+
+        /** How many times [update] asked for the guide. */
+        suspend fun asked(update: suspend () -> Result<*> = { c.sync.refreshNow(home) }): Int {
+            val before = provider.guideDownloads()
+            update().getOrThrow()
+            return provider.guideDownloads() - before
+        }
+
+        assertEquals(0, asked())
+        assertEquals(listOf("Now on one.uk"), c.onNow(home))
+        assertEquals(1, asked { c.sync.updateGuide() })
+        // Downloaded 121 minutes ago, also when its file was read again since.
+        files.setReadAt(guide(), System.currentTimeMillis() - 121 * 60_000L)
+        c.db.epg().setLastImport(guide().id, System.currentTimeMillis())
+        assertEquals(1, asked())
+        assertEquals("the server said that it did not change", 0, asked())
+        // Its last update failed.
+        c.db.epg().setSourceError(guide().id, "error")
+        assertEquals(1, asked())
+        // An update that stopped after the download, before it read the programmes.
+        files.forget(guide().id)
+        assertEquals(1, asked())
+        assertEquals(0, asked())
+        // Another address (a change of login): not the file from the old one.
+        val login = c.playlists.get(home)!!
+        c.db.playlists().upsert(login.copy(username = "new"))
+        assertEquals(1, asked())
+    }
+
+    @Test
     fun `switching playlist updates its guides that are out of date, and only those`() = runBlocking {
         val c = app.container
         val home = c.addHomeTv(provider, guide = true)

@@ -70,14 +70,20 @@ const val GUIDE_DAYS_AHEAD = 7
  * 3: a call sign's limit is for each guide, not for all guides together.
  */
 private const val MATCH_RULES = 3
-private const val MATCH_RULES_PREFIX = "match-rules-$MATCH_RULES-"
+internal const val MATCH_RULES_PREFIX = "match-rules-$MATCH_RULES-"
 
 /**
  * Which guides an update downloads. With [only], just that guide downloads again; the others are used as last
  * downloaded. With [outOfDate], only the guides due an update download, and nothing is done if none is, except with
- * [newChannels]: the channels new since the last update are matched to the guides as last downloaded.
+ * [newChannels]: the channels new since the last update are matched to the guides as last downloaded. With [skipRecent],
+ * a guide downloaded a short time ago is used as it is (see GuideFiles.isRecent).
  */
-data class GuideRun(val only: Long? = null, val outOfDate: Boolean = false, val newChannels: Boolean = false)
+data class GuideRun(
+    val only: Long? = null,
+    val outOfDate: Boolean = false,
+    val newChannels: Boolean = false,
+    val skipRecent: Boolean = false
+)
 
 /**
  * What a guide update's downloads found: the guides downloaded anew, and how much matching that calls for. [update] is
@@ -97,6 +103,15 @@ data class GuideTimes(
     val programmes: Long? = null,
     val saving: Long? = null,
 )
+
+/** This channel of guide [sourceId], to store. */
+private fun XmltvChannel.entity(sourceId: Long): EpgChannelEntity {
+    val name = names.firstOrNull() ?: id
+    return EpgChannelEntity(sourceId, id, name, ChannelNames.normalize(name))
+}
+
+/** What a read of a guide's programmes found: channels listed after programmes (see addLateChannels), and how long it wrote. */
+private class Imported(val late: List<EpgChannelEntity>, val savingMs: Long = 0)
 
 /**
  * TV guide data: XMLTV sources, which guide channel each playlist channel uses, and programme lookups.
@@ -241,7 +256,7 @@ class EpgRepository(
                 }
             }
         }
-        if (on && !wasUsed) files.meta(source.id).delete() // no "not changed" from the server: its programmes went
+        if (on && !wasUsed) files.forget(source.id) // no "not changed" from the server: its programmes went
         releaseMatcher()
         changed()
         // Not a provider's own guide: its address holds the login, and each TV adds its own.
@@ -355,11 +370,11 @@ class EpgRepository(
                 when {
                     only != null -> it.id == only
                     outOfDate -> isOutOfDate(it) || endsSoon(it)
-                    else -> true
+                    else -> !(wanted.skipRecent && files.isRecent(it, clock()))
                 }
         }
         // Once after the matching rules change, every channel is matched again (not those the user chose).
-        val stale = playlistIds.filterNot { matchRulesFile(it).exists() }
+        val stale = playlistIds.filterNot { files.matchRules(it).exists() }
         val update = !outOfDate || due.isNotEmpty() || stale.isNotEmpty()
         // Without an update, only new channels are matched (see newChannels), if there are any.
         if (!update &&
@@ -377,12 +392,9 @@ class EpgRepository(
             GuideDownloads(it.fresh, if (stale.isEmpty()) it.scope else MatchScope.ALL, update)
         }
         matchAndLoad(playlistIds, sources, downloads, errors, onProgress)
-        stale.forEach { matchRulesFile(it).apply { parentFile?.mkdirs() }.writeText("") }
+        stale.forEach { files.matchRules(it).apply { parentFile?.mkdirs() }.writeText("") }
         errors
     }
-
-    /** Present once [playlistId]'s channels were matched with today's rules ([MATCH_RULES]). */
-    private fun matchRulesFile(playlistId: Long) = File(cacheDir, "epg/$MATCH_RULES_PREFIX$playlistId")
 
     /**
      * Matches [playlistIds]' channels to [sources] (the [downloads]' scope says which channels), then loads the
@@ -406,6 +418,8 @@ class EpgRepository(
         val fresh = downloads.fresh
         val mappedBefore = sources.filterNot { readInFull(it, it.id in fresh) }
             .associate { it.id to epg.mappedXmlIds(it.id).toHashSet() }
+        // Not marked as read until all is done: if this stops part-way, the next update downloads the guides again.
+        val readBefore = files.takeReadTimes(sources)
         onProgress(GuideStep.Matching())
         val matchingMs = measureTimeMillis { playlistIds.forEach { autoMatch(it, downloads.scope, onProgress) } }
         if (downloads.update) sources.forEach { s -> time(s.id) { it.copy(matching = matchingMs) } }
@@ -423,6 +437,8 @@ class EpgRepository(
             result.getOrNull()?.takeIf { it.isNotEmpty() }?.let { id to it }
         }.toMap()
         if (late.isNotEmpty()) addLateChannels(late, playlistIds, onProgress)
+        val readWell = read.filter { (id, result) -> result.isSuccess && id !in late }.mapTo(HashSet()) { it.first }
+        files.setReadTimes(sources.filter { it.id in readWell }, readBefore + fresh.associateWith { clock() })
         epg.pruneProgrammes(clock() - KEEP_PAST_MS, clock(), MAX_CATCHUP_DAYS)
         synchronized(noProgrammes) { noProgrammes.clear() }
         changed()
@@ -583,6 +599,8 @@ class EpgRepository(
             time(s.id) { it.copy(download = downloaded - started) }
             if (tags == null) {
                 askedAt[s.id] = clock()
+                // (Not after an update that stopped before the programmes were read.)
+                if (files.readAt(s) != null) files.setReadAt(s, clock())
                 return@runCatching null
             }
             // Shown while it waits for another guide's read too: otherwise its full download bar looks stuck.
@@ -836,15 +854,13 @@ class EpgRepository(
 
     /** Deletes cached guide files whose source no longer exists. */
     suspend fun deleteOrphanFiles() = withContext(Dispatchers.IO) {
-        val valid = epg.allSourceIds().flatMap { listOf(files.source(it).name, files.interleaved(it).name, files.meta(it).name) }.toSet()
-        File(cacheDir, "epg").listFiles()?.filter { it.name !in valid && !it.name.startsWith(MATCH_RULES_PREFIX) }
-            ?.forEach { it.delete() }
+        files.deleteOthers(epg.allSourceIds())
     }
 
     /** After the sources were replaced wholesale (restoring a backup): their downloaded files and matcher are stale. */
     suspend fun forgetDownloads() = withContext(Dispatchers.IO) {
         releaseMatcher()
-        File(cacheDir, "epg").listFiles()?.forEach { it.delete() }
+        files.deleteAll()
         changed()
     }
 
@@ -859,8 +875,7 @@ class EpgRepository(
         val rows = ArrayList<EpgChannelEntity>()
         files.open(s.id).use { input ->
             val onChannel: suspend (XmltvChannel) -> Unit = { c ->
-                val name = c.names.firstOrNull() ?: c.id
-                rows += EpgChannelEntity(s.id, c.id, name, ChannelNames.normalize(name))
+                rows += c.entity(s.id)
             }
             if (files.interleaved(s.id).exists()) {
                 parser().parse(input, { false }, onChannel) {}
@@ -922,8 +937,7 @@ class EpgRepository(
         val onChannel: (suspend (XmltvChannel) -> Unit)? = known?.let {
             { c ->
                 if (c.id !in known) {
-                    val name = c.names.firstOrNull() ?: c.id
-                    late += EpgChannelEntity(sourceId, c.id, name, ChannelNames.normalize(name))
+                    late += c.entity(sourceId)
                 }
             }
         }
@@ -970,9 +984,6 @@ class EpgRepository(
         }
         return Imported(late, savingMs)
     }
-
-    /** What [importProgrammes] found: channels listed after programmes (see addLateChannels), and how long it wrote. */
-    private class Imported(val late: List<EpgChannelEntity>, val savingMs: Long = 0)
 
     private companion object {
         const val BATCH = 1000
