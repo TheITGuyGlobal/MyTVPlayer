@@ -109,6 +109,8 @@ data class Settings(
     val warnProxy: Boolean = false,
     /** Download in the options of films and episodes (see Downloads); off by default (the owner, 2026-11-22). */
     val downloads: Boolean = false,
+    /** Writes what the app does to a file that the user can send (see DebugLog); off by default (the owner, 2026-12-31). */
+    val debugLogs: Boolean = false,
     /** Continue watching and the favourite channels on the TV's home screen (see LauncherSync), the owner 2026-11-14. */
     val launcherRows: Boolean = false,
     /** The row of new episodes on Home (see NewEpisodesCheck): shown, its most series, and when one goes (days; 0: never). */
@@ -162,6 +164,7 @@ class SettingsRepository(private val context: Context) {
         val warnVpnNoProxy = booleanPreferencesKey("warn_vpn_only_without_proxy")
         val warnProxy = booleanPreferencesKey("warn_proxy")
         val downloads = booleanPreferencesKey("downloads")
+        val debugLogs = booleanPreferencesKey("debug_logs")
         val launcherRows = booleanPreferencesKey("launcher_rows")
         val newEpisodes = booleanPreferencesKey("new_episodes")
         val newEpisodesMost = intPreferencesKey("new_episodes_most")
@@ -288,6 +291,7 @@ class SettingsRepository(private val context: Context) {
             warnVpnOnlyWithoutProxy = valueOr(K.warnVpnNoProxy, d.warnVpnOnlyWithoutProxy),
             warnProxy = valueOr(K.warnProxy, d.warnProxy),
             downloads = valueOr(K.downloads, d.downloads),
+            debugLogs = valueOr(K.debugLogs, d.debugLogs),
             launcherRows = valueOr(K.launcherRows, d.launcherRows),
             newEpisodes = valueOr(K.newEpisodes, d.newEpisodes),
             newEpisodesMost = valueOr(K.newEpisodesMost, d.newEpisodesMost),
@@ -338,6 +342,7 @@ class SettingsRepository(private val context: Context) {
             prefs[K.warnVpnNoProxy] = s.warnVpnOnlyWithoutProxy
             prefs[K.warnProxy] = s.warnProxy
             prefs[K.downloads] = s.downloads
+            prefs[K.debugLogs] = s.debugLogs
             prefs[K.launcherRows] = s.launcherRows
             prefs[K.newEpisodes] = s.newEpisodes
             prefs[K.newEpisodesMost] = s.newEpisodesMost

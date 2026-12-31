@@ -422,10 +422,11 @@ class EpgRepository(
         val readBefore = files.takeReadTimes(sources)
         onProgress(GuideStep.Matching())
         val matchingMs = measureTimeMillis { playlistIds.forEach { autoMatch(it, downloads.scope, onProgress) } }
+        DebugLog.add { "Guides: matching took $matchingMs ms" }
         if (downloads.update) sources.forEach { s -> time(s.id) { it.copy(matching = matchingMs) } }
         releaseMatcher()
         val reads = programmeReads(true)
-        val progress = RunningParts<Long, GuideStep>(GuideStep::Together, onShow = onProgress)
+        val progress = RunningParts<Long, GuideStep>(GuideStep::Together, log = { "Guide $it: programmes" }, onShow = onProgress)
         // Unchanged but read again in full: counts from now. (Not a guide never read well, nor one that failed.)
         val again = sources.filter { it.id !in mappedBefore && it.id !in fresh && it.lastImportAt != 0L && it.id !in errors }
             .mapTo(HashSet()) { it.id }
@@ -493,7 +494,7 @@ class EpgRepository(
     ): GuideDownloads {
         val slots = Semaphore(PARALLEL_DOWNLOADS)
         val channelReads = Mutex()
-        val progress = RunningParts<Long, GuideStep>(GuideStep::Together, onShow = onProgress)
+        val progress = RunningParts<Long, GuideStep>(GuideStep::Together, log = { "Guide $it: get" }, onShow = onProgress)
         // The proxy of each guide: a provider's guide goes through its playlist's proxy, if it has one.
         val proxyOf = sources.associate { s -> s.id to s.playlistId?.let { db.playlists().get(it) }?.proxy }
         val results = coroutineScope {
@@ -608,7 +609,7 @@ class EpgRepository(
             channelReads.withLock {
                 val read = System.currentTimeMillis()
                 // The tags only once the file has read well: a bad copy is fetched again next time, not kept as unchanged.
-                importChannels(s).also {
+                DebugLog.step({ "Guide ${s.id}: channels" }) { importChannels(s) }.also {
                     files.meta(s.id).writeText(tags)
                     time(s.id) { t -> t.copy(channels = System.currentTimeMillis() - read) }
                 }

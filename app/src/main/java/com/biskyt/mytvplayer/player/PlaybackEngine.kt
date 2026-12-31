@@ -52,6 +52,7 @@ import com.biskyt.mytvplayer.core.player.SubtitlePolicy
 import com.biskyt.mytvplayer.core.player.TextTrack
 import com.biskyt.mytvplayer.core.player.TsTimes
 import com.biskyt.mytvplayer.data.BufferSize
+import com.biskyt.mytvplayer.data.DebugLog
 import com.biskyt.mytvplayer.data.Settings
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -356,7 +357,17 @@ class PlaybackEngine(
         checking = false
     }
 
+    private fun logFailure(e: PlaybackException) = DebugLog.add {
+        val code = when (e.errorCode) {
+            ERROR_CODE_STALLED -> "STALLED"
+            ERROR_CODE_FROZEN -> "FROZEN"
+            else -> e.errorCodeName
+        }
+        "PLAYBACK FAILED: $code, ${DebugLog.causes(e)}"
+    }
+
     private fun stalled(e: PlaybackException) {
+        logFailure(e)
         player.stop()
         reconnects.failed(quietBeforeMs = if (started) stalls.rebufferMs else stalls.startMs)
         onStalled(e)
@@ -414,7 +425,10 @@ class PlaybackEngine(
                 keepChecking()
             }
 
-            override fun onPlayerError(error: PlaybackException) = reconnects.failed(quietBeforeMs = 0)
+            override fun onPlayerError(error: PlaybackException) {
+                logFailure(error)
+                reconnects.failed(quietBeforeMs = 0)
+            }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = keepChecking()
 

@@ -115,7 +115,7 @@ class XtreamLists(
             }
             files += file
             val out = withContext(Dispatchers.IO) { ListFile(file) }
-            val crc = out.use { client.download(list, category, it) }
+            val crc = DebugLog.step({ "$list: download" }) { out.use { client.download(list, category, it) } }
             "$category:$crc:${out.bytes}"
         }
     }

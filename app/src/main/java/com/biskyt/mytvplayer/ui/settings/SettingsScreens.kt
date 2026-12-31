@@ -50,6 +50,7 @@ import com.biskyt.mytvplayer.core.player.SubtitleMode
 import com.biskyt.mytvplayer.core.ui.AccentPalette
 import com.biskyt.mytvplayer.core.ui.BackdropLevel
 import com.biskyt.mytvplayer.data.BufferSize
+import com.biskyt.mytvplayer.data.DebugLog
 import com.biskyt.mytvplayer.data.LayoutMode
 import com.biskyt.mytvplayer.data.PicturePlace
 import com.biskyt.mytvplayer.data.RadioMode
@@ -419,6 +420,14 @@ fun MiscSettingsScreen() {
             SettingRow(stringResource(R.string.settings_last_update), stringResource(R.string.settings_last_update_help), {
                 nav.push(Screen.LastUpdate)
             })
+        }
+        item {
+            val context = LocalContext.current
+            SettingRow(
+                stringResource(R.string.settings_debug_logs),
+                stringResource(R.string.settings_debug_logs_help, remember { DebugLog.path(context) }),
+                { vm.update { it.copy(debugLogs = !it.debugLogs) } }
+            ) { Toggle(s.debugLogs) }
         }
     }
 }

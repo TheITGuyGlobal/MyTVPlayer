@@ -334,4 +334,6 @@
     <string name="settings_home_network_other">Você está em outra rede agora. Selecione isto para torná-la sua rede de casa.</string>
     <string name="settings_home_network_none">Você não está em uma rede Wi-Fi ou a cabo agora.</string>
     <string name="settings_home_network_unset">Ainda não definida: os proxies são sempre usados. Selecione isto quando estiver em casa.</string>
+    <string name="settings_debug_logs">Logs de depuração</string>
+    <string name="settings_debug_logs_help">Salva travamentos, etapas lentas e erros em %1$s quando você sai do app. Não contém logins, títulos nem nomes de canais.</string>
 </resources>

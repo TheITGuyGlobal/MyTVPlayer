@@ -7,11 +7,12 @@ import kotlinx.coroutines.isActive
  * The last state of each part of some work that runs now (for example, guides that download at the same time), in the
  * order they started, or in the order of their keys with [order]. [onShow] gets the state alone when one part runs, or
  * all of them through [together] when several run. When a part ends, the others show again. A cancelled part shows
- * nothing more: the work has stopped.
+ * nothing more: the work has stopped. The debug log names each part with [log] (see DebugLog).
  */
 internal class RunningParts<K, S : Any>(
     private val together: (List<S>) -> S,
     private val order: Comparator<in K>? = null,
+    private val log: (K) -> String = { it.toString() },
     private val onShow: (S) -> Unit
 ) {
     private val running = LinkedHashMap<K, S?>()
@@ -20,10 +21,12 @@ internal class RunningParts<K, S : Any>(
     suspend fun <T> run(key: K, block: suspend (show: (S) -> Unit) -> T): T {
         synchronized(running) { running[key] = null }
         try {
-            return block { state ->
-                synchronized(running) {
-                    running[key] = state
-                    show()
+            return DebugLog.step({ log(key) }) {
+                block { state ->
+                    synchronized(running) {
+                        running[key] = state
+                        show()
+                    }
                 }
             }
         } finally {

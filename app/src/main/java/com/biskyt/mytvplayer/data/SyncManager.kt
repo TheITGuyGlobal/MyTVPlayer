@@ -419,7 +419,7 @@ class SyncManager(
             before.joinAll()
             if (settings.current().activePlaylistId != p.id) return@launch
             try {
-                newEpisodes(p)
+                DebugLog.step({ "New episodes" }) { newEpisodes(p) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -458,7 +458,7 @@ class SyncManager(
     private suspend fun <T> attempt(@StringRes failure: Int, block: suspend () -> T): Result<T> = mutex.withLock {
         try {
             // At a lower priority than playback and the screens (see UpdatePriority).
-            Result.success(withContext(UpdatePriority) { block() }.also { _state.value = SyncState.Idle })
+            Result.success(withContext(UpdatePriority) { DebugLog.step({ "Update" }) { block() } }.also { _state.value = SyncState.Idle })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

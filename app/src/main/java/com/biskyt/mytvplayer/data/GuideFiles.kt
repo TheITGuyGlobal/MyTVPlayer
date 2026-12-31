@@ -27,7 +27,10 @@ internal class GuideFiles(private val cacheDir: File) {
      * the server packs on the way is saved as it came. Without this, OkHttp unpacked it, with no size, and it was
      * packed again here.
      */
-    fun download(s: EpgSourceEntity, client: OkHttpClient, onProgress: (Int) -> Unit): String? {
+    fun download(s: EpgSourceEntity, client: OkHttpClient, onProgress: (Int) -> Unit): String? =
+        DebugLog.step({ "Guide ${s.id}: download" }) { fetch(s, client, onProgress) }
+
+    private fun fetch(s: EpgSourceEntity, client: OkHttpClient, onProgress: (Int) -> Unit): String? {
         val target = source(s.id)
         target.parentFile?.mkdirs()
         val tmp = File(target.path + ".part")
