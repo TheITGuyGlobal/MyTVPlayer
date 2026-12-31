@@ -4,12 +4,12 @@ import com.biskyt.mytvplayer.core.xtream.XtreamClient
 import com.biskyt.mytvplayer.core.xtream.XtreamList
 import com.biskyt.mytvplayer.data.db.ListSumDao
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
 import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -26,8 +26,9 @@ import kotlinx.coroutines.withContext
  * list takes the time of both, one after the other. This is necessary: the checksum must include the whole list before
  * the app can decide to read it.
  *
- * The files of a list need free space: some panels send the whole list for each category asked for, and films and
- * series refresh at the same time. When the cache has less than [RESERVE_BYTES] free, or a file cannot be written, the
+ * The files are packed, and written in steps, so that the storage has time for the rest of the app (see PacedFile).
+ * They need free space: some panels send the whole list for each category asked for, and films and series refresh at the
+ * same time. When the cache has less than [RESERVE_BYTES] free, or a file cannot be written, the
  * refresh reads each list as it downloads, with no file. That refresh reads every list and saves no key.
  */
 class XtreamLists(
@@ -86,7 +87,9 @@ class XtreamLists(
             if (sums.key(playlistId, type) == key) return null
             // Before the first row is written: if this refresh stops part way, the old key must not match a later list.
             sums.forget(playlistId, type)
-            files.forEach { file -> withContext(Dispatchers.IO) { file.inputStream().buffered().use { read(it, readIncluded) } } }
+            files.forEach { file ->
+                withContext(Dispatchers.IO) { GZIPInputStream(file.inputStream(), 64 * 1024).use { read(it, readIncluded) } }
+            }
             return ListKey(key, included)
         } finally {
             deleteAll(files)
@@ -108,7 +111,7 @@ class XtreamLists(
         return categories.map { category ->
             val file = withContext(Dispatchers.IO) {
                 if (freeSpace(workDir) < RESERVE_BYTES) throw NoSpace(null)
-                disk { File.createTempFile("list", ".json", workDir) }
+                disk { File.createTempFile("list", ".json.gz", workDir) }
             }
             files += file
             val out = withContext(Dispatchers.IO) { ListFile(file) }
@@ -167,11 +170,12 @@ class XtreamLists(
     class ListKey(val value: Long?, val included: Set<String>)
 
     /**
-     * A list file. It counts the [bytes] written. A failed write, or less than [RESERVE_BYTES] free, throws [NoSpace], so
-     * that a disk failure is not taken for a network failure.
+     * A list file, packed. It counts the [bytes] of the list, before they are packed. A failed write, or less than
+     * [RESERVE_BYTES] free, throws [NoSpace], so that a disk failure is not taken for a network failure.
      */
     private inner class ListFile(file: File) : OutputStream() {
-        private val out = disk { FileOutputStream(file) }
+        private val file = disk { PacedFile(file) }
+        private val out = fastGzip(this.file)
         var bytes = 0L
             private set
         private var checkedAt = 0L
@@ -187,7 +191,8 @@ class XtreamLists(
             bytes += len
         }
 
-        override fun close() = disk { out.close() }
+        // The file closes also when the packing cannot write its end (a full storage), so that its space is given back.
+        override fun close() = disk { file.use { out.close() } }
     }
 
     /** The cache has too little space for the files of a list, or a file cannot be written. */

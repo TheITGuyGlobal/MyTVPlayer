@@ -7,9 +7,7 @@ import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.util.concurrent.CancellationException
-import java.util.zip.Deflater
 import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -48,15 +46,11 @@ internal class GuideFiles(private val cacheDir: File) {
             val gz = body.startsGzip()
             // A packed file that the server packed again on the way: unpacked once, as OkHttp did.
             val twice = gz && response.header("Content-Encoding").equals("gzip", ignoreCase = true) && body.holdsGzip()
-            tmp.outputStream().use { out ->
+            PacedFile(tmp).use { out ->
                 if (gz) {
                     (if (twice) GZIPInputStream(body, 64 * 1024) else body).copyTo(out)
                 } else {
-                    object : GZIPOutputStream(out, 64 * 1024) {
-                        init {
-                            def.setLevel(Deflater.BEST_SPEED)
-                        }
-                    }.use { body.copyTo(it) }
+                    fastGzip(out).use { body.copyTo(it) }
                 }
             }
             "${s.url}\n${response.header("ETag").orEmpty()}\n${response.header("Last-Modified").orEmpty()}\n"

@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.74.2
+
+- An update holds up the TV much less while its lists and guides download.
+
 ## 1.74.1
 
 - An update of a playlist is faster, because it no longer downloads a TV guide that is less than 2 hours old.
