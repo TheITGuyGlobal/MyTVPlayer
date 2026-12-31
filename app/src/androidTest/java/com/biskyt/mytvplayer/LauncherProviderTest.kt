@@ -40,7 +40,8 @@ class LauncherProviderTest {
     private fun playNext() =
         keys(TvContractCompat.WatchNextPrograms.CONTENT_URI, TvContractCompat.WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID)
 
-    private fun channels() = keys(TvContractCompat.Channels.CONTENT_URI, TvContractCompat.Channels.COLUMN_INTERNAL_PROVIDER_ID)
+    private fun channels(column: String = TvContractCompat.Channels.COLUMN_INTERNAL_PROVIDER_ID) =
+        keys(TvContractCompat.Channels.CONTENT_URI, column)
 
     @Test
     fun the_tv_takes_the_cards_and_clear_takes_them_off() {
@@ -62,13 +63,13 @@ class LauncherProviderTest {
         assertTrue("the launcher's parts are on", launcher.isOn())
         assertEquals(setOf("test:1", "test:2"), playNext().toSet())
         assertEquals(setOf("favourites", "favourite-movies"), channels().toSet())
-        assertEquals("both rows made now", first.channels, first.made)
+        assertEquals("both rows to show", first.channels, first.filled)
 
         // Again, with one card gone: no row made again, and the card taken off.
         val again = launcher.publish(rows.copy(playNext = listOf(film)))
         assertEquals(listOf("test:1"), playNext())
         assertEquals(first.channels, again.channels)
-        assertEquals(emptySet<Long>(), again.made)
+        assertEquals(emptySet<Long>(), again.filled)
 
         // A row no longer given (nothing in it now): that row goes, the other and Play Next stay.
         val fewer = launcher.publish(rows.copy(playNext = listOf(film), channels = listOf(movies)))
@@ -76,6 +77,19 @@ class LauncherProviderTest {
         assertEquals(1, fewer.channels.size)
         assertTrue("the movies' row kept", fewer.channels.single() in first.channels)
         assertEquals(listOf("test:1"), playNext())
+
+        // A row with no cards is there, but not to show until its first card. It stays the same row.
+        val empty = launcher.publish(LauncherRows(emptyList(), listOf(channels.copy(cards = emptyList()))))
+        assertEquals(listOf("favourites"), channels())
+        assertEquals(emptySet<Long>(), empty.filled)
+        val id = channels(BaseColumns._ID)
+        val filled = launcher.publish(LauncherRows(listOf(film), listOf(channels)))
+        assertEquals("the same row", id, channels(BaseColumns._ID))
+        assertEquals(id.map { it.toLong() }.toSet(), filled.filled)
+        // The TV was asked about it: not again, also after it was empty.
+        with(TvLauncher.Companion) { context.noteAsked(id.single().toLong()) }
+        launcher.publish(LauncherRows(emptyList(), listOf(channels.copy(cards = emptyList()))))
+        assertEquals(emptySet<Long>(), launcher.publish(LauncherRows(listOf(film), listOf(channels))).filled)
 
         launcher.clear()
         assertEquals(emptyList<String>(), playNext())

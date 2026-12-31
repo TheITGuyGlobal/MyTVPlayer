@@ -326,6 +326,11 @@ These are built in already. Keep them when changing the areas they cover.
   (`ProgrammeBatch.MOST_READS`, the largest first) when no player is open (`PlaybackEngine.openCount`) and the
   device can update movies with the channels (`UpdatesTogether`). Otherwise it reads one at a time. The two reads
   share the memory for their write batches (`ProgrammeBatch.reads`). This is decided once, before the reads start.
+- **A guide downloaded in the last 2 hours is not downloaded again** by an update of the whole playlist (1.74.1, the
+  owner, 2026-12-31; `GuideRun.skipRecent`, `GuideFiles.isRecent`). The guide's own update always downloads it. The time of the
+  download is kept only once the programmes were read to the end, so a stopped or failed update downloads it again. Measured
+  on the owner's phone: the lists were ready after about 3 s of 9, and the provider's guide took the rest. The app packs
+  that guide as it arrives, so the server sends it unpacked (about 80 MB).
 - **Guides do not wait for movies and series** (the owner, 2026-12-06): when the app opens, the guides that are out of
   date update straight after the channels, in the same refresh as movies and series (`SyncManager.Guides`). They
   update also when the channels fail, as they can come from another server.
@@ -541,7 +546,8 @@ These are built in already. Keep them when changing the areas they cover.
     A series that leaves the watch list is forgotten at once (`NewEpisodeDao.unfollow`). Another TV that gets the series
     from the sync later has the time of the last change there, a move too (`ChoiceLog`), so it can show fewer.
   - The row has each series once, with its most recent episode not watched. The launcher's row has the same cards, and
-    never a restricted series.
+    never a restricted series. That row stays on the TV's home screen when it is empty (1.74.1, the owner, 2026-12-31), so
+    that MyTVLauncher (1.5.2) can list it, and the user's choice of it is kept: a row made again is a new one.
   - A finished series comes back to Continue watching with the time when its episode was added, not the time of the
     update, so that each TV writes the same row (`VodRepository.bringBack`). "Remove from Continue watching" deletes the
     series' progress, so it stays off.

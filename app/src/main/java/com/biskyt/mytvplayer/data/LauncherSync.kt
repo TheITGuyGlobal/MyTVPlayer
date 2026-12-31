@@ -82,8 +82,8 @@ class LauncherSync(
     private val launcher: LauncherWriter = TvLauncher(context),
 ) {
     /**
-     * The app's rows (channels) made and not yet shown: the settings list or its Misc page asks the TV to show them (the
-     * TV can ask the user), then takes them out. Kept until then (they can be made while neither is open), unless taken
+     * The app's rows (channels) with their first cards, and not yet shown: the settings list or its Misc page asks the TV to show them (the
+     * TV can ask the user), then takes them out. Kept until then (they can get them while neither is open), unless taken
      * away first.
      */
     val madeChannels = MutableStateFlow<Set<Long>>(emptySet())
@@ -180,7 +180,10 @@ class LauncherSync(
         db.channels().observeLauncherFavourites(pid, LIMIT),
         db.vod().observeLauncherMovieFavourites(pid, LIMIT),
         db.vod().observeLauncherSeriesFavourites(pid, LIMIT),
-        db.newEpisodeCards(pid, settings.settings, launcher = true),
+        combine(
+            db.newEpisodeCards(pid, settings.settings, launcher = true),
+            settings.settings.map { it.newEpisodes }.distinctUntilChanged()
+        ) { cards, on -> cards.takeIf { on } },
     ) { carryOn, channels, movies, series, newEpisodes ->
         Cards(pid, carryOn, channels, movies, series, newEpisodes)
     }.distinctUntilChanged()
@@ -192,14 +195,21 @@ class LauncherSync(
         val channels: List<ChannelEntity>,
         val movies: List<VodCard>,
         val series: List<VodCard>,
-        val newEpisodes: List<NewEpisodeCard>,
+        /** Null while the row is off in Settings. */
+        val newEpisodes: List<NewEpisodeCard>?,
     )
 
-    /** A row with no cards is left out (not an empty one, nor the TV asking to show it). */
+    /**
+     * A row with no cards is left out (not an empty one, nor the TV asking to show it), but not the new episodes' (the
+     * owner, 2026-12-31): it is often empty, and a launcher must know it, so that the user can add it, and so that their
+     * choice stays (a row made again is another one).
+     */
     private fun Cards.rows() = LauncherRows(
         playNext = carryOn.map { it.card() },
         channels = listOfNotNull(
-            row(LauncherTarget.NEW_EPISODES, R.string.home_new_episodes, newEpisodes.map { card(it) }),
+            newEpisodes?.let { cards ->
+                row(LauncherTarget.NEW_EPISODES, R.string.home_new_episodes, cards.map { card(it) }, empty = true)
+            },
             row(LauncherTarget.FAVOURITES, R.string.launcher_favourites, channels.map { it.card() }),
             row(LauncherTarget.FAVOURITE_MOVIES, R.string.home_watch_list_movies, movies.map { card(it, RowCard.Kind.MOVIE) }),
             row(LauncherTarget.FAVOURITE_SERIES, R.string.home_watch_list_series, series.map { card(it, RowCard.Kind.SERIES) }),
@@ -208,10 +218,10 @@ class LauncherSync(
 
     /**
      * A row, keyed by [list], the kind of target its own link opens: the same each time (the favourite channels' row kept
-     * its key, "favourites", from 1.18.0).
+     * its key, "favourites", from 1.18.0). Null with no [cards], unless it can be [empty].
      */
-    private fun Cards.row(list: String, name: Int, cards: List<RowCard>) =
-        cards.takeIf { it.isNotEmpty() }?.let { LauncherChannel(list, appString(name), it, open(LauncherTarget(list, pid))) }
+    private fun Cards.row(list: String, name: Int, cards: List<RowCard>, empty: Boolean = false) =
+        cards.takeIf { empty || it.isNotEmpty() }?.let { LauncherChannel(list, appString(name), it, open(LauncherTarget(list, pid))) }
 
     /** A favourite film's or series' card ([kind] MOVIE or SERIES): its poster, opening its page. */
     private fun Cards.card(v: VodCard, kind: RowCard.Kind): RowCard {
@@ -253,14 +263,14 @@ class LauncherSync(
         RowCard(channelKey(this), shownName, logoUrl, open(LauncherTarget(LauncherTarget.CHANNEL, playlistId, streamId)))
 
     /**
-     * Writes the cards from [cards] (under [writes]), unless they were written last ([again]: also then). The rows made
-     * now are to be shown; one made before and not shown yet that is gone now is not (the TV must not be asked to show it).
+     * Writes the cards from [cards] (under [writes]), unless they were written last ([again]: also then). The rows filled
+     * now are to be shown; one filled before and not shown yet that is gone or empty now is not (the TV must not be asked to show it).
      */
     private fun write(cards: Cards, again: Boolean = false) {
         if (!again && cards == written) return
         val published = launcher.publish(cards.rows())
         written = cards
-        madeChannels.update { (it intersect published.channels) + published.made }
+        madeChannels.update { (it intersect published.channels) + published.filled }
     }
 
     /** One at a time. A TV without the TV provider (a phone), or one that refuses: the app goes on as before (null). */

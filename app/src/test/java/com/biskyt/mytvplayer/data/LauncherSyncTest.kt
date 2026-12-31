@@ -52,21 +52,21 @@ class LauncherSyncTest {
 
         override fun isOn() = on
 
-        /** The rows on the launcher now, by key, as the TV provider keeps them. */
-        private val present = mutableSetOf<String>()
+        /** The rows with cards on the launcher now, by key, as the TV provider keeps them. */
+        private val withCards = mutableSetOf<String>()
 
         override fun publish(rows: LauncherRows): Published {
             on = true
             published += rows
-            val keys = rows.channels.map { it.key }
-            val made = keys - present
-            present.retainAll(keys.toSet())
-            present += keys
-            return Published(keys.map(ID::getValue).toSet(), made.map(ID::getValue).toSet())
+            val now = rows.channels.filter { it.cards.isNotEmpty() }.map { it.key }.toSet()
+            val filled = now - withCards
+            withCards.clear()
+            withCards += now
+            return Published(now.map(ID::getValue).toSet(), filled.map(ID::getValue).toSet())
         }
 
         override fun clear() {
-            present.clear()
+            withCards.clear()
             on = false
             cleared++
         }
@@ -103,9 +103,10 @@ class LauncherSyncTest {
     /**
      * A sync made with the rows on already. Not the other way round: DataStore's data flow can miss an update made while
      * a new collector reads its first value. The sync then saw only "off", and wrote nothing (seen on busy runners).
+     * The row of [newEpisodes], which stays when it is empty, is left out where the test is about the other rows.
      */
-    private suspend fun turnedOn(): LauncherSync {
-        c.settings.update { it.copy(launcherRows = true) }
+    private suspend fun turnedOn(newEpisodes: Boolean = false): LauncherSync {
+        c.settings.update { it.copy(launcherRows = true, newEpisodes = newEpisodes) }
         return LauncherSync(app, scope, c.settings, c.db, writer)
     }
 
@@ -220,7 +221,7 @@ class LauncherSyncTest {
     fun `new episodes are the first row, each card opening its series on the episode, never a restricted one`() = runBlocking {
         c.vod.setFavourite(pid, CAT_SERIES, 77, true)
         c.db.newEpisodes().insert(listOf(NewEpisodeEntity(pid, 77, 2, 1, 9003, System.currentTimeMillis())))
-        val sync = turnedOn()
+        val sync = turnedOn(newEpisodes = true)
         eventually("the row") { writer.published.lastOrNull()?.channels.orEmpty().any { it.key == "new-episodes" } }
         val row = writer.published.last().channels.first()
         assertEquals("New episodes", row.name)
@@ -234,7 +235,14 @@ class LauncherSyncTest {
         assertTrue(sync.allows(page!!))
         assertTrue(sync.allows(LauncherSync.target(app, row.open)!!))
 
+        eventually("the row to show") { NEW in sync.madeChannels.value }
         c.parental.setRestricted(pid, CAT_SERIES, "20", true)
+        sync.republish()
+        // Empty, the row stays: the launcher can list it, and keeps the user's choice of it.
+        eventually("an empty row") { writer.published.last().channels.first().run { key == "new-episodes" && cards.isEmpty() } }
+        eventually("an empty row is not asked to show") { NEW !in sync.madeChannels.value }
+        // Off in Settings, it goes.
+        c.settings.update { it.copy(newEpisodes = false) }
         sync.republish()
         eventually("the row taken off") { writer.published.last().channels.none { it.key == "new-episodes" } }
     }

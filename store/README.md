@@ -64,7 +64,7 @@ The text is in `listing/`, for Google Play and the Amazon Appstore:
 | `listing/amazon-bullets.txt` | Amazon product feature bullets, one on each line | 5 bullets |
 | `listing/amazon-keywords.txt` | Amazon keywords, with commas between them | single words |
 
-**Category:** Play: Video Players & Editors. Amazon: the nearest video or TV category that the console offers (for example, Movies & TV).
+**Category:** Play: Video Players & Editors. Amazon: Photos & Video › Video Player. (Amazon refused "Movies & TV - On-Demand Movie Streaming" on 2026-12-31: the app has no films of its own.)
 
 **Art credit** (add it at the end of the full description if the store has room): see [Graphics](#graphics).
 

@@ -153,7 +153,7 @@ class SyncManager(
 
     /** The guides that an update of a playlist downloads after its channels. */
     enum class Guides {
-        /** Every guide of the playlist. */
+        /** Every guide of the playlist, except those downloaded a short time ago (see GuideRun.skipRecent). */
         ALL,
 
         /** Those out of date, and the channels new since the last update matched to the others as last downloaded. */
@@ -235,8 +235,8 @@ class SyncManager(
             e
         }
         val errors = when (guides) {
-            Guides.ALL -> importGuide(listOf(playlistId))
-            Guides.OUT_OF_DATE -> importGuide(listOf(playlistId), outOfDate = true, newChannels = true)
+            Guides.ALL -> importGuide(listOf(playlistId), GuideRun(skipRecent = true))
+            Guides.OUT_OF_DATE -> importGuide(listOf(playlistId), GuideRun(outOfDate = true, newChannels = true))
             Guides.NONE -> emptyMap()
         }
         failure?.let { throw it }
@@ -266,7 +266,7 @@ class SyncManager(
      * downloaded (e.g. one just added); the others are used as last loaded.
      */
     suspend fun updateGuide(only: Long? = null): Result<Map<Long, String>> = attempt(R.string.common_guide_update_failed) {
-        inUse().firstOrNull()?.let { id -> ifInUse(id) { importGuide(listOf(id), only) } }.orEmpty()
+        inUse().firstOrNull()?.let { id -> ifInUse(id) { importGuide(listOf(id), GuideRun(only)) } }.orEmpty()
     }
 
     /**
@@ -275,7 +275,7 @@ class SyncManager(
      */
     suspend fun updateOutOfDateGuides(playlistId: Long, newChannels: Boolean = false): Result<Map<Long, String>> =
         attempt(R.string.common_guide_update_failed) {
-            ifInUse(playlistId) { importGuide(listOf(playlistId), outOfDate = true, newChannels = newChannels) }.orEmpty()
+            ifInUse(playlistId) { importGuide(listOf(playlistId), GuideRun(outOfDate = true, newChannels = newChannels)) }.orEmpty()
         }
 
     /**
@@ -430,12 +430,7 @@ class SyncManager(
         look.invokeOnCompletion { looks -= look }
     }
 
-    private suspend fun importGuide(
-        playlistIds: List<Long>,
-        only: Long? = null,
-        outOfDate: Boolean = false,
-        newChannels: Boolean = false
-    ): Map<Long, String> {
+    private suspend fun importGuide(playlistIds: List<Long>, run: GuideRun): Map<Long, String> {
         // The guides read; none when the update found them all up to date, which leaves the last stats as they were.
         var read: List<Long>? = null
         return measured({ part, _: Map<Long, String>? ->
@@ -444,7 +439,7 @@ class SyncManager(
             if (ids == null) this else copy(guide = part, guides = ids.mapNotNull { id -> epg.times.value[id]?.let { GuideStats(id, it) } })
         }) {
             runPart(Part.GUIDE) { show ->
-                epg.importAll(playlistIds, GuideRun(only, outOfDate, newChannels), onRun = { read = it }) { show(SyncState.Guide(it)) }
+                epg.importAll(playlistIds, run, onRun = { read = it }) { show(SyncState.Guide(it)) }
             }
         }
     }

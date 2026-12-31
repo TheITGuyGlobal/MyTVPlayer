@@ -48,13 +48,16 @@ class TvLauncher(private val context: Context) : LauncherWriter {
     /** What each of the app's rows in the TV provider holds, as written last (by its address): not written again. */
     private val written = mutableMapOf<Uri, ContentValues>()
 
-    /** The app's rows made and not yet returned as made (a write that failed after making one returns it next time). */
-    private val made = mutableSetOf<Long>()
+    /**
+     * The app's rows given cards while they had none, never asked about (see [ASKED]) and not yet returned (a write that
+     * failed returns them next time).
+     */
+    private val filled = mutableSetOf<Long>()
 
     override fun isOn() = context.packageManager.getComponentEnabledSetting(ComponentName(context, LauncherImageProvider::class.java)) ==
         PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
-    /** (The app can ask the TV to show the rows made now: see [askToShow].) One write at a time. */
+    /** (The app can ask the TV to show the rows filled now: see [askToShow].) One write at a time. */
     @Synchronized
     override fun publish(rows: LauncherRows): Published {
         if (!HOME_ROWS) return Published(emptySet(), emptySet())
@@ -74,12 +77,14 @@ class TvLauncher(private val context: Context) : LauncherWriter {
         // Looked up each time: a launcher can delete them (its data cleared), and then asks for the cards again.
         val own = ownChannels()
         val wanted = rows.channels.map { it.key }.toSet()
-        dropChannels(own.filterKeys { it !in wanted }.values)
-        val ids = rows.channels.map { channel ->
-            val id = own[channel.key]?.also { put(TvContractCompat.buildChannelUri(it), channel.values()) } ?: makeChannel(channel)
+        dropChannels(own.filterKeys { it !in wanted }.values.map { it.id })
+        val ids = rows.channels.associateWith { channel ->
+            val row = own[channel.key]?.also { put(TvContractCompat.buildChannelUri(it.id), channel.values()) }
+            val id = row?.id ?: makeChannel(channel)
             // The launcher puts the heaviest first: the app's own order.
             val weight = channel.cards.withIndex().associate { (i, card) -> card.key to channel.cards.size - i }
             val stored = stored(TvContractCompat.buildPreviewProgramsUriForChannel(id), PREVIEW)
+            if (stored.isEmpty() && channel.cards.isNotEmpty() && row?.asked != true) filled += id
             write(
                 plan(stored, channel.cards, {
                     it.key
@@ -90,8 +95,9 @@ class TvLauncher(private val context: Context) : LauncherWriter {
                 it.values(id, weight.getValue(it.key), pictures)
             }
             id
-        }.toSet()
-        return Published(ids, (made intersect ids).also { made.clear() })
+        }
+        val withCards = ids.filterKeys { it.cards.isNotEmpty() }.values.toSet()
+        return Published(withCards, (filled intersect withCards).also { filled.clear() })
     }
 
     /** Its pictures are no longer served either, and the parts the launcher calls are off again. */
@@ -101,7 +107,7 @@ class TvLauncher(private val context: Context) : LauncherWriter {
         stored(TvContractCompat.WatchNextPrograms.CONTENT_URI, WATCH_NEXT).forEach {
             resolver.delete(TvContractCompat.buildWatchNextProgramUri(it.id), null, null)
         }
-        dropChannels(ownChannels().values)
+        dropChannels(ownChannels().values.map { it.id })
         written.clear()
         LauncherImages.clear(context)
         setEnabled(false)
@@ -130,7 +136,6 @@ class TvLauncher(private val context: Context) : LauncherWriter {
         val uri = resolver.insert(TvContractCompat.Channels.CONTENT_URI, values) ?: error("The TV provider did not make the channel")
         written[uri] = values
         val id = ContentUris.parseId(uri)
-        made += id
         runCatching {
             ChannelLogoUtils.storeChannelLogo(context, id, context.packageManager.getApplicationIcon(context.packageName).toBitmap())
         }
@@ -148,18 +153,18 @@ class TvLauncher(private val context: Context) : LauncherWriter {
      * The app's rows on the launcher, by key (the provider gives each app only its own). A second row with a key (left by
      * a write that failed) is taken away.
      */
-    private fun ownChannels(): Map<String, Long> {
+    private fun ownChannels(): Map<String, OwnRow> {
         val rows = resolver.query(
             TvContractCompat.Channels.CONTENT_URI,
-            arrayOf(BaseColumns._ID, TvContractCompat.Channels.COLUMN_INTERNAL_PROVIDER_ID),
+            arrayOf(BaseColumns._ID, TvContractCompat.Channels.COLUMN_INTERNAL_PROVIDER_ID, ASKED),
             null,
             null,
             null
         )?.use { c ->
-            buildList { while (c.moveToNext()) add(c.getString(1).orEmpty() to c.getLong(0)) }
+            buildList { while (c.moveToNext()) add(c.getString(1).orEmpty() to OwnRow(c.getLong(0), c.getInt(2) == 1)) }
         }.orEmpty()
-        val own = rows.groupBy({ it.first }, { it.second }).mapValues { it.value.min() }
-        dropChannels(rows.map { it.second } - own.values.toSet())
+        val own = rows.groupBy({ it.first }, { it.second }).mapValues { row -> row.value.minBy { it.id } }
+        dropChannels((rows.map { it.second } - own.values.toSet()).map { it.id })
         return own
     }
 
@@ -177,6 +182,9 @@ class TvLauncher(private val context: Context) : LauncherWriter {
         }.orEmpty()
     }
 
+    /** One of the app's rows in the TV provider, and whether the TV was asked to show it. */
+    private data class OwnRow(val id: Long, val asked: Boolean)
+
     /** A table's columns: the app's key, whether the user left it on, and when it was watched (none for a channel card). */
     private class Columns(val key: String, val browsable: String, val watchedAt: String?)
 
@@ -185,6 +193,9 @@ class TvLauncher(private val context: Context) : LauncherWriter {
     companion object {
         /** Whether the TV can have the app's rows and Play Next at all: Android 8.0 or later (not Fire OS 6). */
         val HOME_ROWS = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+
+        /** The app's own mark on its row: 1 once the TV was asked to show it. A row that the user then hides stays hidden. */
+        private const val ASKED = TvContractCompat.Channels.COLUMN_INTERNAL_PROVIDER_FLAG1
 
         private val WATCH_NEXT = Columns(
             TvContractCompat.WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID,
@@ -201,12 +212,14 @@ class TvLauncher(private val context: Context) : LauncherWriter {
         /**
          * Asks the TV to show the app's rows [channelIds] (those not shown yet) on its home screen, from [activity]. The TV
          * shows the first row an app asks for without a question, so that one while none is shown; it asks the user about
-         * the others, through its dialog where the launcher has one (else as for the first).
+         * the others, through its dialog where the launcher has one (else as for the first). Each row is asked about once
+         * (see [ASKED]), also one that is empty for a time.
          */
         suspend fun askToShow(activity: Activity, channelIds: Collection<Long>) {
             // Read in the background (the TV provider can be slow), and asked from the main thread.
             val dialog = Intent(TvContractCompat.ACTION_REQUEST_CHANNEL_BROWSABLE)
             val (shown, hasDialog) = withContext(Dispatchers.IO) {
+                channelIds.forEach { id -> runCatching { activity.noteAsked(id) } }
                 runCatching { activity.shownChannels() }.getOrDefault(emptyMap()) to
                     (dialog.resolveActivity(activity.packageManager) != null)
             }
@@ -223,6 +236,11 @@ class TvLauncher(private val context: Context) : LauncherWriter {
                 }
                 first = false
             }
+        }
+
+        internal fun Context.noteAsked(id: Long) {
+            val asked = ContentValues().apply { put(ASKED, 1) }
+            contentResolver.update(TvContractCompat.buildChannelUri(id), asked, null, null)
         }
 
         /** Whether each of the app's rows is on the home screen (the user can hide one), by id. */

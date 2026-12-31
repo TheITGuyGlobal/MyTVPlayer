@@ -171,8 +171,8 @@ private fun hasHomeRows(): Boolean {
 }
 
 /**
- * Asks the TV to show each of the app's rows on its home screen, the first time it is made (the TV can ask the user).
- * Both the main settings list and the Misc page do this, because a row can be made after the user leaves Misc.
+ * Asks the TV to show each of the app's rows on its home screen, once it has cards (the TV can ask the user).
+ * Both the main settings list and the Misc page do this, because that can be after the user leaves Misc.
  */
 @Composable
 private fun AskToShowLauncherRows(homeRows: Boolean) {
