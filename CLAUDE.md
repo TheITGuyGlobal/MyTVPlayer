@@ -525,6 +525,27 @@ These are built in already. Keep them when changing the areas they cover.
   beside it), so the TV keeps a box changed there since; a box emptied on the phone empties the form's. What the page sends only fills in
   the form: the user checks it and saves on the TV (`PlaylistPhone.kt`). The TMDB key's page stays empty, and ignores a
   blank key. Tests serve the page on the loopback address (`AppContainer.phoneAddress`).
+- **Watch list and new episodes** (1.74.0, the owner, 2026-12-30 and 31; issue 287):
+  - "Watch list" is the name shown for film and series favourites (`ui/common/WatchList.kt`). Channels keep
+    "Favourites". The code, the saved data, the backup and the sync still say "favourite" for both. MyPlexPlayer keeps
+    "Favourites".
+  - `NewEpisodesCheck` runs after each update of the films and series (`SyncManager.lookForNewEpisodes`), with no schedule
+    of its own. It is a job apart from the update: a look cut short must not make the stored lists due again. It looks only at the watch list's series whose `last_modified` changed (one request each, at most 30 in
+    an update, one at a time through `ServerSlots`), and once at a series added to the list. A failed request changes
+    nothing, and no error shows. With both settings off, it does nothing. An M3U playlist costs no request.
+  - An episode is new when its `added` time **and** its place are after the last known ones (core's `NewEpisodes`): a
+    provider that uploads old episodes again gives them new times. Measured at the owner's two providers: 44 of 50
+    series had `last_modified` within 60 s of their newest episode, and none had it earlier.
+  - Nothing added before the device got 1.74.0 is new (`SettingsRepository.newEpisodesSince`, not in a backup), nor
+    anything added before the user put the series in the watch list (`vod_favourite.addedAt`, which a re-match keeps).
+    A series that leaves the watch list is forgotten at once (`NewEpisodeDao.unfollow`). Another TV that gets the series
+    from the sync later has the time of the last change there, a move too (`ChoiceLog`), so it can show fewer.
+  - The row has each series once, with its most recent episode not watched. The launcher's row has the same cards, and
+    never a restricted series.
+  - A finished series comes back to Continue watching with the time when its episode was added, not the time of the
+    update, so that each TV writes the same row (`VodRepository.bringBack`). "Remove from Continue watching" deletes the
+    series' progress, so it stays off.
+  - The provider's details do not say whether a series has ended: every series in the watch list is followed.
 - **Search** (1.65.0, the owner, 2026-12-23; `data/SearchRepository.kt`):
   - Each kind (channels, series, movies, TV programmes) shows 30 results (`SearchLimits.STEP`). A kind with more has
     "More results" after its last one, which shows 30 more. The first new result then takes the focus.

@@ -104,11 +104,11 @@ class ChannelRepository(
     fun observeHidden(playlistId: Long) = channels.observeHidden(playlistId)
 
     /** A new favourite goes at the end of the user's order. */
-    suspend fun setFavourite(playlistId: Long, streamId: Long, favourite: Boolean) {
+    suspend fun setFavourite(playlistId: Long, streamId: Long, favourite: Boolean, at: Long = clock()) {
         val position = if (favourite) {
             db.withTransaction {
                 (favourites.lastPosition(playlistId) + 1).also {
-                    favourites.add(FavouriteEntity(playlistId, streamId, clock(), it))
+                    favourites.add(FavouriteEntity(playlistId, streamId, at, it))
                     // Its name as it is now, to find it again if the ids change (see PlaylistCopy.rematch).
                     favourites.fillSavedNames(playlistId)
                 }

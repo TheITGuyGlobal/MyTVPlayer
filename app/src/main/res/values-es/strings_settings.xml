@@ -11,7 +11,7 @@
     <string name="settings_appearance_title">Apariencia</string>
     <string name="settings_appearance_help">Color de acento y tamaño del texto</string>
     <string name="settings_misc_title">Varios</string>
-    <string name="settings_misc_help">Emisoras de radio, descargas, pantalla de inicio del televisor, avisos de red</string>
+    <string name="settings_misc_help">Emisoras de radio, descargas, episodios nuevos, pantalla de inicio del televisor, avisos de red</string>
     <string name="settings_layout">Diseño</string>
     <string name="settings_layout_help">TV para un mando, móvil y tableta para una pantalla táctil</string>
     <string name="settings_layout_help_tv">Un televisor solo tiene el diseño de TV: un mando no puede usar el diseño táctil</string>
@@ -102,7 +102,7 @@
     <string name="settings_lib_room">La base de datos de canales, guía y progreso</string>
     <string name="settings_lib_paging">Listas largas de canales</string>
     <string name="settings_lib_work">Actualización de listas y guías en segundo plano</string>
-    <string name="settings_lib_tvprovider">Seguir viendo y favoritos en la pantalla de inicio de la TV</string>
+    <string name="settings_lib_tvprovider">Seguir viendo, favoritos y la lista para ver en la pantalla de inicio de la TV</string>
     <string name="settings_lib_datastore">Configuración</string>
     <string name="settings_lib_coil">Logos de canales y pósteres</string>
     <string name="settings_lib_okhttp">Descargas (con Okio)</string>
@@ -128,7 +128,7 @@
     <string name="settings_backup_failed">Algo salió mal: %1$s</string>
     <string name="settings_backup_choose_file">Elige el archivo de copia de seguridad</string>
     <string name="settings_backup_no_picker">Este dispositivo no tiene forma de elegir un archivo. Abre la copia de seguridad con MyTVPlayer desde una app de administración de archivos como X-plore (Abrir con o Compartir), o instala una y vuelve a intentarlo.</string>
-    <string name="settings_backup_intro">Guarda en un archivo tus listas (con sus datos de acceso), tus preferencias de canales y categorías, favoritos, fuentes de guía de TV y configuración. Cópialo con una app de administración de archivos para guardarlo en otro lugar. El archivo no está cifrado, así que mantenlo en privado.</string>
+    <string name="settings_backup_intro">Guarda en un archivo tus listas (con sus datos de acceso), tus preferencias de canales y categorías, favoritos, tu lista para ver, fuentes de guía de TV y configuración. Cópialo con una app de administración de archivos para guardarlo en otro lugar. El archivo no está cifrado, así que mantenlo en privado.</string>
     <string name="settings_backup_last">Última copia: %1$s</string>
     <string name="settings_backup_none">Aún no hay copias de seguridad en este dispositivo.</string>
     <string name="settings_backup_confirm">Esto reemplaza tus listas y configuración por las de la copia de seguridad. ¿Restaurar?</string>
@@ -227,7 +227,19 @@
     <string name="settings_warn_proxy">Avisar si el proxy no funciona</string>
     <string name="settings_warn_proxy_help">Muestra en la barra superior y junto al reloj del reproductor si el proxy de la lista activa funciona, y la dirección que ve su proveedor a través de él. Para comprobarlo, MyTVPlayer consulta a ipinfo.io (o, si está ocupado, ipwho.is o ipify.org) tu dirección con y sin el proxy cuando cambia la red o el proxy.</string>
     <string name="settings_launcher">Mostrar en la pantalla de inicio de la TV</string>
-    <string name="settings_launcher_help">Seguir viendo en la fila «Siguiente» de la pantalla de inicio, y tus canales, películas y series favoritos en filas propias. Los títulos y canales restringidos nunca aparecen allí.</string>
+    <string name="settings_launcher_help">Seguir viendo en la fila «Siguiente» de la pantalla de inicio, y los episodios nuevos, tus canales favoritos y tu lista para ver en filas propias. Los títulos y canales restringidos nunca aparecen allí.</string>
+    <string name="settings_new_episodes">Mostrar episodios nuevos en Inicio</string>
+    <string name="settings_new_episodes_help">Una fila con las series de tu lista para ver que tienen un episodio nuevo. MyTVPlayer los busca cuando actualiza las series.</string>
+    <string name="settings_new_episodes_most">Máximo de series en la fila</string>
+    <string name="settings_new_episodes_days">Quitar de la fila después de</string>
+    <string name="settings_new_episodes_never">Nunca</string>
+    <string name="settings_new_episodes_carry_on">Mostrar episodios nuevos en Seguir viendo</string>
+    <string name="settings_new_episodes_carry_on_help">Cuando has visto todos los episodios de una serie de tu lista para ver, la serie vuelve con su próximo episodio nuevo.</string>
+    <plurals name="settings_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="many">%1$d días</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
     <string name="launcher_favourites">Canales favoritos</string>
     <string name="settings_catchup_time">Hora del diferido</string>
     <string name="settings_catchup_time_auto">Automático</string>
@@ -297,13 +309,13 @@
         <item quantity="other">%s canales</item>
     </plurals>
     <string name="settings_playlist_favourites">Favoritos…</string>
-    <string name="settings_favourites_title">Favoritos y progreso</string>
+    <string name="settings_favourites_title">Favoritos, lista para ver y progreso</string>
     <string name="settings_copy_from">Copiar de %1$s</string>
-    <string name="settings_copy_help">Sus favoritos y su progreso, buscados por nombre</string>
+    <string name="settings_copy_help">Sus favoritos, su lista para ver y su progreso, buscados por nombre</string>
     <string name="settings_rematch">Volver a emparejar favoritos y progreso</string>
     <string name="settings_rematch_help">Solo después de que el proveedor cambie sus listas</string>
     <string name="settings_rematch_confirm">¿Volver a emparejar favoritos y progreso?</string>
-    <string name="settings_rematch_warning">Hazlo solo si el proveedor ha cambiado sus listas. Los favoritos y el progreso que ya no coinciden con su canal o título se buscan de nuevo por nombre. Los que ahora apuntan a otra cosa y no se encuentran se eliminan.</string>
+    <string name="settings_rematch_warning">Hazlo solo si el proveedor ha cambiado sus listas. Los favoritos, la lista para ver y el progreso que ya no coinciden con su canal o título se buscan de nuevo por nombre. Los que ahora apuntan a otra cosa y no se encuentran se eliminan.</string>
     <string name="settings_rematch_go">Emparejar</string>
     <string name="settings_rematch_cancel">Cancelar</string>
     <string name="settings_copying">Copiando de %1$s a %2$s…</string>

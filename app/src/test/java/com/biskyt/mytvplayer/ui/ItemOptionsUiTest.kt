@@ -136,9 +136,9 @@ class ItemOptionsUiTest {
     @Test
     fun `a favourite film's card has Home's options, without Move`() {
         options("$pid:${LauncherTarget.MOVIE_PAGE}:701").use {
-            compose.waitForText("Remove from favourites")
+            compose.waitForText("Remove from watch list")
             assertFalse(shown("Move"))
-            tap("Remove from favourites")
+            tap("Remove from watch list")
             it.waitClosed()
         }
         compose.waitAdvancingClock(50) { runBlocking { app.container.vod.favouriteCard(pid, CAT_MOVIE, 701) } == null }

@@ -201,9 +201,9 @@ class HomeCarryOnUiTest {
         app.container.startDownload = { _, place -> started += place }
         home()
         options("Dune")
-        compose.waitForText("Add to favourites")
+        compose.waitForText("Add to watch list")
         assertTrue(compose.onAllNodes(hasText("About this movie")).fetchSemanticsNodes().isNotEmpty())
-        tap("Add to favourites")
+        tap("Add to watch list")
         compose.waitAdvancingClock(50) { runBlocking { app.container.vod.favouriteOrder(pid, CAT_MOVIE) } == listOf(501L) }
         options("Dune")
         compose.waitForText("Download")
@@ -226,8 +226,8 @@ class HomeCarryOnUiTest {
         assertEquals(DownloadNames.Place("TV Shows/Line of Duty/Season 01", "Line of Duty S01E02.mkv"), started.single())
         // Its series can be a favourite, as a film can (the owner, 2026-12-30).
         options("Line of Duty")
-        compose.waitForText("Add to favourites")
-        tap("Add to favourites")
+        compose.waitForText("Add to watch list")
+        tap("Add to watch list")
         compose.waitAdvancingClock(50) { runBlocking { app.container.vod.favouriteOrder(pid, CAT_SERIES) } == listOf(77L) }
         options("Line of Duty")
         tap("Mark as watched")

@@ -207,6 +207,9 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
     /** Every series' release date. */
     var seriesReleaseDate = "2012-06-26"
 
+    /** When the provider last changed a series, in seconds: a new episode changes it. */
+    var seriesModified: (Long) -> Long = { 1_690_000_000 + it }
+
     /** A movie's details (get_vod_info), by its id. */
     var movieInfo: (String) -> String = { id ->
         """{"info":{"plot":"A story.","cast":"Someone","genre":"Drama","releasedate":"2021-09-15","duration_secs":6000,""" +
@@ -366,7 +369,7 @@ class FakeProvider(val now: Long = System.currentTimeMillis()) : Dispatcher() {
                     """{"num":${i + 1},"name":"${s.second}","series_id":${s.first},"category_id":"${s.third}",""" +
                         """"cover":"${seriesCover(
                             s.first
-                        )}","releaseDate":"$seriesReleaseDate","last_modified":"${1_690_000_000 + s.first}"}"""
+                        )}","releaseDate":"$seriesReleaseDate","last_modified":"${seriesModified(s.first)}"}"""
                 }
             )
         }

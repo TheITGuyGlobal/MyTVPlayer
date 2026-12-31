@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_carry_on">Seguir viendo</string>
+    <string name="home_new_episodes">Episodios nuevos</string>
     <string name="home_on_now">Tus canales, ahora</string>
 
     <string name="home_remove_recent">Quitar de Vistos recientemente</string>
@@ -18,8 +19,8 @@
     <string name="home_until_then">hasta las %1$s · luego %2$s</string>
 
     <string name="home_up_next_after">A continuación de %1$s</string>
-    <string name="home_favourite_series">Series favoritas</string>
-    <string name="home_favourite_movies">Películas favoritas</string>
+    <string name="home_watch_list_series">Series para ver</string>
+    <string name="home_watch_list_movies">Películas para ver</string>
     <string name="home_episode_code">T%1$dE%2$d</string>
     <string name="home_left_m">%1$d min</string>
     <string name="home_left_h">%1$d h</string>

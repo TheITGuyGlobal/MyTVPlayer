@@ -278,7 +278,10 @@ class PlaylistRepository(
 
     private suspend fun store(p: PlaylistEntity, moved: Boolean) = db.withTransaction {
         // Another provider or login: the next refresh reads every list.
-        if (moved) db.listSums().forgetPlaylist(p.id)
+        if (moved) {
+            db.listSums().forgetPlaylist(p.id)
+            db.newEpisodes().forget(p.id)
+        }
         playlists.upsert(if (moved) p.copy(lastSyncAt = 0) else p)
     }
 

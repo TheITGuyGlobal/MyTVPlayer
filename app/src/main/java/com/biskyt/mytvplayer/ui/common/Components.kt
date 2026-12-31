@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -304,7 +305,13 @@ fun ChannelLogo(url: String?, name: String, width: Dp = 72.dp, height: Dp = 40.d
  * [inside] (a poster that is its card: the card's shape would cut it off).
  */
 @Composable
-private fun FavouriteBadge(favourite: Boolean, inside: Boolean = false, content: @Composable BoxScope.() -> Unit) = Box {
+private fun FavouriteBadge(
+    favourite: Boolean,
+    inside: Boolean = false,
+    /** What a screen reader says for the heart. */
+    @StringRes mark: Int = R.string.common_favourite_mark,
+    content: @Composable BoxScope.() -> Unit
+) = Box {
     // Always in the Box: the image stays put (and loaded) when a favourite is added or removed.
     content()
     if (favourite) {
@@ -315,7 +322,7 @@ private fun FavouriteBadge(favourite: Boolean, inside: Boolean = false, content:
         ) {
             Icon(
                 AppIcons.Heart,
-                stringResource(R.string.common_favourite_mark),
+                stringResource(mark),
                 tint = LocalAccent.current.color,
                 modifier = Modifier.size(13.dp)
             )
@@ -448,12 +455,13 @@ private fun Below(focused: State<Boolean>, below: @Composable (focused: Boolean)
 /** How far a poster grows downwards with focus, for its width: half of its growth ([LIFT_SCALE]) of its height (1.5 times its width). */
 private const val POSTER_GROWTH = LIFT_SCALE / 2 * 1.5f
 
-/** A movie or series poster with its title and year, as in grids and search. */
+/** A movie or series poster with its title and year (or [line] in its place), as in grids and search. */
 @Composable
 fun PosterCard(
     card: VodCard,
     modifier: Modifier = Modifier,
     favourite: Boolean = false,
+    line: String? = card.year?.toString(),
     /** A line under the year, such as the category of a search result. */
     detail: String? = null,
     onLongClick: (() -> Unit)? = null,
@@ -462,18 +470,18 @@ fun PosterCard(
     onClick,
     onLongClick,
     modifier,
-    listOfNotNull(card.title, card.year?.toString(), detail),
+    listOfNotNull(card.title, line, detail),
     ambient = AmbientSource.picture(shownPicture(card.imageUrl)),
     // (Its initials, shown until the picture loads, are not read: the card's texts are.)
     poster = {
-        FavouriteBadge(favourite, inside = true) {
+        FavouriteBadge(favourite, inside = true, mark = R.string.common_watch_list_mark) {
             Poster(card.imageUrl, card.title, POSTER_WIDTH, Modifier.clearAndSetSemantics {})
             RatingBadge(card.rating)
         }
     }
 ) { focused ->
     OneLine(card.title, MaterialTheme.typography.labelLarge, focused = focused)
-    Muted(card.year?.toString() ?: " ")
+    Muted(line ?: " ")
     if (detail != null) OneLine(detail, MaterialTheme.typography.bodyMedium, color = Palette.textMuted, focused = focused)
 }
 
@@ -674,6 +682,8 @@ fun <T> LazyListScope.titledRow(
     key: (T) -> Long,
     topPadding: Dp = 0.dp,
     move: MovableRow? = null,
+    /** The row's place, if its screen needs it (as Home does for its first row). */
+    place: LazyListState? = null,
     /** Left and Right stop at the row's ends (see sidewaysOnly), as on Home. */
     stopAtEnds: Boolean = false,
     /** Shown after the last card, if given (Search's "More results"). */
@@ -684,7 +694,7 @@ fun <T> LazyListScope.titledRow(
     item(key = title) {
         Column(Modifier.padding(top = topPadding)) {
             SectionTitle(stringResource(title))
-            val state = rememberLazyListState()
+            val state = place ?: rememberLazyListState()
 
             // A favourite being moved shows in its new place at once (see FavouriteMover).
             @Suppress("NAME_SHADOWING")

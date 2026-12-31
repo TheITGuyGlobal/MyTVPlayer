@@ -54,7 +54,6 @@ import com.biskyt.mytvplayer.ui.common.Poster
 import com.biskyt.mytvplayer.ui.common.Tab
 import com.biskyt.mytvplayer.ui.common.TrailersPanel
 import com.biskyt.mytvplayer.ui.common.cardColor
-import com.biskyt.mytvplayer.ui.common.favouriteAction
 import com.biskyt.mytvplayer.ui.common.formatDate
 import com.biskyt.mytvplayer.ui.common.formatRuntime
 import com.biskyt.mytvplayer.ui.common.onOptionsKey
@@ -62,6 +61,7 @@ import com.biskyt.mytvplayer.ui.common.ratingText
 import com.biskyt.mytvplayer.ui.common.rememberFirstFocus
 import com.biskyt.mytvplayer.ui.common.rememberTrailerOpener
 import com.biskyt.mytvplayer.ui.common.timeLeft
+import com.biskyt.mytvplayer.ui.common.watchListAction
 import com.biskyt.mytvplayer.ui.phone.PhoneFilmPage
 import com.biskyt.mytvplayer.ui.theme.BOLD
 import com.biskyt.mytvplayer.ui.theme.BoardStyle
@@ -199,7 +199,7 @@ private fun FilmPanels(
         FilmPanel.MORE -> {
             val favourite by vm.favourite.collectAsState()
             val download = downloadAction(vm.playlistId) { vm.download() }
-            val actions = listOfNotNull(favouriteAction(favourite) { vm.toggleFavourite() }, download) + titleActions(
+            val actions = listOfNotNull(watchListAction(favourite) { vm.toggleFavourite() }, download) + titleActions(
                 tmdb,
                 tmdbKeyPrompt(),
                 film = true,

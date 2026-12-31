@@ -25,9 +25,9 @@ import com.biskyt.mytvplayer.data.db.proxy
 import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.common.ItemAction
 import com.biskyt.mytvplayer.ui.common.Tab
-import com.biskyt.mytvplayer.ui.common.favouriteAction
-import com.biskyt.mytvplayer.ui.common.favouriteFlash
 import com.biskyt.mytvplayer.ui.common.formatDuration
+import com.biskyt.mytvplayer.ui.common.watchListAction
+import com.biskyt.mytvplayer.ui.common.watchListFlash
 import com.biskyt.mytvplayer.ui.vod.TitlePanel
 import com.biskyt.mytvplayer.ui.vod.describedEpisode
 import com.biskyt.mytvplayer.ui.vod.episodeAndShowActions
@@ -124,10 +124,10 @@ class VodPlayerViewModel(c: AppContainer, appContext: Context, private val scree
     }
 
     private fun showActions(): List<ItemAction> = listOfNotNull(
-        favouriteAction(favourite) { add ->
+        watchListAction(favourite) { add ->
             viewModelScope.launch {
                 c.vod.setFavourite(screen.playlistId, favouriteType, favouriteId, add)
-                flash(favouriteFlash(add))
+                flash(watchListFlash(add))
             }
         },
         // In place of the player: playing from there starts a new player, not a second one over this.

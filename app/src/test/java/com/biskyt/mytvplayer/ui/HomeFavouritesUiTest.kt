@@ -88,17 +88,17 @@ class HomeFavouritesUiTest {
     private fun shown(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
     @Test
-    fun `favourite series and movies have rows of their own, series first, opening their page`() {
+    fun `the series and movies of the watch list have rows of their own, series first, opening their page`() {
         show()
         waitFor("Your channels, on now")
-        scrollToRow(R.string.home_favourite_series)
+        scrollToRow(R.string.home_watch_list_series)
         waitFor("Line of Duty")
-        scrollToRow(R.string.home_favourite_movies)
+        scrollToRow(R.string.home_watch_list_movies)
         waitFor("Paddington 2")
         waitFor("Heat")
         // By their places in the page, not on screen: the page draws only the rows in view, and the series' row can be
         // above it once the movies' row is scrolled to (how far depends on how tall the rows above have become).
-        assertTrue(rowIndex(R.string.home_favourite_series) < rowIndex(R.string.home_favourite_movies))
+        assertTrue(rowIndex(R.string.home_watch_list_series) < rowIndex(R.string.home_watch_list_movies))
 
         compose.onNode(hasText("Paddington 2") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
@@ -106,24 +106,24 @@ class HomeFavouritesUiTest {
     }
 
     @Test
-    fun `a favourite's options take it off favourites, and its row with it when it was the last`() {
+    fun `a title's options take it off the watch list, and its row with it when it was the last`() {
         show()
         waitFor("Your channels, on now")
-        scrollToRow(R.string.home_favourite_series)
+        scrollToRow(R.string.home_watch_list_series)
         waitFor("Line of Duty")
         val card = compose.onNode(hasText("Line of Duty") and hasClickAction())
         card.performSemanticsAction(SemanticsActions.RequestFocus)
         card.performSemanticsAction(SemanticsActions.OnLongClick)
         waitFor("Open series")
-        waitFor("Remove from favourites")
-        compose.onNode(hasText("Remove from favourites")).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitAdvancingClock(stepMs = 50) { !shown("Favourite series") }
+        waitFor("Remove from watch list")
+        compose.onNode(hasText("Remove from watch list")).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitAdvancingClock(stepMs = 50) { !shown("Series watch list") }
         // Focus doesn't go with the card: it goes back to the first one on Home (here, as there are no favourite
         // channels, the button to browse them).
         compose.waitAdvancingClock(stepMs = 50) {
             compose.onAllNodes(hasText("Browse channels") and isFocused()).fetchSemanticsNodes().isNotEmpty()
         }
         runBlocking { assertFalse(77L in app.container.vod.observeFavouriteIds(playlistId, CAT_SERIES).first()) }
-        assertTrue(shown("Favourite movies"))
+        assertTrue(shown("Movie watch list"))
     }
 }

@@ -13,7 +13,7 @@
     <string name="settings_appearance_title">Appearance</string>
     <string name="settings_appearance_help">Accent colour and text size</string>
     <string name="settings_misc_title">Misc</string>
-    <string name="settings_misc_help">Radio stations, downloads, the TV\'s home screen, network warnings</string>
+    <string name="settings_misc_help">Radio stations, downloads, new episodes, the TV\'s home screen, network warnings</string>
     <string name="settings_layout">Layout</string>
     <string name="settings_layout_help">TV for a remote, phone and tablet for a touch screen</string>
     <string name="settings_layout_help_tv">A TV has the TV layout only: a remote cannot use the touch layout</string>
@@ -125,7 +125,7 @@
     <string name="settings_lib_room">The channels, guide and progress database</string>
     <string name="settings_lib_paging">Long channel lists</string>
     <string name="settings_lib_work">Refreshing playlists and guides in the background</string>
-    <string name="settings_lib_tvprovider">Continue watching and favourites on the TV\'s home screen</string>
+    <string name="settings_lib_tvprovider">Continue watching, favourites and the watch list on the TV\'s home screen</string>
     <string name="settings_lib_datastore">Settings</string>
     <string name="settings_lib_coil">Channel logos and posters</string>
     <string name="settings_lib_okhttp">Downloads (with Okio)</string>
@@ -162,7 +162,7 @@
     <string name="settings_backup_choose_file">Choose the backup file</string>
     <!-- "X-plore" is an app's name; "Open with" and "Share" are Android's menu items. -->
     <string name="settings_backup_no_picker">This device has no way to choose a file. Open the backup with MyTVPlayer from a file manager app such as X-plore (Open with, or Share), or install one and try again.</string>
-    <string name="settings_backup_intro">Saves your playlists (with their logins), channel and category choices, favourites, TV guide sources and settings to a file. Copy it with a file manager app to keep it somewhere else. The file isn\'t encrypted, so keep it private.</string>
+    <string name="settings_backup_intro">Saves your playlists (with their logins), channel and category choices, favourites, watch list, TV guide sources and settings to a file. Copy it with a file manager app to keep it somewhere else. The file isn\'t encrypted, so keep it private.</string>
     <!-- %1$s: when and where, e.g. "Mon 12 Mar 18:30 · Download/MyTVPlayer/mytvplayer-backup.json". -->
     <string name="settings_backup_last">Last backup: %1$s</string>
     <string name="settings_backup_none">No backup on this device yet.</string>
@@ -294,7 +294,19 @@
     <string name="settings_warn_proxy">Warn if the proxy is not working</string>
     <string name="settings_warn_proxy_help">Shows in the top bar and next to the player\'s clock whether the active playlist\'s proxy works, and the address that its provider sees through it. To check, MyTVPlayer asks ipinfo.io (or, when it is busy, ipwho.is or ipify.org) for your address with and without the proxy when the network or the proxy changes.</string>
     <string name="settings_launcher">Show on the TV\'s home screen</string>
-    <string name="settings_launcher_help">Continue watching in the home screen\'s Play Next row, and your favourite channels, movies and series as rows of their own. Restricted titles and channels never go there.</string>
+    <string name="settings_launcher_help">Continue watching in the home screen\'s Play Next row, and new episodes, your favourite channels and your watch list as rows of their own. Restricted titles and channels never go there.</string>
+    <!-- New episodes of the series in the watch list (see Home's row of the same name). Remove from the row after: %1$d days, or Never. -->
+    <string name="settings_new_episodes">Show new episodes on Home</string>
+    <string name="settings_new_episodes_help">A row with the series in your watch list that have a new episode. MyTVPlayer looks for them when it updates the series.</string>
+    <string name="settings_new_episodes_most">Most series in the row</string>
+    <string name="settings_new_episodes_days">Remove from the row after</string>
+    <string name="settings_new_episodes_never">Never</string>
+    <string name="settings_new_episodes_carry_on">Show new episodes in Continue watching</string>
+    <string name="settings_new_episodes_carry_on_help">When you have watched every episode of a series in your watch list, it comes back with its next new episode.</string>
+    <plurals name="settings_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <!-- The name of the app\'s row of favourite channels on the TV\'s home screen. -->
     <string name="launcher_favourites">Favourite channels</string>
     <string name="settings_catchup_time">Catch-up time</string>
@@ -366,13 +378,13 @@
     </plurals>
     <!-- Favourites and watch status of a playlist: copy from another playlist, or re-match after a provider changes its lists. -->
     <string name="settings_playlist_favourites">Favourites…</string>
-    <string name="settings_favourites_title">Favourites and watch status</string>
+    <string name="settings_favourites_title">Favourites, watch list and watch status</string>
     <string name="settings_copy_from">Copy from %1$s</string>
-    <string name="settings_copy_help">Its favourites and watch status, found by name</string>
+    <string name="settings_copy_help">Its favourites, watch list and watch status, found by name</string>
     <string name="settings_rematch">Re-match favourites and watch status</string>
     <string name="settings_rematch_help">Only after the provider changes its lists</string>
     <string name="settings_rematch_confirm">Re-match favourites and watch status?</string>
-    <string name="settings_rematch_warning">Do this only if the provider has changed its lists. Favourites and watch status that no longer fit their channel or title are matched again by name. Ones that now point at something else, and are not found, are removed.</string>
+    <string name="settings_rematch_warning">Do this only if the provider has changed its lists. Favourites, the watch list and watch status that no longer fit their channel or title are matched again by name. Ones that now point at something else, and are not found, are removed.</string>
     <string name="settings_rematch_go">Re-match</string>
     <string name="settings_rematch_cancel">Cancel</string>
     <string name="settings_copying">Copying from %1$s to %2$s…</string>

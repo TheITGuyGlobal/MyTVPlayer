@@ -77,9 +77,9 @@
     <!-- Channel menus -->
     <string name="common_favourite_add">Add to favourites</string>
     <string name="common_favourite_remove">Remove from favourites</string>
-    <!-- Brief notice after adding a channel or film to favourites -->
+    <!-- Brief notice after adding a channel to favourites -->
     <string name="common_favourite_added">Added to favourites</string>
-    <!-- Brief notice after removing a channel or film from favourites -->
+    <!-- Brief notice after removing a channel from favourites -->
     <string name="common_favourite_removed">Removed from favourites</string>
     <!-- An episode's menu: count it as watched, or forget how far it got -->
     <string name="common_mark_watched">Mark as watched</string>
@@ -142,8 +142,18 @@
     <string name="common_filter_categories">Filter categories</string>
     <!-- A TV programme its guide gave no title. -->
     <string name="common_no_title">No title</string>
-    <!-- Screen reader description of the heart on a favourite's logo or poster -->
+    <!-- Screen reader description of the heart on a favourite channel's logo -->
     <string name="common_favourite_mark">Favourite</string>
+    <!-- The user's own list of films and series (channels have favourites) -->
+    <string name="common_watch_list">Watch list</string>
+    <string name="common_watch_list_add">Add to watch list</string>
+    <string name="common_watch_list_remove">Remove from watch list</string>
+    <!-- Brief notice after adding a film or series -->
+    <string name="common_watch_list_added">Added to watch list</string>
+    <!-- Brief notice after removing a film or series -->
+    <string name="common_watch_list_removed">Removed from watch list</string>
+    <!-- Screen reader description of the heart on a poster -->
+    <string name="common_watch_list_mark">In your watch list</string>
     <!-- Options of a favourite: move it within its list (Home, Favourites) -->
     <string name="common_move">Move</string>
     <!-- While a favourite is moved. %1$s is the arrows that move it, e.g. "◀ ▶" -->

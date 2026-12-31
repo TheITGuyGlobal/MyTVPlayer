@@ -15,8 +15,8 @@ import com.biskyt.mytvplayer.data.db.CAT_MOVIE
 import com.biskyt.mytvplayer.ui.common.ItemAction
 import com.biskyt.mytvplayer.ui.common.ItemActionsPanel
 import com.biskyt.mytvplayer.ui.common.OptionPlace
-import com.biskyt.mytvplayer.ui.common.favouriteAction
 import com.biskyt.mytvplayer.ui.common.vodDetails
+import com.biskyt.mytvplayer.ui.common.watchListAction
 import kotlinx.coroutines.launch
 
 /** A film or series of the playlist whose options are open: what [VodOptions] needs of it. */
@@ -86,7 +86,7 @@ fun titleMoreActions(
 ): List<ItemAction> {
     val film = type == CAT_MOVIE
     val own = listOfNotNull(
-        favourite?.let { favouriteAction(it, setFavourite) },
+        favourite?.let { watchListAction(it, setFavourite) },
         move,
         if (film) downloadAction(playlistId) { downloadMovie(playlistId, id, tmdb) } else null
     )

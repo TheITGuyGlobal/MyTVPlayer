@@ -28,7 +28,7 @@ data class PlayNextCard(
     /** The film's title, or the series' name. */
     val title: String,
     /** For an episode: its numbers and title. */
-    val episode: Episode?,
+    val episode: CardEpisode?,
     /** An episode not started yet (the next one), not a film or episode part watched. */
     val upNext: Boolean,
     val positionMs: Long,
@@ -39,15 +39,24 @@ data class PlayNextCard(
     val posterUrl: String?,
     /** What it opens in the app. */
     val open: Intent,
-) {
-    data class Episode(val season: Int?, val number: Int?, val title: String?)
-}
+)
+
+/** The episode that a card is for. */
+data class CardEpisode(val season: Int?, val number: Int?, val title: String? = null)
 
 /**
  * A card on one of the app's rows: a TV channel with its logo (wide), or a film, series or episode with its poster
  * (portrait), by [kind].
  */
-data class RowCard(val key: String, val name: String, val imageUrl: String?, val open: Intent, val kind: Kind = Kind.CHANNEL) {
+data class RowCard(
+    val key: String,
+    val name: String,
+    val imageUrl: String?,
+    val open: Intent,
+    val kind: Kind = Kind.CHANNEL,
+    /** A series' new episode, if the card is for one. */
+    val episode: CardEpisode? = null,
+) {
     /** (EPISODE is not used by MyTVPlayer: it is for MyPlexPlayer's recently added episodes.) */
     enum class Kind { CHANNEL, MOVIE, SERIES, EPISODE }
 }

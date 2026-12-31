@@ -3,6 +3,14 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.74.0
+
+- Home has a row with the new episodes of the series in your watch list.
+- A series in your watch list that you finished comes back to Continue watching when a new episode arrives.
+- The favourites for films and series are now called the watch list.
+- The new episodes have settings of their own in Settings › Misc.
+- "Show on the TV's home screen" also has a row of new episodes.
+
 ## 1.73.0
 
 - Hold OK on a poster in "More like this" or on a person's page for its options, if your playlist has the title.

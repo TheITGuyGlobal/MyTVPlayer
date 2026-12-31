@@ -55,7 +55,10 @@ import com.biskyt.mytvplayer.ui.home.HomeViewModel
 import com.biskyt.mytvplayer.ui.home.TileOptions
 import com.biskyt.mytvplayer.ui.home.carryOnLeft
 import com.biskyt.mytvplayer.ui.home.carryOnProgress
+import com.biskyt.mytvplayer.ui.home.episodeCode
 import com.biskyt.mytvplayer.ui.home.favouriteRowTitle
+import com.biskyt.mytvplayer.ui.home.page
+import com.biskyt.mytvplayer.ui.home.tile
 import com.biskyt.mytvplayer.ui.theme.FormFactor
 import com.biskyt.mytvplayer.ui.theme.LocalAccent
 import com.biskyt.mytvplayer.ui.theme.LocalFormFactor
@@ -64,20 +67,21 @@ import com.biskyt.mytvplayer.ui.theme.Palette
 // Home on a phone or an unfolded foldable (the owner, 2026-11-25): the TV's rows, sized for touch. A tap plays or
 // opens a card, and a long press opens its options, as holding OK does on a TV.
 
-/** Home, from the TV's [HomeViewModel]: Continue watching, the favourite channels, recently watched, then favourites. */
+/** Home, from the TV's [HomeViewModel]: Continue watching, the new episodes, the favourite channels, recently watched, then the watch list. */
 @Composable
 fun PhoneHome(vm: HomeViewModel) {
     val nav = LocalNavigator.current
     val favourites by vm.favourites.collectAsState()
     val recent by vm.recent.collectAsState()
     val carryOn = vm.carryOn.collectAsState().value.orEmpty()
+    val newEpisodes = vm.newEpisodes.collectAsState().value.orEmpty()
     val favouriteVod = VOD_TYPES.associateWith { vm.favouriteVod.getValue(it).collectAsState().value }
     val pid by vm.playlistId.collectAsState()
     var options by remember { mutableStateOf<HomeTile?>(null) }
     val wide = LocalFormFactor.current == FormFactor.UNFOLDED
     // A touch moves no focus: the background follows the first card shown until a card is touched.
     val ambience = LocalAmbience.current
-    val firstPicture = shownPicture(carryOn.firstOrNull()?.imageUrl, PHONE_POSTER_WIDTH)
+    val firstPicture = shownPicture(carryOn.firstOrNull()?.imageUrl ?: newEpisodes.firstOrNull()?.series?.imageUrl, PHONE_POSTER_WIDTH)
     LaunchedEffect(firstPicture) { if (ambience != null && ambience.source == null) ambience.source = AmbientSource.picture(firstPicture) }
     PhoneScaffold(Tab.HOME, stringResource(R.string.app_name), actions = {
         // The rail has Settings of its own.
@@ -103,6 +107,21 @@ fun PhoneHome(vm: HomeViewModel) {
                     }
                 }
             }
+            if (newEpisodes.isNotEmpty()) {
+                item {
+                    PhoneSection(stringResource(R.string.home_new_episodes)) {
+                        PhonePosterRow(newEpisodes, { it.series.id }) { card ->
+                            PhonePoster(
+                                card.series.imageUrl,
+                                card.series.title,
+                                episodeCode(card.season, card.number),
+                                rating = card.series.rating,
+                                onLongClick = { options = card.tile() }
+                            ) { nav.push(card.page(pid)) }
+                        }
+                    }
+                }
+            }
             item { PhoneSectionTitle(stringResource(R.string.home_on_now)) }
             val favs = favourites
             when {
@@ -118,7 +137,7 @@ fun PhoneHome(vm: HomeViewModel) {
                     nav.push(Screen.Player(pid, it.streamId, ChannelFilter.Recent))
                 }
             }
-            // Favourite series, then movies.
+            // The watch list: series, then movies.
             favouriteVod.forEach { (type, cards) ->
                 if (cards.isNotEmpty()) {
                     item(key = "favourites-$type") {
@@ -212,13 +231,13 @@ internal fun PhonePoster(
     }
 }
 
-/** A favourite's heart, on the corner of its poster. */
+/** The heart of a title in the watch list, on the corner of its poster. */
 @Composable
 private fun FavouriteMark(modifier: Modifier) {
     Box(modifier.clip(RoundedCornerShape(11.dp)).background(Palette.background).padding(4.dp)) {
         androidx.tv.material3.Icon(
             AppIcons.Heart,
-            stringResource(R.string.common_favourite_mark),
+            stringResource(R.string.common_watch_list_mark),
             tint = LocalAccent.current.color,
             modifier = Modifier.width(13.dp)
         )

@@ -61,7 +61,7 @@ class DownloadOptionUiTest {
         compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
         compose.waitForText("More…")
         compose.onAllNodes(hasText("More…") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForText("Add to favourites")
+        compose.waitForText("Add to watch list")
     }
 
     private fun shown(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()

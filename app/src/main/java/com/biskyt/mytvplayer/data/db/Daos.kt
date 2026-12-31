@@ -2,6 +2,7 @@ package com.biskyt.mytvplayer.data.db
 
 import androidx.paging.PagingSource
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -266,7 +267,8 @@ private const val CARRY_ON_ROW =
         " AS imageUrl, seriesId, season, episode, episodeTitle, hasNext FROM watch_progress"
 
 // Continue watching: not finished (or an episode with another after it), and of a series only its latest episode.
-private const val CARRY_ON_LEFT = "(NOT (durationMs > 0 AND positionMs >= durationMs * :finished) OR hasNext)"
+private const val P_FINISHED = "(durationMs > 0 AND positionMs >= durationMs * :finished)"
+private const val CARRY_ON_LEFT = "(NOT $P_FINISHED OR hasNext)"
 private const val CARRY_ON_LATEST =
     "(seriesId IS NULL OR updatedAt = (SELECT MAX(x.updatedAt) FROM watch_progress x" +
         " WHERE x.playlistId = watch_progress.playlistId AND x.seriesId = watch_progress.seriesId))"
@@ -1470,6 +1472,141 @@ interface VodDao {
 
     @Query("DELETE FROM sync_tombstone WHERE deletedAt < :before")
     suspend fun pruneTombstones(before: Long)
+}
+
+/**
+ * A series in the watch list that is to be looked at (see NewEpisodeDao.due): its [modified] time now, when the user added
+ * it to the watch list ([followedAt], in milliseconds), and what is known.
+ */
+data class DueSeries(
+    val seriesId: Long,
+    val modified: Long,
+    val followedAt: Long,
+    @Embedded(prefix = "k_") val known: FollowedSeriesEntity?
+)
+
+/** A series with a new episode, for its card: the most recent one that is not watched, and when it was added. */
+data class NewEpisodeCard(@Embedded val series: VodCard, val season: Int, val number: Int, val addedAt: Long)
+
+/** The new episode named n has not been watched. */
+private const val N_UNWATCHED =
+    "NOT EXISTS (SELECT 1 FROM watch_progress w WHERE w.playlistId = n.playlistId AND w.kind = '$VOD_EPISODE'" +
+        " AND w.itemId = n.episodeId AND w.durationMs > 0 AND w.positionMs >= w.durationMs * :finished)"
+
+/**
+ * The series in the watch list with new episodes of :pid (n the episode, s the series), each with its episodes that are
+ * not watched. From the new episodes (a few rows), in this order (CROSS JOIN), not from the playlist's series.
+ */
+private const val NEW_EPISODE_JOIN =
+    "FROM new_episode n CROSS JOIN vod_favourite f ON f.playlistId = n.playlistId AND f.kind = '$CAT_SERIES' AND f.itemId = n.seriesId" +
+        " CROSS JOIN series s ON s.playlistId = n.playlistId AND s.seriesId = n.seriesId WHERE n.playlistId = :pid AND $N_UNWATCHED"
+
+/** Of each series only the last one, the series with the most recent first. SQLite takes the other columns from the row with the MAX. */
+private const val NEW_EPISODE_CARD =
+    "SELECT id, title, year, imageUrl, rating, season, number, addedAt FROM (" +
+        "SELECT s.seriesId AS id, s.title, s.year, s.coverUrl AS imageUrl, s.rating, n.season, n.number, n.addedAt," +
+        " MAX(n.season * 10000000000 + n.number) AS place $NEW_EPISODE_JOIN"
+private const val NEW_EPISODE_ORDER = "GROUP BY n.seriesId) WHERE addedAt >= :since ORDER BY addedAt DESC, title LIMIT :limit"
+
+/** The new episodes of the series in the watch list (see data/NewEpisodes.kt). [finished]: [WatchProgressEntity.FINISHED_FRACTION]. */
+@Dao
+interface NewEpisodeDao {
+    /**
+     * The series in the watch list to look at: those that the provider changed since the last look first, then those
+     * never looked at. In no fixed order otherwise, so that some that always fail do not keep the others waiting for
+     * ever. An M3U playlist gives no times, but has its episodes here: one after the last known is a change.
+     */
+    @Query(
+        """SELECT s.seriesId, s.lastModified AS modified, f.addedAt AS followedAt,
+                  k.playlistId AS k_playlistId, k.seriesId AS k_seriesId, k.seen AS k_seen,
+                  k.added AS k_added, k.season AS k_season, k.number AS k_number
+           FROM vod_favourite f CROSS JOIN series s ON s.playlistId = f.playlistId AND s.seriesId = f.itemId
+           LEFT JOIN followed_series k ON k.playlistId = f.playlistId AND k.seriesId = f.itemId
+           WHERE f.playlistId = :pid AND f.kind = '$CAT_SERIES' AND (k.seen IS NULL OR k.seen != s.lastModified
+             OR EXISTS (SELECT 1 FROM episode e WHERE e.playlistId = f.playlistId AND e.seriesId = f.itemId
+                        AND (e.season > k.season OR e.season = k.season AND e.number > k.number)))
+           ORDER BY k.seen IS NULL, RANDOM()"""
+    )
+    suspend fun due(pid: Long): List<DueSeries>
+
+    @Upsert
+    suspend fun follow(s: FollowedSeriesEntity)
+
+    @Query("SELECT * FROM new_episode WHERE playlistId = :pid AND seriesId = :seriesId")
+    suspend fun of(pid: Long, seriesId: Long): List<NewEpisodeEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(episodes: List<NewEpisodeEntity>)
+
+    @Query("DELETE FROM new_episode WHERE playlistId = :pid AND seriesId = :seriesId")
+    suspend fun delete(pid: Long, seriesId: Long)
+
+    /** Home's row: at most [limit] series, whose episode was added at [since] or later. */
+    @Query("$NEW_EPISODE_CARD AND $S_OPEN $NEW_EPISODE_ORDER")
+    fun observe(pid: Long, since: Long, limit: Int, finished: Double): Flow<List<NewEpisodeCard>>
+
+    /** [observe] for the TV's home screen: never a restricted series, locked or not (see LauncherSync). */
+    @Query("$NEW_EPISODE_CARD AND NOT $S_RESTRICTED $NEW_EPISODE_ORDER")
+    fun observeLauncher(pid: Long, since: Long, limit: Int, finished: Double): Flow<List<NewEpisodeCard>>
+
+    /**
+     * The series in the watch list that the user finished, and that have a new episode after the one watched last: they
+     * are to come back to "Continue watching". One that has another episode to go on with already is not among them.
+     */
+    @Query(
+        """SELECT DISTINCT n.seriesId $NEW_EPISODE_JOIN AND EXISTS (
+             SELECT 1 FROM watch_progress l WHERE l.playlistId = n.playlistId AND l.seriesId = n.seriesId AND l.hasNext = 0
+             AND l.durationMs > 0 AND l.positionMs >= l.durationMs * :finished
+             AND l.updatedAt = (SELECT MAX(x.updatedAt) FROM watch_progress x WHERE x.playlistId = n.playlistId AND x.seriesId = n.seriesId)
+             AND (n.season > l.season OR n.season = l.season AND n.number > l.episode))"""
+    )
+    suspend fun toContinue(pid: Long, finished: Double): List<Long>
+
+    // What is not needed any more: rows of series taken out of the watch list, and episodes watched (else they come back
+    // when their progress goes, see trimProgress). A deleted playlist's go with it (their foreign key).
+
+    @Query(
+        "DELETE FROM followed_series WHERE playlistId = :pid AND seriesId NOT IN" +
+            " (SELECT itemId FROM vod_favourite WHERE playlistId = :pid AND kind = '$CAT_SERIES')"
+    )
+    suspend fun forgetOthers(pid: Long)
+
+    @Query(
+        "DELETE FROM new_episode WHERE playlistId = :pid AND (seriesId NOT IN" +
+            " (SELECT itemId FROM vod_favourite WHERE playlistId = :pid AND kind = '$CAT_SERIES')" +
+            " OR episodeId IN (SELECT itemId FROM watch_progress WHERE playlistId = :pid AND kind = '$VOD_EPISODE'" +
+            " AND $P_FINISHED))"
+    )
+    suspend fun deleteDone(pid: Long, finished: Double)
+
+    @Transaction
+    suspend fun prune(pid: Long, finished: Double) {
+        forgetOthers(pid)
+        deleteDone(pid, finished)
+    }
+
+    @Query("DELETE FROM followed_series WHERE playlistId = :pid")
+    suspend fun forgetSeries(pid: Long)
+
+    @Query("DELETE FROM new_episode WHERE playlistId = :pid")
+    suspend fun forgetEpisodes(pid: Long)
+
+    @Query("DELETE FROM followed_series WHERE playlistId = :pid AND seriesId = :seriesId")
+    suspend fun forgetSeries(pid: Long, seriesId: Long)
+
+    /** The series left the watch list: added again, it starts afresh. */
+    @Transaction
+    suspend fun unfollow(pid: Long, seriesId: Long) {
+        forgetSeries(pid, seriesId)
+        delete(pid, seriesId)
+    }
+
+    /** Nothing is known of [pid]'s series any more: its ids can be other series'. */
+    @Transaction
+    suspend fun forget(pid: Long) {
+        forgetSeries(pid)
+        forgetEpisodes(pid)
+    }
 }
 
 /** Everything a backup holds (see BackupRepository), read and replaced as a whole. */

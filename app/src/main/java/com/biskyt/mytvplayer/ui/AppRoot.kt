@@ -230,7 +230,10 @@ private suspend fun firstScreen(container: AppContainer, s: Settings, safeStart:
     val nav = Navigator(Screen.Home)
     if (playlist.id != s.activePlaylistId) container.settings.update { it.copy(activePlaylistId = playlist.id) }
     if (safeStart) return nav
-    container.appScope.launch(Dispatchers.IO + UpdatePriority) { container.regroupCategories() }
+    container.appScope.launch(Dispatchers.IO + UpdatePriority) {
+        container.settings.newEpisodesSince() // notes it, the first time
+        container.regroupCategories()
+    }
     container.clearPlaylistRemains()
     when {
         // Its guides only if out of date: a large guide is read only every few days (see EpgRepository.isOutOfDate).
@@ -263,13 +266,14 @@ private suspend fun openFromLauncher(container: AppContainer, nav: Navigator, t:
     showPlaylist(container, t.playlistId)
     when (t.kind) {
         // A row's list: the app's own screen, as before.
+        LauncherTarget.NEW_EPISODES -> nav.reset(Screen.Home)
         LauncherTarget.FAVOURITES -> nav.reset(Screen.Live(ChannelFilter.Favourites))
         LauncherTarget.FAVOURITE_MOVIES -> nav.reset(Screen.Movies(VodFilter.Favourites))
         LauncherTarget.FAVOURITE_SERIES -> nav.reset(Screen.Series(VodFilter.Favourites))
         // A card: over Home, and closing it goes back to the launcher (the owner, 2026-11-15).
         LauncherTarget.CHANNEL -> nav.openCard(Screen.Player(t.playlistId, t.itemId, ChannelFilter.Favourites))
         LauncherTarget.MOVIE_PAGE -> nav.openCard(Screen.MovieDetails(t.playlistId, t.itemId))
-        LauncherTarget.SERIES_PAGE -> nav.openCard(Screen.SeriesDetails(t.playlistId, t.itemId))
+        LauncherTarget.SERIES_PAGE -> nav.openCard(Screen.SeriesDetails(t.playlistId, t.itemId, t.season, t.episode))
         VOD_MOVIE, VOD_EPISODE -> nav.openCard(Screen.VodPlayer(t.playlistId, t.itemId, t.seriesId, continueSeries = true))
     }
 }

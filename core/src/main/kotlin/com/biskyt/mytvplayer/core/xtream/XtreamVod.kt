@@ -65,7 +65,9 @@ data class EpisodeInfo(
     /** When it was first shown, if the provider says. */
     val airDate: LocalDate? = null,
     /** The file's picture and sound labels ("1080p", "Dolby Digital 5.1": see [MediaLabels]), if the provider says. */
-    val badges: List<String> = emptyList()
+    val badges: List<String> = emptyList(),
+    /** When the provider added it, in seconds since 1970; 0 when it does not say. */
+    val added: Long = 0
 )
 
 data class SeriesDetails(val info: VodDetails, val seasons: List<SeasonInfo>, val episodes: List<EpisodeInfo>)
@@ -191,7 +193,8 @@ internal fun JsonElement.toSeriesDetails(): SeriesDetails? {
             durationSec = info?.int("duration_secs"),
             imageUrl = info?.address("movie_image"),
             airDate = dateOf(info?.str("air_date")) ?: dateOf(info?.str("releasedate")),
-            badges = MediaLabels.of(info?.obj("video"), info?.obj("audio"))
+            badges = MediaLabels.of(info?.obj("video"), info?.obj("audio")),
+            added = e.long("added") ?: 0
         )
     }.sortedWith(compareBy({ it.season }, { it.number }))
     // The seasons are those that the episodes are in, in the episodes' order. The panel's own list gives only their

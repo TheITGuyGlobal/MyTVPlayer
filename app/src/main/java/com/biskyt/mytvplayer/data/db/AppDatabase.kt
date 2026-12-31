@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.biskyt.mytvplayer.core.epg.CategoryLanguageDetector
 
 @Database(
-    version = 22,
+    version = 23,
     exportSchema = true,
     // 2: M3U playlists (playlist.kind; channel.streamUrl/userAgent/referrer).
     // 3: movies and series (category.type; movie, series, watch_progress, vod_favourite).
@@ -36,6 +36,7 @@ import com.biskyt.mytvplayer.core.epg.CategoryLanguageDetector
     //     ids change (favourite.savedName/savedLang, vod_favourite.savedName/savedYear/savedLang; see MIGRATION_19_20).
     // 21: indexes for the film and series grids sorted by title or by rating (see VodSort).
     // 22: what to add to the provider's clock in catch-up (playlist.catchupShiftMin).
+    // 23: the new episodes of the series in the watch list (followed_series, new_episode).
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -55,14 +56,15 @@ import com.biskyt.mytvplayer.core.epg.CategoryLanguageDetector
         AutoMigration(from = 17, to = 18),
         AutoMigration(from = 18, to = 19),
         AutoMigration(from = 20, to = 21),
-        AutoMigration(from = 21, to = 22)
+        AutoMigration(from = 21, to = 22),
+        AutoMigration(from = 22, to = 23)
     ],
     entities = [
         PlaylistEntity::class, CategoryEntity::class, ChannelEntity::class, FavouriteEntity::class, RecentEntity::class,
         EpgSourceEntity::class, EpgChannelEntity::class, ProgrammeEntity::class, ChannelEpgMappingEntity::class,
         MovieEntity::class, SeriesEntity::class, EpisodeEntity::class, WatchProgressEntity::class, VodFavouriteEntity::class,
         PlaylistEpgSourceEntity::class, ParentalEntity::class, SyncTombstoneEntity::class,
-        SyncChoiceEntity::class, ListSumEntity::class
+        SyncChoiceEntity::class, ListSumEntity::class, FollowedSeriesEntity::class, NewEpisodeEntity::class
     ]
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -76,6 +78,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun parental(): ParentalDao
     abstract fun choices(): SyncChoiceDao
     abstract fun listSums(): ListSumDao
+    abstract fun newEpisodes(): NewEpisodeDao
 
     /** Version 10: the adult categories that are already stored start restricted, as new ones do. */
     class RestrictAdult : AutoMigrationSpec {

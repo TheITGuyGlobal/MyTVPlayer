@@ -5,6 +5,7 @@ import android.provider.BaseColumns
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.tvprovider.media.tv.TvContractCompat
+import com.biskyt.mytvplayer.launcher.CardEpisode
 import com.biskyt.mytvplayer.launcher.LauncherChannel
 import com.biskyt.mytvplayer.launcher.LauncherRows
 import com.biskyt.mytvplayer.launcher.PlayNextCard
@@ -47,7 +48,7 @@ class LauncherProviderTest {
         // Android 7.1 (Fire OS 6) has no rows or Play Next for apps: TvLauncher writes nothing there (see HOME_ROWS).
         assumeTrue("Android 8.0 or later", TvLauncher.HOME_ROWS)
         val film = PlayNextCard("test:1", "A film", null, false, 60_000, 6_000_000, System.currentTimeMillis(), null, open)
-        val episode = PlayNextCard("test:2", "A series", PlayNextCard.Episode(1, 2, "Second"), true, 0, 1_440_000, 1, null, open)
+        val episode = PlayNextCard("test:2", "A series", CardEpisode(1, 2, "Second"), true, 0, 1_440_000, 1, null, open)
         val channels = LauncherChannel("favourites", "Favourite channels", listOf(RowCard("test:c", "A channel", null, open)), open)
         val movies = LauncherChannel(
             "favourite-movies",

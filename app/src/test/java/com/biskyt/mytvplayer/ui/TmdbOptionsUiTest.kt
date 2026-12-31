@@ -64,7 +64,7 @@ class TmdbOptionsUiTest {
         compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
         compose.waitForText("More…")
         compose.onNode(hasText("More…") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForText("Add to favourites")
+        compose.waitForText("Add to watch list")
     }
 
     private fun option(text: String) = compose.onNode(hasText(text) and hasClickAction())

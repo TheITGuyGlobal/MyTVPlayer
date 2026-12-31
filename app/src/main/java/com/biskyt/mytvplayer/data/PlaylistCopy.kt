@@ -126,6 +126,7 @@ class PlaylistCopy(
         val playlist = requireNotNull(playlists.get(pid)) { "No playlist $pid" }
         // Episode lists kept from before the change can be another series' now.
         vod.forgetDetails(pid)
+        db.newEpisodes().forget(pid)
         val here = lists(pid)
         val notFound = ArrayList<String>()
         val moved = TYPES.map { rematchFavourites(pid, it, here, notFound) }
@@ -136,14 +137,14 @@ class PlaylistCopy(
         return Result(moved[0], moved[1], moved[2], progress, notFound.distinct())
     }
 
-    private class Saved(val id: Long, val place: Long, val name: String?, val year: Int?, val group: String?)
+    private class Saved(val id: Long, val place: Long, val at: Long, val name: String?, val year: Int?, val group: String?)
 
     private suspend fun rematchFavourites(pid: Long, type: String, here: Lists, notFound: MutableList<String>): Int {
         // From the favourites themselves: the lists of favourites leave out one whose item is gone.
         val saved = if (type == CAT_LIVE) {
-            db.favourites().all(pid).map { Saved(it.streamId, it.position, it.savedName, null, it.savedLang) }
+            db.favourites().all(pid).map { Saved(it.streamId, it.position, it.addedAt, it.savedName, null, it.savedLang) }
         } else {
-            db.vod().favourites(pid, type).map { Saved(it.itemId, it.position, it.savedName, it.savedYear, it.savedLang) }
+            db.vod().favourites(pid, type).map { Saved(it.itemId, it.position, it.addedAt, it.savedName, it.savedYear, it.savedLang) }
         }
         val names = if (type == CAT_LIVE) {
             here.channels.associate { it.streamId to ChannelNames.normalize(it.name) }
@@ -169,7 +170,7 @@ class PlaylistCopy(
             }
             setFavourite(pid, type, f.id, false)
             if (kept.add(match)) {
-                setFavourite(pid, type, match, true)
+                setFavourite(pid, type, match, true, f.at)
                 // In the old one's place, so that the user's order stays.
                 val place = mapOf(match to f.place)
                 if (type == CAT_LIVE) channels.setFavouritePositions(pid, place) else vod.setFavouritePositions(pid, type, place)
@@ -288,8 +289,8 @@ class PlaylistCopy(
         return true
     }
 
-    private suspend fun setFavourite(pid: Long, type: String, id: Long, favourite: Boolean) =
-        if (type == CAT_LIVE) channels.setFavourite(pid, id, favourite) else vod.setFavourite(pid, type, id, favourite)
+    private suspend fun setFavourite(pid: Long, type: String, id: Long, favourite: Boolean, at: Long = System.currentTimeMillis()) =
+        if (type == CAT_LIVE) channels.setFavourite(pid, id, favourite, at) else vod.setFavourite(pid, type, id, favourite, at)
 
     private fun channel(c: CopyChannel) = LibraryMatch.Channel(c.streamId, c.name, c.providerEpgId, c.lang)
 

@@ -9,21 +9,21 @@
     <string name="settings_storage_help">Storage is managed automatically: old programs are removed every day, logos are capped, and the database is compacted when needed.</string>
     <!-- %1$s: a license's name, e.g. "Apache 2.0"; %2$s: its web address. -->
     <string name="settings_licence_link">License: %1$s, %2$s</string>
-    <string name="settings_backup_intro">Saves your playlists (with their logins), channel and category choices, favorites, TV guide sources and settings to a file. Copy it with a file manager app to keep it somewhere else. The file isn\'t encrypted, so keep it private.</string>
+    <string name="settings_backup_intro">Saves your playlists (with their logins), channel and category choices, favorites, watch list, TV guide sources and settings to a file. Copy it with a file manager app to keep it somewhere else. The file isn\'t encrypted, so keep it private.</string>
     <string name="settings_categories_intro">Only the categories you check are downloaded, so lists load faster and use less storage.</string>
     <string name="settings_playlist_updated_detail">Its channels, TV guide, movies and series are up to date.</string>
-    <string name="settings_launcher_help">Continue watching in the home screen\'s Play Next row, and your favorite channels, movies and series as rows of their own. Restricted titles and channels never go there.</string>
+    <string name="settings_launcher_help">Continue watching in the home screen\'s Play Next row, and new episodes, your favorite channels and your watch list as rows of their own. Restricted titles and channels never go there.</string>
     <string name="launcher_favourites">Favorite channels</string>
-    <string name="settings_lib_tvprovider">Continue watching and favorites on the TV\'s home screen</string>
+    <string name="settings_lib_tvprovider">Continue watching, favorites and the watch list on the TV\'s home screen</string>
     <string name="settings_tmdb_help">Off. Add your own free TMDB key to show the cast, trailers and links on movie and series pages.</string>
     <string name="settings_tmdb_on">On. Movie and series pages show more from TMDB.</string>
     <string name="settings_tmdb_explain">For enhanced metadata, please add your TMDB key here.\n\nTMDB keys are free. You can obtain one by going to themoviedb.org and signing in / creating an account, then going to Settings › API. Paste your key below and press Save.\n\nPRIVACY NOTE: The names of the series and movies that you view will be sent to TMDB.</string>
     <string name="settings_lib_tmdb">Cast, crew, trailers and links for movies and series. This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="settings_playlist_favourites">Favorites…</string>
-    <string name="settings_favourites_title">Favorites and watch status</string>
-    <string name="settings_copy_help">Its favorites and watch status, found by name</string>
+    <string name="settings_favourites_title">Favorites, watch list and watch status</string>
+    <string name="settings_copy_help">Its favorites, watch list and watch status, found by name</string>
     <string name="settings_rematch">Re-match favorites and watch status</string>
     <string name="settings_rematch_confirm">Re-match favorites and watch status?</string>
-    <string name="settings_rematch_warning">Do this only if the provider has changed its lists. Favorites and watch status that no longer fit their channel or title are matched again by name. Ones that now point at something else, and are not found, are removed.</string>
+    <string name="settings_rematch_warning">Do this only if the provider has changed its lists. Favorites, the watch list and watch status that no longer fit their channel or title are matched again by name. Ones that now point at something else, and are not found, are removed.</string>
     <string name="settings_picture_place_help">Top puts all the black space of a wide movie under the picture</string>
 </resources>

@@ -91,6 +91,21 @@ class MiscSettingsUiTest {
     }
 
     @Test
+    fun `the new episodes' settings step through their choices, and the row's own hide while it is off`() {
+        compose.setContent { MyTvTheme { NavHost(remember { navigators.new(Screen.MiscSettings) }) { ScreenContent(it) } } }
+        press("Most series in the row")
+        compose.waitAdvancingClock { saved().newEpisodesMost == 30 }
+        press("Remove from the row after")
+        compose.waitAdvancingClock { saved().newEpisodesDays == 7 }
+        compose.waitForText("7 days")
+        press("Show new episodes in Continue watching")
+        compose.waitAdvancingClock { !saved().newEpisodesCarryOn }
+        press("Show new episodes on Home")
+        compose.waitAdvancingClock { !saved().newEpisodes }
+        compose.waitAdvancingClock { compose.onAllNodes(hasText("Most series in the row")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
     fun `playback settings no longer hold radio stations or downloads`() {
         val navigator = navigators.new(Screen.PlaybackSettings)
         compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
@@ -108,12 +123,6 @@ class MiscSettingsUiTest {
         val home = HomeNetwork("192.168.1.1", "192.168.1.0/24")
         networks.changes.value = listOf(home)
         compose.setContent { MyTvTheme { NavHost(remember { navigators.new(Screen.MiscSettings) }) { ScreenContent(it) } } }
-        fun press(row: String) {
-            compose.waitForText("Layout")
-            compose.onNode(hasScrollAction()).performScrollToNode(hasText(row))
-            compose.onNode(hasText(row) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
-        }
-        fun saved() = runBlocking { app.container.settings.current() }
         press("Use the playlists' proxies")
         compose.waitAdvancingClock { saved().proxyUse == ProxyUse.HOME }
         // Not by itself: this can be a hotel.
@@ -130,4 +139,13 @@ class MiscSettingsUiTest {
         press("Use the playlists' proxies")
         compose.waitAdvancingClock { saved().proxyUse == ProxyUse.NEVER }
     }
+
+    /** Presses the settings row [row], once the page shows. */
+    private fun press(row: String) {
+        compose.waitForText("Misc")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(row))
+        compose.onNode(hasText(row) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    private fun saved() = runBlocking { app.container.settings.current() }
 }

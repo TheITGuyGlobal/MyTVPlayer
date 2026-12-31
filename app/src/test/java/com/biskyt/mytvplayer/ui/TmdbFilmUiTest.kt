@@ -94,7 +94,7 @@ class TmdbFilmUiTest {
         compose.waitAdvancingClock { shown(formatDate(LocalDate.of(2021, 9, 15)), substring = true) }
         // Play, Trailer, More…: the favourite has moved into More….
         compose.waitForText("Trailer")
-        assertTrue(!shown("Favourite"))
+        assertTrue(!shown("Watch list"))
         click("Trailer")
         val started: Intent = shadowOf(app).nextStartedActivity
         assertEquals("https://www.youtube.com/watch?v=${FakeTmdb.TRAILER}", started.dataString)
@@ -106,7 +106,7 @@ class TmdbFilmUiTest {
         open()
         compose.waitForText("Trailer")
         click("More…")
-        compose.waitForText("Add to favourites")
+        compose.waitForText("Add to watch list")
         compose.waitForText("Cast and crew")
         compose.waitForText("Links")
         assertFalse(shown("About this film"))
@@ -149,7 +149,7 @@ class TmdbFilmUiTest {
         // Back goes back to More…, on Cast and crew (the owner, 2026-11-26).
         compose.backOnPanel()
         compose.waitForFocus("Cast and crew")
-        compose.waitForText("Add to favourites")
+        compose.waitForText("Add to watch list")
         // More's Other trailers lists every trailer, with its country, and plays the one chosen.
         compose.waitForEnabled("Other trailers")
         click("Other trailers")

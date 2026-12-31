@@ -9,10 +9,12 @@ import com.biskyt.mytvplayer.appString
 import com.biskyt.mytvplayer.core.vod.VodTitles
 import com.biskyt.mytvplayer.data.db.AppDatabase
 import com.biskyt.mytvplayer.data.db.ChannelEntity
+import com.biskyt.mytvplayer.data.db.NewEpisodeCard
 import com.biskyt.mytvplayer.data.db.VOD_EPISODE
 import com.biskyt.mytvplayer.data.db.VOD_MOVIE
 import com.biskyt.mytvplayer.data.db.VodCard
 import com.biskyt.mytvplayer.data.db.WatchProgressEntity
+import com.biskyt.mytvplayer.launcher.CardEpisode
 import com.biskyt.mytvplayer.launcher.LauncherChannel
 import com.biskyt.mytvplayer.launcher.LauncherLink
 import com.biskyt.mytvplayer.launcher.LauncherRows
@@ -45,19 +47,28 @@ import kotlinx.coroutines.withContext
  * What a launcher card opens: a film or an episode to play ([kind] VOD_MOVIE or VOD_EPISODE, as the progress), a
  * channel, a favourite film's or series' page, or a row's list (the row's own link).
  */
-data class LauncherTarget(val kind: String, val playlistId: Long, val itemId: Long = 0, val seriesId: Long? = null) {
+data class LauncherTarget(
+    val kind: String,
+    val playlistId: Long,
+    val itemId: Long = 0,
+    val seriesId: Long? = null,
+    /** The episode that a series' page opens on (a new one's card). */
+    val season: Int? = null,
+    val episode: Int? = null
+) {
     companion object {
         const val CHANNEL = "channel"
         const val FAVOURITES = "favourites"
         const val MOVIE_PAGE = "movie-page"
         const val SERIES_PAGE = "series-page"
+        const val NEW_EPISODES = "new-episodes"
         const val FAVOURITE_MOVIES = "favourite-movies"
         const val FAVOURITE_SERIES = "favourite-series"
     }
 }
 
 /**
- * Continue watching and the favourite channels, movies and series (a row each) on the TV's home screen (setting "Show on the TV's home screen", the
+ * Continue watching, the new episodes, the favourite channels, and the watch list's movies and series (a row each) on the TV's home screen (setting "Show on the TV's home screen", the
  * owner 2026-11-14), through the launcher package. Off by default: while it is off, nothing here reads the database or
  * writes to the TV, and the parts the launcher calls are turned off (see TvLauncher.setEnabled). Turned off, the cards
  * are taken off the TV. Restricted titles and channels never go there, locked or not (parental controls). Only the
@@ -131,8 +142,8 @@ class LauncherSync(
 
     /** Whether [t] may still open: a card can be older than a change in the app (a favourite taken off, a title restricted). */
     suspend fun allows(t: LauncherTarget): Boolean = when (t.kind) {
-        LauncherTarget.FAVOURITES, LauncherTarget.FAVOURITE_MOVIES, LauncherTarget.FAVOURITE_SERIES -> db.playlists().get(t.playlistId) !=
-            null
+        LauncherTarget.FAVOURITES, LauncherTarget.NEW_EPISODES, LauncherTarget.FAVOURITE_MOVIES, LauncherTarget.FAVOURITE_SERIES ->
+            db.playlists().get(t.playlistId) != null
         LauncherTarget.MOVIE_PAGE -> db.vod().launcherMayOpenMovie(t.playlistId, t.itemId)
         LauncherTarget.SERIES_PAGE -> db.vod().launcherMayOpenSeries(t.playlistId, t.itemId)
         LauncherTarget.CHANNEL -> db.channels().launcherMayOpen(t.playlistId, t.itemId)
@@ -169,7 +180,10 @@ class LauncherSync(
         db.channels().observeLauncherFavourites(pid, LIMIT),
         db.vod().observeLauncherMovieFavourites(pid, LIMIT),
         db.vod().observeLauncherSeriesFavourites(pid, LIMIT),
-    ) { carryOn, channels, movies, series -> Cards(pid, carryOn, channels, movies, series) }.distinctUntilChanged()
+        db.newEpisodeCards(pid, settings.settings, launcher = true),
+    ) { carryOn, channels, movies, series, newEpisodes ->
+        Cards(pid, carryOn, channels, movies, series, newEpisodes)
+    }.distinctUntilChanged()
 
     /** The data the cards are made from: compared before the cards (their intents are never equal). */
     private data class Cards(
@@ -178,15 +192,17 @@ class LauncherSync(
         val channels: List<ChannelEntity>,
         val movies: List<VodCard>,
         val series: List<VodCard>,
+        val newEpisodes: List<NewEpisodeCard>,
     )
 
     /** A row with no cards is left out (not an empty one, nor the TV asking to show it). */
     private fun Cards.rows() = LauncherRows(
         playNext = carryOn.map { it.card() },
         channels = listOfNotNull(
+            row(LauncherTarget.NEW_EPISODES, R.string.home_new_episodes, newEpisodes.map { card(it) }),
             row(LauncherTarget.FAVOURITES, R.string.launcher_favourites, channels.map { it.card() }),
-            row(LauncherTarget.FAVOURITE_MOVIES, R.string.home_favourite_movies, movies.map { card(it, RowCard.Kind.MOVIE) }),
-            row(LauncherTarget.FAVOURITE_SERIES, R.string.home_favourite_series, series.map { card(it, RowCard.Kind.SERIES) }),
+            row(LauncherTarget.FAVOURITE_MOVIES, R.string.home_watch_list_movies, movies.map { card(it, RowCard.Kind.MOVIE) }),
+            row(LauncherTarget.FAVOURITE_SERIES, R.string.home_watch_list_series, series.map { card(it, RowCard.Kind.SERIES) }),
         ),
     )
 
@@ -204,6 +220,16 @@ class LauncherSync(
     }
 
     /**
+     * A series with a new episode: as its card in the watch list's row, opening its page on that episode. The episode is
+     * in the key, so that a later one has a card also after the user took this one off in the launcher.
+     */
+    private fun Cards.card(n: NewEpisodeCard): RowCard {
+        val page = LauncherTarget(LauncherTarget.SERIES_PAGE, pid, n.series.id, season = n.season, episode = n.number)
+        val key = pageKey(pid, LauncherTarget.SERIES_PAGE, n.series.id) + ":${n.season}:${n.number}"
+        return card(n.series, RowCard.Kind.SERIES).copy(key = key, open = open(page), episode = CardEpisode(n.season, n.number))
+    }
+
+    /**
      * A finished episode with another after it (the next one not known yet) is up next, as Home shows it: a tap plays the
      * next one, so its own numbers are left out.
      */
@@ -211,7 +237,7 @@ class LauncherSync(
         key = cardKey(this),
         title = title,
         episode = if (kind == VOD_EPISODE && !finished) {
-            PlayNextCard.Episode(season, episode, episodeTitle?.let { VodTitles.episodeName(it, title) })
+            CardEpisode(season, episode, episodeTitle?.let { VodTitles.episodeName(it, title) })
         } else {
             null
         },
@@ -260,7 +286,9 @@ class LauncherSync(
             KIND to t.kind,
             PLAYLIST to t.playlistId.toString(),
             ITEM to t.itemId.toString(),
-            t.seriesId?.let { SERIES to it.toString() }
+            t.seriesId?.let { SERIES to it.toString() },
+            t.season?.let { SEASON to it.toString() },
+            t.episode?.let { EPISODE to it.toString() }
         ).toMap()
     )
 
@@ -278,6 +306,8 @@ class LauncherSync(
         private const val PLAYLIST = "playlist"
         private const val ITEM = "item"
         private const val SERIES = "series"
+        private const val SEASON = "season"
+        private const val EPISODE = "episode"
 
         /** A Play Next card's key: the launcher's row is matched to it, and the launcher sends it back for its options. */
         fun cardKey(p: WatchProgressEntity) = "${p.playlistId}:${p.kind}:${p.itemId}"
@@ -288,16 +318,16 @@ class LauncherSync(
         /** A favourite film's or series' card's key: as [cardKey], with the kind of page it opens. */
         fun pageKey(pid: Long, page: String, id: Long) = "$pid:$page:$id"
 
-        /** What [cardKey], [channelKey] or [pageKey] made [key] from, or null for a key that is not one. */
+        /** What [cardKey], [channelKey] or [pageKey] (also with a new episode's numbers) made [key] from, or null for a key that is not one. */
         private fun cardTarget(key: String): LauncherTarget? {
             val parts = key.split(':')
             val kind = when (parts.size) {
                 2 -> LauncherTarget.CHANNEL
-                3 -> parts[1]
+                3, 5 -> parts[1]
                 else -> return null
             }
             val playlist = parts.first().toLongOrNull()
-            val item = parts.last().toLongOrNull()
+            val item = (parts.getOrNull(2) ?: parts.last()).toLongOrNull()
             return if (playlist != null && item != null) LauncherTarget(kind, playlist, item) else null
         }
 
@@ -305,7 +335,14 @@ class LauncherSync(
         fun target(context: Context, intent: Intent): LauncherTarget? {
             val v = LauncherLink.read(context, intent) ?: return null
             val pid = v[PLAYLIST]?.toLongOrNull()?.takeIf { it != 0L } ?: return null
-            return LauncherTarget(v[KIND] ?: return null, pid, v[ITEM]?.toLongOrNull() ?: 0, v[SERIES]?.toLongOrNull())
+            return LauncherTarget(
+                v[KIND] ?: return null,
+                pid,
+                v[ITEM]?.toLongOrNull() ?: 0,
+                v[SERIES]?.toLongOrNull(),
+                v[SEASON]?.toIntOrNull(),
+                v[EPISODE]?.toIntOrNull()
+            )
         }
     }
 }
