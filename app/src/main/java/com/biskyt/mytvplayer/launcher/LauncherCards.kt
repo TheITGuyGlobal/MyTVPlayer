@@ -10,8 +10,9 @@ import android.content.Intent
 
 /**
  * What the launcher shows: the Play Next cards, and the app's rows, each a channel of the launcher, in this order. A row
- * not given now (one with nothing in it, such as favourites with none, or Live TV on a Plex server without it) is not
- * on the launcher: one made before is taken away, and the TV does not ask the user to show it.
+ * not given now (such as favourites with none, or Live TV on a Plex server without it) is not on the launcher: one made
+ * before is taken away. A row given with no cards stays there, so that a launcher can list it. The TV does not ask the
+ * user to show it until it has cards.
  */
 data class LauncherRows(val playNext: List<PlayNextCard>, val channels: List<LauncherChannel>)
 
@@ -61,8 +62,8 @@ data class RowCard(
     enum class Kind { CHANNEL, MOVIE, SERIES, EPISODE }
 }
 
-/** What a write did: the app's rows on the launcher now (their channel ids), and those made now (to show). */
-data class Published(val channels: Set<Long>, val made: Set<Long>)
+/** What a write did: the app's rows with cards on the launcher now (their channel ids), and those of them to show now. */
+data class Published(val channels: Set<Long>, val filled: Set<Long>)
 
 /**
  * The app's side of the launcher rows: the Application implements it. [republishLauncher] writes the rows again. (The

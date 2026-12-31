@@ -6,6 +6,7 @@ English, one bullet of one sentence per change.
 ## 1.74.1
 
 - An update of a playlist is faster, because it no longer downloads a TV guide that is less than 2 hours old.
+- The TV's home screen can list the New episodes row before it has any episodes.
 
 ## 1.74.0
 

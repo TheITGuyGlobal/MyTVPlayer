@@ -546,7 +546,8 @@ These are built in already. Keep them when changing the areas they cover.
     A series that leaves the watch list is forgotten at once (`NewEpisodeDao.unfollow`). Another TV that gets the series
     from the sync later has the time of the last change there, a move too (`ChoiceLog`), so it can show fewer.
   - The row has each series once, with its most recent episode not watched. The launcher's row has the same cards, and
-    never a restricted series.
+    never a restricted series. That row stays on the TV's home screen when it is empty (1.74.1, the owner, 2026-12-31), so
+    that MyTVLauncher (1.5.2) can list it, and the user's choice of it is kept: a row made again is a new one.
   - A finished series comes back to Continue watching with the time when its episode was added, not the time of the
     update, so that each TV writes the same row (`VodRepository.bringBack`). "Remove from Continue watching" deletes the
     series' progress, so it stays off.
