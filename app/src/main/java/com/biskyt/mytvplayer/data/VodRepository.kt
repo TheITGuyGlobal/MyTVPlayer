@@ -5,7 +5,9 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.room.withTransaction
+import com.biskyt.mytvplayer.core.vod.EpisodePlace
 import com.biskyt.mytvplayer.core.vod.VodTitles
+import com.biskyt.mytvplayer.core.vod.place
 import com.biskyt.mytvplayer.core.xtream.EpisodeInfo
 import com.biskyt.mytvplayer.core.xtream.SeriesDetails
 import com.biskyt.mytvplayer.core.xtream.VodDetails
@@ -263,10 +265,10 @@ class VodRepository(
     }
 
     /**
-     * After [watched], its series' card is [next]: a row just newer than it, not started (or, started already, where
-     * it got). Each later save of [watched] (the credits play on) writes it again, so it stays the newer.
+     * After [watched], its series' card is [next]: a row just newer than it ([at]), not started (or, started already,
+     * where it got). Each later save of [watched] (the credits play on) writes it again, so it stays the newer.
      */
-    private suspend fun upNext(watched: WatchProgressEntity, next: EpisodeInfo) {
+    private suspend fun upNext(watched: WatchProgressEntity, next: EpisodeInfo, at: Long = watched.updatedAt + 1) {
         val saved = vod.progress(watched.playlistId, VOD_EPISODE, next.id)
         if (saved?.finished == true) return
         val row = saved ?: watched.copy(
@@ -278,7 +280,29 @@ class VodRepository(
             episodeTitle = next.title.ifBlank { null },
             hasNext = false
         )
-        vod.saveProgress(row.copy(updatedAt = watched.updatedAt + 1))
+        vod.saveProgress(row.copy(updatedAt = at))
+    }
+
+    /**
+     * Puts the series of [episodes] (by series id), which the user finished, back on "Continue watching", each with its
+     * next episode (see NewEpisodesCheck): the first one after the one watched last that is not watched too. Its place is
+     * by the time when the provider added it, so that every TV writes the same row.
+     */
+    suspend fun bringBack(playlistId: Long, episodes: Map<Long, List<EpisodeInfo>>, now: Long) {
+        val back = db.withTransaction {
+            episodes.count { (id, all) -> bringBack(vod.seriesProgress(playlistId, id), all, now) }
+                .also { if (it > 0) db.keepProgressRules(playlistId, trim = false) }
+        }
+        if (back > 0) changed(true)
+    }
+
+    private suspend fun bringBack(rows: List<WatchProgressEntity>, episodes: List<EpisodeInfo>, now: Long): Boolean {
+        val last = rows.maxByOrNull { it.updatedAt }?.takeIf { it.finished && !it.hasNext } ?: return false
+        val place = EpisodePlace(last.season ?: 0, last.episode ?: 0)
+        val watched = rows.filter { it.finished }.mapTo(HashSet()) { it.itemId }
+        val next = episodes.firstOrNull { it.place > place && it.id !in watched } ?: return false
+        upNext(last, next, maxOf(last.updatedAt + 1, next.addedMs(now)))
+        return true
     }
 
     /** Takes a movie, or a whole series, off "Continue watching": forgets how far it got (for a series, every episode). */
@@ -409,11 +433,14 @@ class VodRepository(
             ?: withUserXtreamErrors { playlists.client(p).movieDetails(streamId) }.also { movieDetails.put("${p.id}:$streamId", it) }
     }
 
-    suspend fun seriesDetails(p: PlaylistEntity, seriesId: Long): SeriesDetails = if (p.isM3u) {
-        m3u.seriesDetails(p.id, seriesId)
-    } else {
-        seriesDetails["${p.id}:$seriesId"]
-            ?: withUserXtreamErrors { playlists.client(p).seriesDetails(seriesId) }.also { seriesDetails.put("${p.id}:$seriesId", it) }
+    /** With [fresh], from the provider also when kept: they take the place of the ones kept, if there are any. */
+    suspend fun seriesDetails(p: PlaylistEntity, seriesId: Long, fresh: Boolean = false): SeriesDetails {
+        if (p.isM3u) return m3u.seriesDetails(p.id, seriesId)
+        val key = "${p.id}:$seriesId"
+        val kept = seriesDetails[key]
+        if (kept != null && !fresh) return kept
+        return withUserXtreamErrors { playlists.client(p).seriesDetails(seriesId) }
+            .also { if (kept != null || !fresh) seriesDetails.put(key, it) }
     }
 
     suspend fun movieUrl(p: PlaylistEntity, m: MovieEntity): String = m.streamUrl ?: playlists.client(p).movieUrl(m.streamId, m.extension)

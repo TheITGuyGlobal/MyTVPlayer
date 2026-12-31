@@ -24,14 +24,14 @@ class ServerSlots(private val beforeEach: suspend () -> Unit = {}) {
 
     /**
      * Runs [block] when a download from [url]'s server can start. When it throws an error that is [worthRetry], or
-     * [failed] says that its result failed, it runs again once, alone. [block] must not wait for another download from the same server.
+     * [failed] says that its result failed, it runs again once, alone (not without [again]). [block] must not wait for another download from the same server.
      */
-    suspend fun <T> withSlot(url: String, failed: (T) -> Boolean = { false }, block: suspend () -> T): T {
+    suspend fun <T> withSlot(url: String, again: Boolean = true, failed: (T) -> Boolean = { false }, block: suspend () -> T): T {
         val count = synchronized(running) { running.getOrPut(serverOf(url)) { MutableStateFlow(0) } }
         val first = try {
             run(count, 1, block)
         } catch (e: IOException) {
-            if (!worthRetry(e)) throw e
+            if (!again || !worthRetry(e)) throw e
             return run(count, SAME_TIME, block)
         }
         return if (failed(first)) run(count, SAME_TIME, block) else first

@@ -395,6 +395,14 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun `version 22 to 23 adds the tables of the new episodes`() {
+        helper.createDatabase("migration-test-23", 22).close()
+        helper.runMigrationsAndValidate("migration-test-23", 23, true).use { db ->
+            assertTrue(db.rows("followed_series").isEmpty() && db.rows("new_episode").isEmpty())
+        }
+    }
+
     /** The first row of [table], column by column, as text (no row: empty). */
     private fun SupportSQLiteDatabase.rows(table: String): Map<String, String?> = query("SELECT * FROM `$table`").use { c ->
         if (!c.moveToFirst()) return emptyMap()

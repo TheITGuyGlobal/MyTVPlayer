@@ -158,7 +158,7 @@ class DetailPagesScreenshotTest {
         // (MyTvTheme gives the page its own density), from each node's position: boundsInRoot is clipped by its parents.
         val screen = compose.onRoot().fetchSemanticsNode().size.height
         val resume = compose.onNode(hasText("Continue", substring = true) and hasClickAction()).fetchSemanticsNode()
-        val heart = compose.onNode(hasContentDescription("Add to favourites") and hasClickAction()).fetchSemanticsNode()
+        val heart = compose.onNode(hasContentDescription("Add to watch list") and hasClickAction()).fetchSemanticsNode()
         assertEquals(resume.positionInRoot.y, heart.positionInRoot.y, 1f)
         assertEquals(resume.size.height, heart.size.height)
         assertTrue(heart.positionInRoot.x > resume.positionInRoot.x + resume.size.width)

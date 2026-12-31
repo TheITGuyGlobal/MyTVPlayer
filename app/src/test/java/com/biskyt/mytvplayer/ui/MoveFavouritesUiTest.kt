@@ -344,8 +344,8 @@ class MoveFavouritesUiTest {
         waitFor("Paddington 2")
         compose.onAllNodes(hasText("Paddington 2", substring = true) and hasClickAction())[0]
             .performSemanticsAction(SemanticsActions.OnLongClick)
-        waitFor("Remove from favourites")
-        compose.onNode(hasText("Remove from favourites")).performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("Remove from watch list")
+        compose.onNode(hasText("Remove from watch list")).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitAdvancingClock(stepMs = 50) { compose.onAllNodes(hasText("Paddington 2")).fetchSemanticsNodes().isEmpty() }
         compose.waitAdvancingClock(stepMs = 50) { focused("Dune") }
     }

@@ -46,9 +46,9 @@ import com.biskyt.mytvplayer.ui.common.AppIcons
 import com.biskyt.mytvplayer.ui.common.ProgressLine
 import com.biskyt.mytvplayer.ui.common.Tab
 import com.biskyt.mytvplayer.ui.common.favouriteIcon
-import com.biskyt.mytvplayer.ui.common.favouriteLabel
 import com.biskyt.mytvplayer.ui.common.rememberTrailerOpener
 import com.biskyt.mytvplayer.ui.common.shortEpisodeLabel
+import com.biskyt.mytvplayer.ui.common.watchListLabel
 import com.biskyt.mytvplayer.ui.player.episodeName
 import com.biskyt.mytvplayer.ui.theme.LocalAccent
 import com.biskyt.mytvplayer.ui.theme.Palette
@@ -126,9 +126,9 @@ private fun SeriesButtons(
             val tile = Modifier.weight(1f)
             PhoneTileButton(
                 favouriteIcon(favourite),
-                stringResource(R.string.common_favourite_mark),
+                stringResource(R.string.common_watch_list),
                 tile,
-                iconDescription = favouriteLabel(favourite)
+                iconDescription = watchListLabel(favourite)
             ) { vm.toggleFavourite() }
             vm.info.trailer?.let { url ->
                 PhoneTileButton(AppIcons.Trailer, stringResource(R.string.vod_trailer), tile) { trailer(url) }

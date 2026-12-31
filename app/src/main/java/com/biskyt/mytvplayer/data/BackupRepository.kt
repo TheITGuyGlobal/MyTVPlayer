@@ -119,6 +119,7 @@ class BackupRepository(
     suspend fun restore(input: InputStream): Boolean {
         val backup = read(input)
         val hasPlaylists = sync.whileIdle {
+            sync.stopNewEpisodes()
             apply(backup).also {
                 epg.forgetDownloads()
                 // The old lists and guides are gone: give their space back before downloading again (optional, so

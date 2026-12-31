@@ -244,11 +244,11 @@ fun VodBrowseScreen(type: String, initialFilter: VodFilter?) {
     vm.optionsFor?.let { card -> PosterOptions(vm, card, filter, playlist?.id ?: 0) }
 }
 
-/** The lists to choose from, for a TV's column and a phone's chips: Favourites, the newest, all, then each category. */
+/** The lists to choose from, for a TV's column and a phone's chips: the watch list, the newest, all, then each category. */
 @Composable
 internal fun vodEntries(vm: VodBrowseViewModel): List<CategoryEntry<VodFilter>> {
     val categories by vm.categories.collectAsState()
-    val favourites = stringResource(R.string.common_favourites)
+    val favourites = stringResource(R.string.common_watch_list)
     val newest = stringResource(if (vm.isMovies) R.string.vod_recently_added else R.string.vod_recently_updated)
     val all = stringResource(if (vm.isMovies) R.string.vod_all_movies else R.string.vod_all_series)
     return remember(categories, favourites, newest, all) {
@@ -266,12 +266,12 @@ internal fun vodEntries(vm: VodBrowseViewModel): List<CategoryEntry<VodFilter>> 
  */
 internal class EmptyTitles(@param:StringRes val message: Int, val actions: List<Pair<Int, () -> Unit>>)
 
-/** Favourites with none: how to add some. Another list with none: Load now, and Choose categories. */
+/** A watch list with none: how to add some. Another list with none: Load now, and Choose categories. */
 @Composable
 internal fun emptyTitles(vm: VodBrowseViewModel, pid: Long, favourites: Boolean): EmptyTitles {
     val nav = LocalNavigator.current
     return if (favourites) {
-        EmptyTitles(R.string.vod_no_favourites, emptyList())
+        EmptyTitles(R.string.vod_no_watch_list, emptyList())
     } else {
         EmptyTitles(
             R.string.vod_nothing_here,

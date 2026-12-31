@@ -4,12 +4,14 @@ import androidx.annotation.StringRes
 import com.biskyt.mytvplayer.R
 import com.biskyt.mytvplayer.appString
 import com.biskyt.mytvplayer.data.db.CAT_LIVE
+import com.biskyt.mytvplayer.data.db.PlaylistEntity
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
@@ -87,7 +90,9 @@ class SyncManager(
      */
     private val otherTvChoices: suspend () -> Unit = {},
     /** Keeps how the last run of each part went, for the "Last update" page. */
-    private val stats: UpdateStatsStore? = null
+    private val stats: UpdateStatsStore? = null,
+    /** Looks for new episodes: a job of its own after each update of the movies and series (see NewEpisodesCheck). */
+    private val newEpisodes: suspend (PlaylistEntity) -> Unit = {}
 ) {
     private val mutex = Mutex()
     private val _state = MutableStateFlow<SyncState>(SyncState.Idle)
@@ -115,6 +120,7 @@ class SyncManager(
         scope.launch {
             settings.activePlaylistId.drop(1).collectLatest { id ->
                 running?.takeIf { it.first != id }?.second?.cancel()
+                looks.forEach { it.cancel() }
                 updateOutOfDateGuides(id, newChannels = true)
             }
         }
@@ -135,7 +141,15 @@ class SyncManager(
      */
     suspend fun refreshAllNow() {
         inUse().forEach { refreshNow(it, Guides.OUT_OF_DATE) }
+        // The daily update's worker ends with this, and the app's process can then stop.
+        awaitNewEpisodes()
     }
+
+    /** Waits for the look for new episodes that the last update started, if it still runs. */
+    suspend fun awaitNewEpisodes() = looks.toList().joinAll()
+
+    /** Stops the look for new episodes: before every playlist is replaced (within [whileIdle], so no other starts). */
+    suspend fun stopNewEpisodes() = looks.toList().forEach { it.cancelAndJoin() }
 
     /** The guides that an update of a playlist downloads after its channels. */
     enum class Guides {
@@ -387,6 +401,33 @@ class SyncManager(
             }
         }
         started.merge(playlistId to Part.VOD, turn, ::maxOf)
+        lookForNewEpisodes(p)
+    }
+
+    /** The looks for new episodes that have not ended: one, and any before it that it stopped. */
+    private val looks = ConcurrentHashMap.newKeySet<Job>()
+
+    /**
+     * Not a part of the update: the lists are stored, so a look that is cut short (by a switch to another playlist, or by
+     * the next look) must not make them due again, and other updates do not wait for it. What it did not get to, the next
+     * one does. A failure is not shown.
+     */
+    @Suppress("TooGenericExceptionCaught") // as attempt: never allowed to crash the app
+    private fun lookForNewEpisodes(p: PlaylistEntity) {
+        val before = looks.toList().onEach { it.cancel() }
+        val look = scope.launch(UpdatePriority) {
+            before.joinAll()
+            if (settings.current().activePlaylistId != p.id) return@launch
+            try {
+                newEpisodes(p)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The next update looks again.
+            }
+        }
+        looks += look
+        look.invokeOnCompletion { looks -= look }
     }
 
     private suspend fun importGuide(

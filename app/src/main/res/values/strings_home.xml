@@ -2,6 +2,8 @@
 <resources>
     <!-- Home screen row headings. "Continue watching" and "Recently watched" are also named in the remove actions below. -->
     <string name="home_carry_on">Continue watching</string>
+    <!-- Home row under Continue watching (also a row on the TV's home screen): the watch list's series with a new episode -->
+    <string name="home_new_episodes">New episodes</string>
     <string name="home_on_now">Your channels, on now</string>
 
     <!-- Options for a channel card (hold OK on it). -->
@@ -27,9 +29,9 @@
 
     <!-- Carry on card for a finished episode. %1$s: the episode, written short, e.g. "S1 E2". -->
     <string name="home_up_next_after">Up next after %1$s</string>
-    <!-- Home rows of the favourite series and movies, below Recently watched -->
-    <string name="home_favourite_series">Favourite series</string>
-    <string name="home_favourite_movies">Favourite movies</string>
+    <!-- Home rows of the series and movies in the watch list, below Recently watched -->
+    <string name="home_watch_list_series">Series watch list</string>
+    <string name="home_watch_list_movies">Movie watch list</string>
     <!-- An episode on a Continue watching card, short: season and episode, as "S1E2" -->
     <string name="home_episode_code">S%1$dE%2$d</string>
     <!-- Time left on a Continue watching card, short: minutes; hours and minutes -->

@@ -11,7 +11,7 @@
     <string name="vod_sort_title">Ordem: A a Z</string>
     <string name="vod_sort_rating_high">Ordem: melhor avaliados</string>
     <string name="vod_sort_rating_low">Ordem: pior avaliados</string>
-    <string name="vod_no_favourites">Nenhum favorito ainda. Abra um título e escolha “Adicionar aos favoritos”.</string>
+    <string name="vod_no_watch_list">Sua lista para assistir está vazia. Abra um título e escolha “Adicionar à lista para assistir”.</string>
     <string name="vod_nothing_here">Nada aqui ainda. Carregue agora ou escolha quais categorias carregar.</string>
     <string name="vod_load_now">Carregar agora</string>
     <string name="vod_choose_categories">Escolher categorias</string>

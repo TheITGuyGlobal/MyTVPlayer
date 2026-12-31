@@ -11,6 +11,7 @@ import com.biskyt.mytvplayer.core.xtream.EpisodeInfo
 import com.biskyt.mytvplayer.core.xtream.SeriesDetails
 import com.biskyt.mytvplayer.data.db.WatchProgressEntity
 import com.biskyt.mytvplayer.ui.common.formatDate
+import com.biskyt.mytvplayer.ui.home.episodeCode
 
 // What TMDB says of a series as a whole, for its library page and its TMDB page.
 
@@ -64,7 +65,7 @@ fun unwatched(episodes: List<EpisodeInfo>, progress: Map<Long, WatchProgressEnti
 fun nextEpisodeLine(t: TmdbTitle?): String? {
     val next = t?.nextEpisode ?: return null
     val date = next.airDate ?: return null
-    val code = stringResource(R.string.home_episode_code, next.season, next.number)
+    val code = episodeCode(next.season, next.number)
     return stringResource(R.string.vod_next_episode, "${formatDate(date)} · $code")
 }
 

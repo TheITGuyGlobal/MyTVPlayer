@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -50,9 +51,11 @@ import com.biskyt.mytvplayer.data.db.CAT_LIVE
 import com.biskyt.mytvplayer.data.db.CAT_MOVIE
 import com.biskyt.mytvplayer.data.db.CAT_SERIES
 import com.biskyt.mytvplayer.data.db.ChannelEntity
+import com.biskyt.mytvplayer.data.db.NewEpisodeCard
 import com.biskyt.mytvplayer.data.db.VOD_TYPES
 import com.biskyt.mytvplayer.data.db.VodCard
 import com.biskyt.mytvplayer.data.db.WatchProgressEntity
+import com.biskyt.mytvplayer.data.newEpisodeCards
 import com.biskyt.mytvplayer.ui.LocalNavigator
 import com.biskyt.mytvplayer.ui.Screen
 import com.biskyt.mytvplayer.ui.appViewModel
@@ -162,6 +165,11 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     }
 
+    /** The series in the watch list with a new episode. Null until read, as [carryOn]: its row can be the first. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val newEpisodes: StateFlow<List<NewEpisodeCard>?> = activePlaylist.flatMapLatest { c.db.newEpisodeCards(it, c.settings.settings) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** Moving a favourite within its row. */
     val mover = FavouriteMover(viewModelScope, c.favourites, c.movedOrders) { playlistId.value }
 
@@ -186,8 +194,8 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
 
     fun hide(ch: ChannelEntity) = c.appScope.launch { c.channels.setHidden(ch.playlistId, ch.streamId, true) }
 
-    /** The Continue watching card that was played last, while it plays (see [PlayedCardEffect]). */
-    var played: WatchProgressEntity? = null
+    /** The card of Continue watching or of the new episodes that was opened last, while its page or player shows (see [PlayedCardEffect]). */
+    internal var played: HomeTile? = null
 
     val nowNext = guideNowNext(viewModelScope, c) { playlistId.value }
 }
@@ -202,7 +210,7 @@ fun HomeScreen() {
     if (LocalFormFactor.current.isTv) TvHome(vm) else PhoneHome(vm)
 }
 
-/** Home on a TV: Continue watching, the favourite channels, recently watched, then favourite series and movies. */
+/** Home on a TV: Continue watching, the new episodes, the favourite channels, recently watched, then the watch list. */
 @Composable
 private fun TvHome(vm: HomeViewModel) {
     val nav = LocalNavigator.current
@@ -210,26 +218,34 @@ private fun TvHome(vm: HomeViewModel) {
     val recent by vm.recent.collectAsState()
     val carryOnRead by vm.carryOn.collectAsState()
     val carryOn = carryOnRead.orEmpty()
+    val newEpisodesRead by vm.newEpisodes.collectAsState()
+    val newEpisodes = newEpisodesRead.orEmpty()
     // States, read where used: shown() below must see a row change after its card is taken off.
     val favouriteVod = VOD_TYPES.associateWith { vm.favouriteVod.getValue(it).collectAsState() }
     val pid = vm.playlistId.collectAsState().value
     // The first card of the first row, at the top of the page: once the rows are read, and each time the app comes back
     // to the front (the owner, 2026-11-11). See TopFocus.
     var options by remember { mutableStateOf<HomeTile?>(null) }
+
+    fun busy() = options != null || vm.mover.moving != null
     val top = rememberTopFocus(
-        rows = { if (favourites == null || carryOnRead == null) null else carryOnRead.orEmpty().isNotEmpty() },
-        busy = { options != null || vm.mover.moving != null }
+        rows = { firstRow(carryOnRead, newEpisodesRead, favourites) },
+        busy = ::busy
     )
-    val first = Modifier.focusRequester(top.requester)
+
+    /** For the first card of [row]: the first focus when that row is the first one. */
+    fun first(row: FirstRow) =
+        if (firstRow(carryOnRead, newEpisodesRead, favourites) == row) Modifier.focusRequester(top.requester) else Modifier
     // After a card is taken off its row (focus would otherwise go with it): see Refocus.
     var refocus by remember { mutableStateOf<Refocus?>(null) }
     val again = remember { FocusRequester() }
     LaunchedEffect(refocus) { if (refocus != null) runCatching { again.requestFocus() } }
     val scope = rememberCoroutineScope()
-    PlayedCardEffect(vm, { carryOnRead }, top) { options != null || vm.mover.moving != null }
 
     // (Reads the states, so a change shows in a snapshotFlow.)
-    fun shown(tile: HomeTile) = tile.isIn(recent, favourites.orEmpty(), carryOnRead.orEmpty()) { favouriteVod.getValue(it).value }
+    fun shown(tile: HomeTile) =
+        tile.isIn(recent, favourites.orEmpty(), carryOnRead.orEmpty(), newEpisodesRead.orEmpty()) { favouriteVod.getValue(it).value }
+    PlayedCardEffect(vm, { firstRow(carryOnRead, newEpisodesRead, favourites) != null && !shown(it) }, top, ::busy)
 
     MoveBackHandler(vm.mover)
     TabScaffold(
@@ -248,16 +264,22 @@ private fun TvHome(vm: HomeViewModel) {
                 item {
                     Column {
                         SectionTitle(stringResource(R.string.home_carry_on))
-                        CarryOnRow(carryOn, first, refocus?.carryOn, again, top.carryOnRow, { options = HomeTile.CarryOn(it) }) {
-                            vm.played = it
+                        CarryOnRow(carryOn, first(FirstRow.CARRY_ON), refocus?.carryOn, again, top.carryOnRow, {
+                            options =
+                                HomeTile.CarryOn(it)
+                        }) {
+                            vm.played = HomeTile.CarryOn(it)
                             nav.push(Screen.VodPlayer(pid, it.itemId, it.seriesId, continueSeries = true))
                         }
                     }
                 }
             }
+            newEpisodesRow(newEpisodes, top.newEpisodeRow, first(FirstRow.NEW_EPISODES), { options = it.tile() }) {
+                vm.played = it.tile()
+                nav.push(it.page(pid))
+            }
             item {
-                // The first row unless Continue watching has cards.
-                val onTop = (if (carryOn.isEmpty()) first else Modifier).then(
+                val onTop = first(FirstRow.CHANNELS).then(
                     if (refocus?.carryOn ==
                         null
                     ) {
@@ -291,7 +313,7 @@ private fun TvHome(vm: HomeViewModel) {
                     }
                 }
             }
-            // Favourite series, then movies.
+            // The watch list: series, then movies.
             favouriteVod.forEach { (type, cards) ->
                 titledRow(favouriteRowTitle(type), cards.value, {
                     it.id
@@ -321,21 +343,19 @@ private fun TvHome(vm: HomeViewModel) {
 }
 
 /**
- * Back from playing a Continue watching card: if the card played goes from the row soon after (the player's last save,
+ * Back from playing a Continue watching card, or a new episode: if the card played goes from the row soon after (the player's last save,
  * which it starts as it closes, takes it off: an episode or a film watched to its end), focus goes to the first card of
  * the row (the next episode, if there is one). A card still there (playback stopped part way) keeps focus, as any card
  * Home opened does (see ReturnFocus). Not once the remote is used, nor while [busy]. The owner, 2026-11-14.
  */
 @Composable
-private fun PlayedCardEffect(vm: HomeViewModel, rows: () -> List<WatchProgressEntity>?, top: TopFocus, busy: () -> Boolean) {
+private fun PlayedCardEffect(vm: HomeViewModel, gone: (HomeTile) -> Boolean, top: TopFocus, busy: () -> Boolean) {
     LaunchedEffect(Unit) {
         val played = vm.played ?: return@LaunchedEffect
         vm.played = null
         val inputs = top.inputs
-        val gone = withTimeoutOrNull(PLAYED_SAVE_MS) {
-            snapshotFlow { rows() }.filterNotNull().first { list -> list.none { it.sameCard(played) } }
-        }
-        if (gone != null && top.inputs == inputs && !busy()) top.take()
+        val left = withTimeoutOrNull(PLAYED_SAVE_MS) { snapshotFlow { gone(played) }.first { it } }
+        if (left != null && top.inputs == inputs && !busy()) top.take()
     }
 }
 
@@ -351,29 +371,51 @@ private const val PLAYED_SAVE_MS = 5_000L
  */
 private class Refocus(val carryOn: Int?)
 
+/** The series in the watch list with a new episode; [first] is for the first card. */
+private fun LazyListScope.newEpisodesRow(
+    cards: List<NewEpisodeCard>,
+    place: LazyListState,
+    first: Modifier,
+    onOptions: (NewEpisodeCard) -> Unit,
+    onOpen: (NewEpisodeCard) -> Unit
+) = titledRow(R.string.home_new_episodes, cards, { it.series.id }, place = place, stopAtEnds = true) { card ->
+    PosterCard(
+        card.series,
+        if (card == cards.first()) first else Modifier,
+        line = episodeCode(card.season, card.number),
+        onLongClick = { onOptions(card) }
+    ) { onOpen(card) }
+}
+
 /** Whether this card is still on its row. */
 private fun HomeTile.isIn(
     recent: List<ChannelEntity>,
     favourites: List<ChannelEntity>,
     carryOn: List<WatchProgressEntity>,
+    newEpisodes: List<NewEpisodeCard>,
     favouriteVod: (String) -> List<VodCard>
 ): Boolean = when (this) {
     is HomeTile.Channel -> (if (list == ChannelFilter.Recent) recent else favourites).any { it.streamId == ch.streamId }
     is HomeTile.CarryOn -> carryOn.any { it.sameCard(p) }
-    is HomeTile.Vod -> favouriteVod(type).any { it.id == card.id }
+    is HomeTile.Vod -> (if (newEpisode) newEpisodes.map { it.series } else favouriteVod(type)).any { it.id == card.id }
 }
 
 /**
- * A Home card whose options are open: a channel (from [list]: favourites or recently watched), a title carried on, or a
- * favourite movie or series.
+ * A Home card whose options are open: a channel (from [list]: favourites or recently watched), a title carried on, or
+ * a movie or series of the watch list (from its own row, or from the row of new episodes: [Vod.newEpisode]).
  */
 internal sealed interface HomeTile {
     data class Channel(val ch: ChannelEntity, val list: ChannelFilter) : HomeTile
 
     data class CarryOn(val p: WatchProgressEntity) : HomeTile
 
-    data class Vod(val type: String, val card: VodCard) : HomeTile
+    data class Vod(val type: String, val card: VodCard, val newEpisode: Boolean = false) : HomeTile
 }
+
+internal fun NewEpisodeCard.tile() = HomeTile.Vod(CAT_SERIES, series, newEpisode = true)
+
+/** The page that a new episode's card opens: its series', on that episode. */
+internal fun NewEpisodeCard.page(pid: Long) = Screen.SeriesDetails(pid, series.id, season, number)
 
 /**
  * Holding OK on a Home card: watch it, and favourites, catch-up and the guide source, or take it off its row. The TV's
@@ -421,7 +463,8 @@ internal fun TileOptions(tile: HomeTile, vm: HomeViewModel, pid: Long, movable: 
             )
         }
         is HomeTile.CarryOn -> CarryOnOptions(tile.p, onDismiss)
-        is HomeTile.Vod -> FavouriteOptions(tile, vm, pid, movable, onDismiss)
+        // (The new episodes are in order of time: no Move.)
+        is HomeTile.Vod -> FavouriteOptions(tile, vm, pid, movable && !tile.newEpisode, onDismiss)
     }
 }
 
@@ -526,14 +569,14 @@ private fun episodeMore(
     return episodeAndShowActions(own, show)
 }
 
-/** A favourite film's or series' options: the same as everywhere, with Move ([VodOptions]). */
+/** The options of a film or series of the watch list: the same as everywhere, with Move if [movable] ([VodOptions]). */
 @Composable
 private fun FavouriteOptions(tile: HomeTile.Vod, vm: HomeViewModel, pid: Long, movable: Boolean, onDismiss: (removed: Boolean) -> Unit) {
     val close = { onDismiss(false) }
     VodOptions(
         pid,
         PickedTitle(tile.type, tile.card.id, tile.card.title),
-        // A card on these rows is a favourite.
+        // A card on these rows is in the watch list.
         favourite = true,
         setFavourite = { favourite ->
             vm.setVodFavourite(pid, tile.type, tile.card.id, favourite)
@@ -655,9 +698,12 @@ internal fun carryOnLeft(p: WatchProgressEntity): String = when {
     else -> ""
 }
 
+@Composable
+private fun episodeCode(p: WatchProgressEntity) = episodeCode(p.season ?: 0, p.episode ?: 0)
+
 /** An episode, short, as a card has room for: "S1E2". */
 @Composable
-private fun episodeCode(p: WatchProgressEntity) = stringResource(R.string.home_episode_code, p.season ?: 0, p.episode ?: 0)
+internal fun episodeCode(season: Int, number: Int) = stringResource(R.string.home_episode_code, season, number)
 
 /** Time left, short, as a card has room for: "22m", "1h", "1h 5m" (whole minutes, rounded up). */
 @Composable
@@ -673,13 +719,24 @@ private fun shortLeft(ms: Long): String {
 private const val MS_PER_MINUTE = 60_000L
 private const val MINUTES_PER_HOUR = 60
 
-/** The title of Home's row of favourite movies or series ([type]). */
+/** The title of Home's row of the watch list's movies or series ([type]). */
 @StringRes
-internal fun favouriteRowTitle(type: String) = if (type == CAT_MOVIE) R.string.home_favourite_movies else R.string.home_favourite_series
+internal fun favouriteRowTitle(type: String) = if (type == CAT_MOVIE) R.string.home_watch_list_movies else R.string.home_watch_list_series
+
+/** Which of Home's rows is the first one now. */
+private enum class FirstRow { CARRY_ON, NEW_EPISODES, CHANNELS }
+
+/** Home's first row; null until its rows are read. */
+private fun firstRow(carryOn: List<*>?, newEpisodes: List<*>?, favourites: List<*>?): FirstRow? = when {
+    favourites == null || carryOn == null || newEpisodes == null -> null
+    carryOn.isNotEmpty() -> FirstRow.CARRY_ON
+    newEpisodes.isNotEmpty() -> FirstRow.NEW_EPISODES
+    else -> FirstRow.CHANNELS
+}
 
 /**
  * Home's first focus: the first card of its first row, with the page at the top. It takes focus once the rows are read
- * (not before: whether Continue watching, the first row, has cards). Until the remote or a touch is used, it takes it
+ * (not before: whether Continue watching and the new episodes, the rows above the channels, have cards). Until the remote or a touch is used, it takes it
  * again when that changes (a sync brings in Continue watching above the card that has focus). And each time the app
  * comes back to the front, Home is at its top again, on that card (the owner, 2026-11-11), unless a card is being moved
  * or its options are open. Coming back from a screen that Home opened, the card used last has focus instead (see
@@ -687,8 +744,9 @@ internal fun favouriteRowTitle(type: String) = if (type == CAT_MOVIE) R.string.h
  */
 private class TopFocus(
     val list: LazyListState,
-    /** The places of the rows that can be first, Continue watching's and the favourite channels'. */
+    /** The places of the rows that can be first (see [FirstRow]). */
     val carryOnRow: LazyListState,
+    val newEpisodeRow: LazyListState,
     val channelRow: LazyListState,
     val requester: FocusRequester
 ) {
@@ -711,21 +769,22 @@ private class TopFocus(
         list.scrollToItem(0)
         // The first row back at its start too, so that its first card is there to take focus. (Only a row on show: one
         // not laid out would wait for ever.)
-        listOf(carryOnRow, channelRow).forEach { if (it.layoutInfo.totalItemsCount > 0) it.scrollToItem(0) }
+        listOf(carryOnRow, newEpisodeRow, channelRow).forEach { if (it.layoutInfo.totalItemsCount > 0) it.scrollToItem(0) }
         val focused = settleFor { runCatching { requester.requestFocus(FocusDirection.Enter) }.getOrDefault(false) }
         if (focused) taken = true
     }
 }
 
-/** See [TopFocus]. [rows]: null until Home's rows are read, then whether Continue watching has cards. */
+/** See [TopFocus]. [rows]: null until Home's rows are read, then the first one. */
 @Composable
-private fun rememberTopFocus(rows: () -> Boolean?, busy: () -> Boolean): TopFocus {
+private fun rememberTopFocus(rows: () -> FirstRow?, busy: () -> Boolean): TopFocus {
     val back = LocalReturnFocus.current
     // The page's and its first row's places are saved with Home: coming back, the card used last is there for focus.
     val list = rememberLazyListState()
     val carryOnRow = rememberLazyListState()
+    val newEpisodeRow = rememberLazyListState()
     val channelRow = rememberLazyListState()
-    val top = remember { TopFocus(list, carryOnRow, channelRow, FocusRequester()) }
+    val top = remember { TopFocus(list, carryOnRow, newEpisodeRow, channelRow, FocusRequester()) }
     val scope = rememberCoroutineScope()
     LifecycleStartEffect(top) {
         // Back to the front (not the first start: Home has not taken its first focus yet, and the rows below see to it).

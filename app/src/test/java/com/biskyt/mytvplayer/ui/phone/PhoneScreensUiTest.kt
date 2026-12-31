@@ -159,7 +159,7 @@ class PhoneScreensUiTest {
         compose.waitForText(title, stepMs = 50)
         compose.onAllNodes(hasText(title) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))[0]
             .performSemanticsAction(SemanticsActions.OnLongClick)
-        compose.waitForText("Add to favourites", stepMs = 50)
+        compose.waitForText("Add to watch list", stepMs = 50)
         compose.waitForText("Cast and crew", stepMs = 50)
     }
 

@@ -4,9 +4,11 @@ import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mytvplayer.data.db.CAT_LIVE
 import com.biskyt.mytvplayer.data.db.CAT_MOVIE
 import com.biskyt.mytvplayer.data.db.CAT_SERIES
+import com.biskyt.mytvplayer.data.db.NewEpisodeEntity
 import com.biskyt.mytvplayer.data.db.VOD_EPISODE
 import com.biskyt.mytvplayer.data.db.VOD_MOVIE
 import com.biskyt.mytvplayer.data.db.WatchProgressEntity
+import com.biskyt.mytvplayer.launcher.CardEpisode
 import com.biskyt.mytvplayer.launcher.LauncherRows
 import com.biskyt.mytvplayer.launcher.LauncherWriter
 import com.biskyt.mytvplayer.launcher.Published
@@ -183,10 +185,10 @@ class LauncherSyncTest {
         val rows = writer.published.last().channels
         assertEquals(listOf("favourites", "favourite-movies", "favourite-series"), rows.map { it.key })
         val (_, movies, series) = rows
-        assertEquals("Favourite movies", movies.name)
+        assertEquals("Movie watch list", movies.name)
         assertEquals(listOf("$pid:${LauncherTarget.MOVIE_PAGE}:701"), movies.cards.map { it.key })
         assertEquals(RowCard.Kind.MOVIE, movies.cards.single().kind)
-        assertEquals("Favourite series", series.name)
+        assertEquals("Series watch list", series.name)
         assertEquals(listOf(RowCard.Kind.SERIES), series.cards.map { it.kind })
         assertNotNull("a poster", series.cards.single().imageUrl)
         eventually("all three rows to show") { sync.madeChannels.value == setOf(CHANNELS, MOVIES, SERIES) }
@@ -215,6 +217,29 @@ class LauncherSyncTest {
     }
 
     @Test
+    fun `new episodes are the first row, each card opening its series on the episode, never a restricted one`() = runBlocking {
+        c.vod.setFavourite(pid, CAT_SERIES, 77, true)
+        c.db.newEpisodes().insert(listOf(NewEpisodeEntity(pid, 77, 2, 1, 9003, System.currentTimeMillis())))
+        val sync = turnedOn()
+        eventually("the row") { writer.published.lastOrNull()?.channels.orEmpty().any { it.key == "new-episodes" } }
+        val row = writer.published.last().channels.first()
+        assertEquals("New episodes", row.name)
+        val card = row.cards.single()
+        // With the episode, so that a later one is another card. The options are the series'.
+        assertEquals("$pid:${LauncherTarget.SERIES_PAGE}:77:2:1", card.key)
+        assertEquals(LauncherTarget(LauncherTarget.SERIES_PAGE, pid, 77), sync.optionsTarget(card.key))
+        assertEquals(CardEpisode(2, 1), card.episode)
+        val page = LauncherSync.target(app, card.open)
+        assertEquals(LauncherTarget(LauncherTarget.SERIES_PAGE, pid, 77, season = 2, episode = 1), page)
+        assertTrue(sync.allows(page!!))
+        assertTrue(sync.allows(LauncherSync.target(app, row.open)!!))
+
+        c.parental.setRestricted(pid, CAT_SERIES, "20", true)
+        sync.republish()
+        eventually("the row taken off") { writer.published.last().channels.none { it.key == "new-episodes" } }
+    }
+
+    @Test
     fun `when playback stops, Continue watching goes to the launcher at once, not once changes settle`() = runBlocking {
         // The app's own sync (TestApp records what it writes), as playback saves through the app's repository.
         c.settings.update { it.copy(launcherRows = true) }
@@ -237,6 +262,7 @@ class LauncherSyncTest {
         const val CHANNELS = 7L
         const val MOVIES = 8L
         const val SERIES = 9L
-        val ID = mapOf("favourites" to CHANNELS, "favourite-movies" to MOVIES, "favourite-series" to SERIES)
+        const val NEW = 10L
+        val ID = mapOf("new-episodes" to NEW, "favourites" to CHANNELS, "favourite-movies" to MOVIES, "favourite-series" to SERIES)
     }
 }

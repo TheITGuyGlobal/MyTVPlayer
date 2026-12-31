@@ -111,9 +111,9 @@ class VodFocusUiTest {
         repeat(MAX_KEYS) { if ("Bodyguard" !in compose.focusedText()) compose.pressAndRead(Key.DirectionRight) }
         compose.onAllNodes(hasText("Bodyguard", substring = true) and hasClickAction())[0]
             .performSemanticsAction(SemanticsActions.OnLongClick)
-        compose.waitForText("Add to favourites", stepMs = 50)
-        compose.onNode(hasText("Add to favourites") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitAdvancingClock(stepMs = 50) { compose.onAllNodes(hasText("Add to favourites")).fetchSemanticsNodes().isEmpty() }
+        compose.waitForText("Add to watch list", stepMs = 50)
+        compose.onNode(hasText("Add to watch list") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitAdvancingClock(stepMs = 50) { compose.onAllNodes(hasText("Add to watch list")).fetchSemanticsNodes().isEmpty() }
         compose.settle()
         assertTrue("Focus is on: ${compose.focusedText()}", "Bodyguard" in compose.focusedText())
     }

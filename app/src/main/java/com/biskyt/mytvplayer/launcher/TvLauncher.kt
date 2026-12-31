@@ -276,6 +276,10 @@ private fun RowCard.values(channelId: Long, weight: Int, pictures: Map<String, U
     .setType(kind.type())
     .setTitle(name)
     .setWeight(weight)
+    .apply {
+        episode?.season?.let { setSeasonNumber(it) }
+        episode?.number?.let { setEpisodeNumber(it) }
+    }
     // A channel's logo is wide; a film's, series' or episode's poster is portrait.
     .apply { imageUrl?.let(pictures::get)?.let { setPosterArtUri(it).setPosterArtAspectRatio(kind.shape()) } }
     .setIntentUri(open.asUri())

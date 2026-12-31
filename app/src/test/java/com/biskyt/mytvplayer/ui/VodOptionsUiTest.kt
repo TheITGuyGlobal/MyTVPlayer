@@ -98,7 +98,7 @@ class VodOptionsUiTest {
     private fun options(screen: Screen, title: String): List<String> {
         compose.runOnUiThread { navigator.push(screen) }
         openOptions(title)
-        compose.waitForText("Remove from favourites")
+        compose.waitForText("Remove from watch list")
         compose.waitForEnabled("More like this")
         return labels()
     }
@@ -113,7 +113,7 @@ class VodOptionsUiTest {
         compose.runOnUiThread { navigator.push(Screen.Home) }
         // The row of favourites is below the first screen, and comes in after the others.
         val page = compose.onNode(hasScrollToNodeAction() and keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
-        val row = if (type == CAT_MOVIE) R.string.home_favourite_movies else R.string.home_favourite_series
+        val row = if (type == CAT_MOVIE) R.string.home_watch_list_movies else R.string.home_watch_list_series
         compose.waitAdvancingClock(stepMs = 50) { page.fetchSemanticsNode().config[SemanticsProperties.IndexForKey](row) >= 0 }
         page.performScrollToNode(hasText(appString(row)))
         openOptions(title)

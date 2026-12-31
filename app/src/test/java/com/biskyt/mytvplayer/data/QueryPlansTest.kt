@@ -65,6 +65,24 @@ class QueryPlansTest {
     private fun assertSql(words: String) = assertTrue("\"$words\" is not in: $sql", sql.contains(words))
 
     @Test
+    fun `new episodes are read from their own few rows, and the watch list's series from the watch list`() {
+        val queries = listOf<suspend () -> Unit>(
+            { db.newEpisodes().observe(1, 0, 20, 0.9).first() },
+            { db.newEpisodes().observeLauncher(1, 0, 20, 0.9).first() },
+            { db.newEpisodes().toContinue(1, 0.9) },
+        )
+        for (query in queries) {
+            val steps = plan(query)
+            assertSql("new_episode n CROSS JOIN vod_favourite f")
+            assertSql("CROSS JOIN series s")
+            assertTrue("$steps", steps.any { reads(it, "series", "s") && "SEARCH" in it && "seriesId=?" in it })
+        }
+        val steps = plan { db.newEpisodes().due(1) }
+        assertSql("vod_favourite f CROSS JOIN series s")
+        assertTrue("$steps", steps.any { reads(it, "series", "s") && "SEARCH" in it && "seriesId=?" in it })
+    }
+
+    @Test
     fun `favourite channels are read from the favourites, not from every channel`() {
         val queries = listOf<suspend () -> Unit>(
             { db.channels().observeFavourites(1, 50, kinds).first() },

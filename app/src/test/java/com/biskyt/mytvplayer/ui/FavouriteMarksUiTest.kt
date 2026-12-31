@@ -64,10 +64,10 @@ class FavouriteMarksUiTest {
 
     private fun waitFor(text: String) = compose.waitForText(text, stepMs = 50)
 
-    private fun hearts() = compose.onAllNodes(hasContentDescription("Favourite")).fetchSemanticsNodes().size
+    private fun hearts(mark: String) = compose.onAllNodes(hasContentDescription(mark)).fetchSemanticsNodes().size
 
     /** Waits for [count] hearts (favourites are read after the list itself). */
-    private fun waitForHearts(count: Int) = compose.waitAdvancingClock(stepMs = 50) { hearts() == count }
+    private fun waitForHearts(count: Int, mark: String = "Favourite") = compose.waitAdvancingClock(stepMs = 50) { hearts(mark) == count }
 
     private fun left(text: String) = compose.onNode(hasText(text) and hasClickAction()).fetchSemanticsNode().boundsInRoot.left
 
@@ -83,7 +83,7 @@ class FavouriteMarksUiTest {
         // The movie grid marks favourite movies.
         open(Screen.Movies())
         waitFor("Paddington 2")
-        waitForHearts(1)
+        waitForHearts(1, "In your watch list")
 
         // The TV guide marks favourite channels.
         open(Screen.Live(ChannelFilter.All, guide = true))
@@ -95,7 +95,7 @@ class FavouriteMarksUiTest {
         open(Screen.Search("du"))
         waitFor("Dune")
         waitFor("Line of Duty")
-        waitForHearts(1)
+        waitForHearts(1, "In your watch list")
         assertTrue(top("Line of Duty") < top("Dune"))
 
         // Search marks favourite channels.

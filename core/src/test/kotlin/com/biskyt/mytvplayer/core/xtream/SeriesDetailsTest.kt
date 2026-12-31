@@ -32,4 +32,13 @@ class SeriesDetailsTest {
             details.episodes.map { it.airDate }
         )
     }
+
+    @Test
+    fun `when an episode was added is read, as text or a number, or is 0`() {
+        val details = Json.parseToJsonElement(
+            """{"episodes":{"1":[{"id":11,"episode_num":1,"added":"1700000000"},{"id":12,"episode_num":2,"added":1700000001},
+                {"id":13,"episode_num":3},{"id":14,"episode_num":4,"added":""}]}}"""
+        ).toSeriesDetails()!!
+        assertEquals(listOf(1_700_000_000L, 1_700_000_001L, 0L, 0L), details.episodes.map { it.added })
+    }
 }

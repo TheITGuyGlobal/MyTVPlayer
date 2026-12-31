@@ -14,8 +14,8 @@
     <string name="vod_sort_title">Order: A to Z</string>
     <string name="vod_sort_rating_high">Order: highest rated</string>
     <string name="vod_sort_rating_low">Order: lowest rated</string>
-    <!-- "Add to favourites" is the name of the button on a movie's or series' page: keep it the same as there. -->
-    <string name="vod_no_favourites">No favourites yet. Open a title and choose “Add to favourites”.</string>
+    <!-- "Add to watch list" is the name of the button on a movie's or series' page: keep it the same as there. -->
+    <string name="vod_no_watch_list">Your watch list is empty. Open a title and choose “Add to watch list”.</string>
     <!-- When no movies or series have been loaded; the two buttons below it follow. Up to 2 lines. -->
     <string name="vod_nothing_here">Nothing here yet. Load them now, or choose which categories to load.</string>
     <string name="vod_load_now">Load now</string>

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -394,6 +395,7 @@ fun MiscSettingsScreen() {
         }
         item { DownloadsRow(s.downloads) { on -> vm.update { it.copy(downloads = on) } } }
         item { LayoutRow() }
+        item { NewEpisodesRows() }
         item {
             // The app that plays YouTube trailers (the owner, 2026-12-23). The apps' names are their own, in every language.
             val label = when (s.trailerApp) {
@@ -420,6 +422,49 @@ fun MiscSettingsScreen() {
         }
     }
 }
+
+/**
+ * The new episodes of the series in the watch list (the owner, 2026-12-31; see NewEpisodesCheck): their row on Home,
+ * with its size and how long a card stays while the row is on, and in Continue watching.
+ */
+@Composable
+private fun NewEpisodesRows() {
+    val vm = appViewModel { SettingsViewModel(it) }
+    val s = vm.settings.collectAsState().value ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SettingRow(stringResource(R.string.settings_new_episodes), stringResource(R.string.settings_new_episodes_help), {
+            vm.update { it.copy(newEpisodes = !it.newEpisodes) }
+        }) { Toggle(s.newEpisodes) }
+        if (s.newEpisodes) {
+            CycleSettingRow(
+                stringResource(R.string.settings_new_episodes_most),
+                null,
+                s.newEpisodesMost.toString(),
+                { d -> vm.update { it.copy(newEpisodesMost = NEW_EPISODES_MOST.cycle(it.newEpisodesMost, d)) } }
+            )
+            val days = s.newEpisodesDays
+            CycleSettingRow(
+                stringResource(R.string.settings_new_episodes_days),
+                null,
+                if (days == 0) {
+                    stringResource(R.string.settings_new_episodes_never)
+                } else {
+                    pluralStringResource(R.plurals.settings_days, days, days)
+                },
+                { d -> vm.update { it.copy(newEpisodesDays = NEW_EPISODES_DAYS.cycle(it.newEpisodesDays, d)) } }
+            )
+        }
+        SettingRow(
+            stringResource(R.string.settings_new_episodes_carry_on),
+            stringResource(R.string.settings_new_episodes_carry_on_help),
+            { vm.update { it.copy(newEpisodesCarryOn = !it.newEpisodesCarryOn) } }
+        ) { Toggle(s.newEpisodesCarryOn) }
+    }
+}
+
+/** The choices of the New episodes row: its most series, and the days after which one goes (0: never). */
+private val NEW_EPISODES_MOST = listOf(10, 20, 30, 40, 50)
+private val NEW_EPISODES_DAYS = listOf(0, 7, 14, 30, 60, 90)
 
 /**
  * The TV's or the phone's screens, whatever the device (the owner, 2026-11-25): Automatic finds them. A TV has no

@@ -126,6 +126,7 @@ class PlaylistCopy(
         val playlist = requireNotNull(playlists.get(pid)) { "No playlist $pid" }
         // Episode lists kept from before the change can be another series' now.
         vod.forgetDetails(pid)
+        db.newEpisodes().forget(pid)
         val here = lists(pid)
         val notFound = ArrayList<String>()
         val moved = TYPES.map { rematchFavourites(pid, it, here, notFound) }

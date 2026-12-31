@@ -97,6 +97,8 @@ cropped ([credits, with each image's author and licence](app/src/test/resources/
   series.
 - Movies and episodes **resume where you left off**, and **Continue watching** on Home takes you straight back, to
   the next episode once one ends.
+- Add films and series to your **watch list**. **New episodes** of its series have a row on Home, and a series that you
+  finished comes back to Continue watching with its next one.
 - From a programme in the TV guide, **Find series** or **Find in Movies** to watch it on demand.
 
 ### Playback
@@ -114,7 +116,7 @@ cropped ([credits, with each image's author and licence](app/src/test/resources/
 - **A proxy for each playlist** (HTTP or SOCKS5, with an optional login): the playlist's login, lists, TV guide,
   streams and images (logos and posters) go through it, and the proxy looks up the provider's names. Check proxy shows
   the address that the provider then sees.
-- **Backup and restore** of your playlists, choices, favourites, guide matching and progress, to a file you can
+- **Backup and restore** of your playlists, choices, favourites, watch list, guide matching and progress, to a file you can
   copy to another TV.
 - **Appearance**: preset accent colours and large text.
 - **VPN check**: a badge in the top bar shows whether Android reports a VPN, and can also show your external IP address
@@ -122,7 +124,7 @@ cropped ([credits, with each image's author and licence](app/src/test/resources/
 - **Proxy check**: a badge in the top bar and on the player shows whether the active playlist's proxy works, with the
   address that its provider sees, and warns when that address is your own (from ipinfo.io, off by default).
 - **The TV's home screen** (off by default): Continue watching in the home screen's Play Next row, with posters, and
-  your favourite channels, movies and series as rows of their own. The app serves the pictures itself (through the
+  new episodes, your favourite channels and your watch list as rows of their own. The app serves the pictures itself (through the
   playlist's proxy), and restricted titles and channels never go there. Back from what a card opens returns to the
   TV's home screen, and Continue watching there is updated as soon as playback stops. Android TV's own launcher and others that read the TV provider
   show them; Google TV's home screen shows no app rows.
@@ -138,7 +140,7 @@ cropped ([credits, with each image's author and licence](app/src/test/resources/
 
 This is **off unless you turn it on**, in Settings › Sync between TVs. It keeps your place in films and episodes the
 same on all your TVs: stop a film on one TV, and carry on from the same point on another. It also keeps your choices
-the same on each TV: favourites, recently watched channels, hidden channels, the categories that you tick or
+the same on each TV: favourites, your watch list, recently watched channels, hidden channels, the categories that you tick or
 restrict, and your TV guide choices.
 
 **How it works**
@@ -146,7 +148,7 @@ restrict, and your TV guide choices.
   phone or computer, or scan the QR code.
 - Each TV keeps a small file of what you watched in a folder called **MyTVPlayer** in **your own Google Drive**. The
   other TVs read it from there. You can see the folder in Drive.
-- Sync includes your place in films and episodes, your favourite channels, films and series (in your order),
+- Sync includes your place in films and episodes, your favourite channels and your watch list (in your order),
   recently watched channels, hidden channels, the categories that you tick in Settings › Categories, the categories
   that the parental controls restrict, the TV guides that you add, and the guide channel that you choose for a
   channel. It does not include your parental controls PIN or your other settings.
@@ -169,7 +171,7 @@ MyTVPlayer asks for no new Android permissions for the sync.
 - **We do not collect your data, and we cannot see it.** MyTVPlayer has no server. The data goes directly from your
   TV to your own Google Drive, and only your TVs read it.
 - The file holds the titles, poster addresses, how far you got, and when. It also holds your choices: the provider's
-  ids of your favourites, channels and categories, and the addresses and names of the TV guides that you added. Each
+  ids of your favourites, watch list, channels and categories, and the addresses and names of the TV guides that you added. Each
   playlist is named by a scrambled id of its name and server, not by its address or user name: give a playlist the
   same name on each TV. A provider's own TV guide is never sent, because its address holds your login. Your playlist
   logins and passwords do not go to Google, unless you turn on **Sync playlists too**.

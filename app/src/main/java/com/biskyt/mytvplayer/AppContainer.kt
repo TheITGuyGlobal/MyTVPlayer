@@ -50,6 +50,7 @@ import com.biskyt.mytvplayer.data.ImageCalls
 import com.biskyt.mytvplayer.data.LauncherSync
 import com.biskyt.mytvplayer.data.LauncherTarget
 import com.biskyt.mytvplayer.data.LocalNetworks
+import com.biskyt.mytvplayer.data.NewEpisodesCheck
 import com.biskyt.mytvplayer.data.ParentalRepository
 import com.biskyt.mytvplayer.data.PersonRepository
 import com.biskyt.mytvplayer.data.PlaylistCopy
@@ -290,7 +291,8 @@ class AppContainer(context: Context, launcherWriter: LauncherWriter = TvLauncher
         // Not together while a player is open: one task at a time leaves more of the processor to it.
         together = { UpdatesTogether.allowed(appContext) && PlaybackEngine.openCount == 0 },
         otherTvChoices = { progressSync.awaitRunning() },
-        stats = updateStats
+        stats = updateStats,
+        newEpisodes = NewEpisodesCheck(db, vod, settings, serverSlots)::run
     )
 
     /**

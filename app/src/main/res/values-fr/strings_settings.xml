@@ -11,7 +11,7 @@
     <string name="settings_appearance_title">Apparence</string>
     <string name="settings_appearance_help">Couleur d\'accent et taille du texte</string>
     <string name="settings_misc_title">Divers</string>
-    <string name="settings_misc_help">Stations de radio, téléchargements, écran d\'accueil du téléviseur, alertes réseau</string>
+    <string name="settings_misc_help">Stations de radio, téléchargements, nouveaux épisodes, écran d\'accueil du téléviseur, alertes réseau</string>
     <string name="settings_layout">Disposition</string>
     <string name="settings_layout_help">TV pour une télécommande, téléphone et tablette pour un écran tactile</string>
     <string name="settings_layout_help_tv">Un téléviseur n\'a que la disposition TV : une télécommande ne peut pas utiliser la disposition tactile</string>
@@ -102,7 +102,7 @@
     <string name="settings_lib_room">Base de données des chaînes, du guide et de la progression</string>
     <string name="settings_lib_paging">Longues listes de chaînes</string>
     <string name="settings_lib_work">Actualisation des playlists et des guides en arrière-plan</string>
-    <string name="settings_lib_tvprovider">Reprendre la lecture et favoris sur l\'écran d\'accueil de la TV</string>
+    <string name="settings_lib_tvprovider">Reprendre la lecture, favoris et liste à voir sur l\'écran d\'accueil de la TV</string>
     <string name="settings_lib_datastore">Paramètres</string>
     <string name="settings_lib_coil">Logos des chaînes et affiches</string>
     <string name="settings_lib_okhttp">Téléchargements (avec Okio)</string>
@@ -128,7 +128,7 @@
     <string name="settings_backup_failed">Un problème est survenu : %1$s</string>
     <string name="settings_backup_choose_file">Choisir le fichier de sauvegarde</string>
     <string name="settings_backup_no_picker">Cet appareil ne permet pas de choisir un fichier. Ouvrez la sauvegarde avec MyTVPlayer depuis un gestionnaire de fichiers comme X-plore (Ouvrir avec, ou Partager), ou installez-en un et réessayez.</string>
-    <string name="settings_backup_intro">Enregistre dans un fichier vos playlists (avec leurs identifiants), vos choix de chaînes et de catégories, vos favoris, vos sources de guide TV et vos paramètres. Copiez-le avec un gestionnaire de fichiers pour le conserver ailleurs. Le fichier n\'est pas chiffré : gardez-le en lieu sûr.</string>
+    <string name="settings_backup_intro">Enregistre dans un fichier vos playlists (avec leurs identifiants), vos choix de chaînes et de catégories, vos favoris, votre liste à voir, vos sources de guide TV et vos paramètres. Copiez-le avec un gestionnaire de fichiers pour le conserver ailleurs. Le fichier n\'est pas chiffré : gardez-le en lieu sûr.</string>
     <string name="settings_backup_last">Dernière sauvegarde : %1$s</string>
     <string name="settings_backup_none">Aucune sauvegarde sur cet appareil pour l\'instant.</string>
     <string name="settings_backup_confirm">Vos playlists et paramètres seront remplacés par ceux de la sauvegarde. Restaurer ?</string>
@@ -227,7 +227,19 @@
     <string name="settings_warn_proxy">Avertir si le proxy ne fonctionne pas</string>
     <string name="settings_warn_proxy_help">Affiche dans la barre du haut et à côté de l\'horloge du lecteur si le proxy de la playlist active fonctionne, et l\'adresse que voit son fournisseur à travers lui. Pour le vérifier, MyTVPlayer demande à ipinfo.io (ou, s\'il est occupé, ipwho.is ou ipify.org) votre adresse avec et sans le proxy quand le réseau ou le proxy change.</string>
     <string name="settings_launcher">Afficher sur l\'écran d\'accueil de la TV</string>
-    <string name="settings_launcher_help">Reprendre la lecture dans la rangée « À suivre » de l\'écran d\'accueil, et vos chaînes, films et séries favoris dans des rangées à part. Les titres et chaînes restreints n\'y apparaissent jamais.</string>
+    <string name="settings_launcher_help">Reprendre la lecture dans la rangée « À suivre » de l\'écran d\'accueil, et les nouveaux épisodes, vos chaînes favorites et votre liste à voir dans des rangées à part. Les titres et chaînes restreints n\'y apparaissent jamais.</string>
+    <string name="settings_new_episodes">Afficher les nouveaux épisodes sur l\'accueil</string>
+    <string name="settings_new_episodes_help">Une rangée avec les séries de votre liste à voir qui ont un nouvel épisode. MyTVPlayer les cherche quand il met à jour les séries.</string>
+    <string name="settings_new_episodes_most">Nombre maximal de séries dans la rangée</string>
+    <string name="settings_new_episodes_days">Retirer de la rangée après</string>
+    <string name="settings_new_episodes_never">Jamais</string>
+    <string name="settings_new_episodes_carry_on">Afficher les nouveaux épisodes dans Continuer à regarder</string>
+    <string name="settings_new_episodes_carry_on_help">Quand vous avez vu tous les épisodes d\'une série de votre liste à voir, elle revient avec son prochain nouvel épisode.</string>
+    <plurals name="settings_days">
+        <item quantity="one">%1$d jour</item>
+        <item quantity="many">%1$d jours</item>
+        <item quantity="other">%1$d jours</item>
+    </plurals>
     <string name="launcher_favourites">Chaînes favorites</string>
     <string name="settings_catchup_time">Heure du replay</string>
     <string name="settings_catchup_time_auto">Automatique</string>
@@ -297,13 +309,13 @@
         <item quantity="other">%s chaînes</item>
     </plurals>
     <string name="settings_playlist_favourites">Favoris…</string>
-    <string name="settings_favourites_title">Favoris et progression</string>
+    <string name="settings_favourites_title">Favoris, liste à voir et progression</string>
     <string name="settings_copy_from">Copier depuis %1$s</string>
-    <string name="settings_copy_help">Ses favoris et sa progression, retrouvés par leur nom</string>
+    <string name="settings_copy_help">Ses favoris, sa liste à voir et sa progression, retrouvés par leur nom</string>
     <string name="settings_rematch">Réassocier favoris et progression</string>
     <string name="settings_rematch_help">Seulement après un changement des listes du fournisseur</string>
     <string name="settings_rematch_confirm">Réassocier favoris et progression ?</string>
-    <string name="settings_rematch_warning">Ne le faites que si le fournisseur a changé ses listes. Les favoris et la progression qui ne correspondent plus à leur chaîne ou à leur titre sont recherchés à nouveau par leur nom. Ceux qui désignent maintenant autre chose et qui sont introuvables sont supprimés.</string>
+    <string name="settings_rematch_warning">Ne le faites que si le fournisseur a changé ses listes. Les favoris, la liste à voir et la progression qui ne correspondent plus à leur chaîne ou à leur titre sont recherchés à nouveau par leur nom. Ceux qui désignent maintenant autre chose et qui sont introuvables sont supprimés.</string>
     <string name="settings_rematch_go">Réassocier</string>
     <string name="settings_rematch_cancel">Annuler</string>
     <string name="settings_copying">Copie de %1$s vers %2$s…</string>

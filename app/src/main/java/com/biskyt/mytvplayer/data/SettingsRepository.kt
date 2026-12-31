@@ -111,6 +111,12 @@ data class Settings(
     val downloads: Boolean = false,
     /** Continue watching and the favourite channels on the TV's home screen (see LauncherSync), the owner 2026-11-14. */
     val launcherRows: Boolean = false,
+    /** The row of new episodes on Home (see NewEpisodesCheck): shown, its most series, and when one goes (days; 0: never). */
+    val newEpisodes: Boolean = true,
+    val newEpisodesMost: Int = 20,
+    val newEpisodesDays: Int = 0,
+    /** A finished series in the watch list comes back to "Continue watching" with its next new episode. */
+    val newEpisodesCarryOn: Boolean = true,
     /** Parental controls: leave restricted categories out of these (see ParentalRepository). */
     val hideRestrictedRecent: Boolean = true,
     val hideRestrictedCarryOn: Boolean = true,
@@ -157,6 +163,11 @@ class SettingsRepository(private val context: Context) {
         val warnProxy = booleanPreferencesKey("warn_proxy")
         val downloads = booleanPreferencesKey("downloads")
         val launcherRows = booleanPreferencesKey("launcher_rows")
+        val newEpisodes = booleanPreferencesKey("new_episodes")
+        val newEpisodesMost = intPreferencesKey("new_episodes_most")
+        val newEpisodesDays = intPreferencesKey("new_episodes_days")
+        val newEpisodesCarryOn = booleanPreferencesKey("new_episodes_carry_on")
+        val newEpisodesSince = longPreferencesKey("new_episodes_since")
         val showIp = booleanPreferencesKey("show_external_ip")
         val hideRecent = booleanPreferencesKey("restricted_hide_recent")
         val hideCarryOn = booleanPreferencesKey("restricted_hide_carry_on")
@@ -216,6 +227,19 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[K.regroupedBy] = versionCode }
     }
 
+    /**
+     * From when an episode counts as new (the owner, 2026-12-31): the day when this device got the version that shows new
+     * episodes. Noted once, at the first call, as the app starts.
+     */
+    suspend fun newEpisodesSince(): Long {
+        var since = 0L
+        // (Nothing is written when nothing changes.)
+        context.dataStore.edit { prefs ->
+            since = prefs[K.newEpisodesSince] ?: System.currentTimeMillis().also { prefs[K.newEpisodesSince] = it }
+        }
+        return since
+    }
+
     /** The same for every playlist: a restored backup can give a playlist's id to another provider. */
     suspend fun forgetProviders() {
         context.dataStore.edit { prefs ->
@@ -265,6 +289,10 @@ class SettingsRepository(private val context: Context) {
             warnProxy = valueOr(K.warnProxy, d.warnProxy),
             downloads = valueOr(K.downloads, d.downloads),
             launcherRows = valueOr(K.launcherRows, d.launcherRows),
+            newEpisodes = valueOr(K.newEpisodes, d.newEpisodes),
+            newEpisodesMost = valueOr(K.newEpisodesMost, d.newEpisodesMost),
+            newEpisodesDays = valueOr(K.newEpisodesDays, d.newEpisodesDays),
+            newEpisodesCarryOn = valueOr(K.newEpisodesCarryOn, d.newEpisodesCarryOn),
             showExternalIp = valueOr(K.showIp, d.showExternalIp),
             hideRestrictedRecent = valueOr(K.hideRecent, d.hideRestrictedRecent),
             hideRestrictedCarryOn = valueOr(K.hideCarryOn, d.hideRestrictedCarryOn),
@@ -311,6 +339,10 @@ class SettingsRepository(private val context: Context) {
             prefs[K.warnProxy] = s.warnProxy
             prefs[K.downloads] = s.downloads
             prefs[K.launcherRows] = s.launcherRows
+            prefs[K.newEpisodes] = s.newEpisodes
+            prefs[K.newEpisodesMost] = s.newEpisodesMost
+            prefs[K.newEpisodesDays] = s.newEpisodesDays
+            prefs[K.newEpisodesCarryOn] = s.newEpisodesCarryOn
             prefs[K.showIp] = s.showExternalIp
             prefs[K.hideRecent] = s.hideRestrictedRecent
             prefs[K.hideCarryOn] = s.hideRestrictedCarryOn

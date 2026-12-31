@@ -65,14 +65,14 @@ class FavouriteRemovalUiTest {
         compose.setContent { MyTvTheme { NavHost(remember { navigator }) { ScreenContent(it) } } }
     }
 
-    /** Opens [card]'s options with focus on it, and takes it off favourites. */
-    private fun removeFavourite(card: String) {
+    /** Opens [card]'s options with focus on it, and takes it off with [option]. */
+    private fun removeFavourite(card: String, option: String) {
         val node = compose.onAllNodes(hasText(card, substring = true) and hasClickAction())[0]
         node.performSemanticsAction(SemanticsActions.RequestFocus)
         compose.waitAdvancingClock(stepMs = 50) { compose.focusedText().contains(card) }
         node.performSemanticsAction(SemanticsActions.OnLongClick)
-        compose.waitForText("Remove from favourites", stepMs = 50)
-        compose.onAllNodes(hasText("Remove from favourites") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForText(option, stepMs = 50)
+        compose.onAllNodes(hasText(option) and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
     }
 
     /**
@@ -96,7 +96,7 @@ class FavouriteRemovalUiTest {
         compose.waitForText("KITE", stepMs = 50)
         compose.waitForText("CHANNEL ONE", stepMs = 50)
         val next = nextAfter("ARENA", listOf("CHANNEL ONE", "ARENA", "KITE"))
-        removeFavourite("ARENA")
+        removeFavourite("ARENA", "Remove from favourites")
         compose.waitAdvancingClock(stepMs = 50) { compose.focusedText().contains(next) }
     }
 
@@ -107,7 +107,7 @@ class FavouriteRemovalUiTest {
         compose.waitForText("Heat", stepMs = 50)
         compose.waitForText("Dune", stepMs = 50)
         val next = nextAfter("Paddington 2", listOf("Dune", "Paddington 2", "Heat"))
-        removeFavourite("Paddington 2")
+        removeFavourite("Paddington 2", "Remove from watch list")
         compose.waitAdvancingClock(stepMs = 50) { compose.focusedText().contains(next) }
     }
 

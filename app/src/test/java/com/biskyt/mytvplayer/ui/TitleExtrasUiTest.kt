@@ -115,7 +115,7 @@ class TitleExtrasUiTest {
         runBlocking { app.container.vod.setFavourite(pid, CAT_MOVIE, 501, true) }
         home()
         options("Dune")
-        compose.waitForText("Remove from favourites", stepMs = 50)
+        compose.waitForText("Remove from watch list", stepMs = 50)
         compose.waitForText("More like this", stepMs = 50)
         assertFalse(compose.onAllNodes(hasText("About this film")).fetchSemanticsNodes().isNotEmpty())
     }

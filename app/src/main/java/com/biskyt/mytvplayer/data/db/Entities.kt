@@ -196,6 +196,40 @@ data class EpisodeEntity(
     val streamUrl: String
 )
 
+/**
+ * What the app knows of a series in the watch list, to find the episodes that the provider adds later (see
+ * data/NewEpisodes.kt): the series' [SeriesEntity.lastModified] at the last look ([seen]), when its newest episode was
+ * added ([added], in seconds), and the last episode's [season] and [number].
+ */
+@Entity(
+    tableName = "followed_series",
+    primaryKeys = ["playlistId", "seriesId"],
+    foreignKeys = [ForeignKey(PlaylistEntity::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)]
+)
+data class FollowedSeriesEntity(
+    val playlistId: Long,
+    val seriesId: Long,
+    val seen: Long,
+    val added: Long,
+    val season: Int,
+    val number: Int
+)
+
+/** An episode that the provider added to a series in the watch list, at [addedAt] (in milliseconds). One for each place. */
+@Entity(
+    tableName = "new_episode",
+    primaryKeys = ["playlistId", "seriesId", "season", "number"],
+    foreignKeys = [ForeignKey(PlaylistEntity::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)]
+)
+data class NewEpisodeEntity(
+    val playlistId: Long,
+    val seriesId: Long,
+    val season: Int,
+    val number: Int,
+    val episodeId: Long,
+    val addedAt: Long
+)
+
 const val VOD_MOVIE = "movie"
 const val VOD_EPISODE = "episode"
 

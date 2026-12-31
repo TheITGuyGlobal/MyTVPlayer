@@ -93,6 +93,12 @@
     <string name="common_filter_categories">Filtrar categorías</string>
     <string name="common_no_title">Sin título</string>
     <string name="common_favourite_mark">Favorito</string>
+    <string name="common_watch_list">Lista para ver</string>
+    <string name="common_watch_list_add">Agregar a la lista para ver</string>
+    <string name="common_watch_list_remove">Quitar de la lista para ver</string>
+    <string name="common_watch_list_added">Agregado a la lista para ver</string>
+    <string name="common_watch_list_removed">Quitado de la lista para ver</string>
+    <string name="common_watch_list_mark">En tu lista para ver</string>
     <string name="common_move">Mover</string>
     <string name="common_move_hint">%1$s para moverlo, OK para guardar, Atrás para cancelar</string>
     <string name="common_move_hint_touch">Toca las flechas para moverlo, tócalo para dejarlo ahí, Atrás para cancelar</string>

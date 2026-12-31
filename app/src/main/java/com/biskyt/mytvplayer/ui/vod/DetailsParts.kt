@@ -45,8 +45,8 @@ import com.biskyt.mytvplayer.ui.common.BoardPanelText
 import com.biskyt.mytvplayer.ui.common.BoardPanelTitle
 import com.biskyt.mytvplayer.ui.common.TvCard
 import com.biskyt.mytvplayer.ui.common.cardColor
-import com.biskyt.mytvplayer.ui.common.favouriteLabel
 import com.biskyt.mytvplayer.ui.common.rememberFirstFocus
+import com.biskyt.mytvplayer.ui.common.watchListLabel
 import com.biskyt.mytvplayer.ui.player.PLOT_LINES
 import com.biskyt.mytvplayer.ui.theme.BOLD
 import com.biskyt.mytvplayer.ui.theme.BoardStyle
@@ -167,14 +167,14 @@ fun Backdrop(url: String?) {
 private const val BACKDROP_WIDTH = 640
 private val Pill = RoundedCornerShape(50)
 
-/** The film's or the series' favourite: a heart, filled when it is one, with [text] beside it (none: just the heart). */
+/** Whether the film or series is in the watch list: a heart, filled when it is, with [text] beside it (none: just the heart). */
 @Composable
 fun FavouriteButton(favourite: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, text: String = "") = DetailButton(
     text,
     onClick,
     modifier,
     icon = if (favourite) AppIcons.Heart else AppIcons.HeartOutline,
-    iconDescription = favouriteLabel(favourite),
+    iconDescription = watchListLabel(favourite),
     horizontal = if (text.isEmpty()) 12.bd else 20.bd
 )
 
