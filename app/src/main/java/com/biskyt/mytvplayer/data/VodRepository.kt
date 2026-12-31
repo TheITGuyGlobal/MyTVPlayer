@@ -194,27 +194,32 @@ class VodRepository(
     suspend fun favouriteCard(playlistId: Long, type: String, id: Long): VodCard? =
         if (type == CAT_MOVIE) vod.movieFavourite(playlistId, id) else vod.seriesFavourite(playlistId, id)
 
-    /** A new favourite goes at the end of the user's order. */
-    suspend fun setFavourite(playlistId: Long, type: String, id: Long, favourite: Boolean) {
+    /** A new favourite goes at the end of the user's order. [at]: when the user added it (see NewEpisodesCheck). */
+    suspend fun setFavourite(playlistId: Long, type: String, id: Long, favourite: Boolean, at: Long = System.currentTimeMillis()) {
         val position = if (favourite) {
             db.withTransaction {
                 (vod.lastFavouritePosition(playlistId, type) + 1).also {
-                    vod.addFavourite(VodFavouriteEntity(playlistId, type, id, System.currentTimeMillis(), it))
+                    vod.addFavourite(VodFavouriteEntity(playlistId, type, id, at, it))
                     // Its title as it is now, to find it again if the ids change (see PlaylistCopy.rematch).
                     vod.fillSavedNames(playlistId)
                 }
             }
         } else {
-            vod.removeFavourite(playlistId, type, id)
+            removeFavourite(playlistId, type, id)
             null
         }
         log.record(playlistId, ChoiceKinds.vodFavourite(type), id, position?.toString())
     }
 
+    private suspend fun removeFavourite(playlistId: Long, type: String, id: Long) = db.withTransaction {
+        vod.removeFavourite(playlistId, type, id)
+        if (type == CAT_SERIES) db.newEpisodes().unfollow(playlistId, id)
+    }
+
     /** A favourite film or series ([type]) from another TV: as ChannelRepository.takeFavourite. */
     suspend fun takeFavourite(playlistId: Long, type: String, id: Long, position: Long?, at: Long) = db.withTransaction {
         when {
-            position == null -> vod.removeFavourite(playlistId, type, id)
+            position == null -> removeFavourite(playlistId, type, id)
             id in vod.favouriteIds(playlistId, type) -> vod.setFavouritePosition(playlistId, type, id, position)
             else -> {
                 vod.addFavourite(VodFavouriteEntity(playlistId, type, id, at, vod.lastFavouritePosition(playlistId, type) + 1))

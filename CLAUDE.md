@@ -536,7 +536,10 @@ These are built in already. Keep them when changing the areas they cover.
   - An episode is new when its `added` time **and** its place are after the last known ones (core's `NewEpisodes`): a
     provider that uploads old episodes again gives them new times. Measured at the owner's two providers: 44 of 50
     series had `last_modified` within 60 s of their newest episode, and none had it earlier.
-  - Nothing added before the device got 1.74.0 is new (`SettingsRepository.newEpisodesSince`, not in a backup).
+  - Nothing added before the device got 1.74.0 is new (`SettingsRepository.newEpisodesSince`, not in a backup), nor
+    anything added before the user put the series in the watch list (`vod_favourite.addedAt`, which a re-match keeps).
+    A series that leaves the watch list is forgotten at once (`NewEpisodeDao.unfollow`). Another TV that gets the series
+    from the sync later has the time of the last change there, a move too (`ChoiceLog`), so it can show fewer.
   - The row has each series once, with its most recent episode not watched. The launcher's row has the same cards, and
     never a restricted series.
   - A finished series comes back to Continue watching with the time when its episode was added, not the time of the

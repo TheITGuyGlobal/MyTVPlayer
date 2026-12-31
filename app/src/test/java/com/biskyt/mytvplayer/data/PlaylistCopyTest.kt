@@ -144,6 +144,7 @@ class PlaylistCopyTest {
         vod.saveProgress(episode(a, 2_000))
         // An episode that the new list does not have.
         vod.saveProgress(episode(a, 1_500).copy(itemId = 9099, season = 5, episode = 9))
+        val added = db.vod().favourites(a, CAT_MOVIE).associate { it.itemId + 2000 to it.addedAt }
         // The provider's new lists: new ids, and an old id (501) now names another film.
         home.shiftIds(2000)
         home.movies += Triple(501L, "EN - Another Film (2020)", "10")
@@ -155,6 +156,7 @@ class PlaylistCopyTest {
         assertEquals(PlaylistCopy.Result(1, 2, 0, 2, emptyList()), result)
         assertEquals(listOf(2101L), channels.favouriteOrder(a))
         assertEquals(listOf(2501L, 2502L), vod.favouriteOrder(a, CAT_MOVIE))
+        assertEquals("added when they were", added, db.vod().favourites(a, CAT_MOVIE).associate { it.itemId to it.addedAt })
         assertEquals(1_000L, vod.progress(a, VOD_MOVIE, 2502)?.updatedAt)
         assertNull("the old entry goes", vod.progress(a, VOD_MOVIE, 502))
         // The episode by its season and number (its id did not change, its series' did), and the one not found kept.

@@ -94,6 +94,17 @@ class NewEpisodesCheckTest {
     }
 
     @Test
+    fun `an episode from before the series was in the watch list is not new`() = runBlocking {
+        // (Each time is after the install.)
+        add(Ep(4, 2, 2, start + DAY / 1_000))
+        assertEquals("added to the watch list before it", 1, row().size)
+        c.vod.setFavourite(pid, CAT_SERIES, 77, false)
+        c.vod.setFavourite(pid, CAT_SERIES, 77, true, at = System.currentTimeMillis() + DAY)
+        assertEquals("a first look again", 1, update())
+        assertEquals(emptyList<Any>(), row())
+    }
+
+    @Test
     fun `the row follows its settings, and goes with the watch list`() = runBlocking {
         update()
         add(Ep(4, 2, 2, start))
@@ -105,7 +116,6 @@ class NewEpisodesCheckTest {
         assertEquals(1, row(Settings(newEpisodesDays = 14)).size)
         c.vod.setFavourite(pid, CAT_SERIES, 77, false)
         assertEquals(emptyList<Any>(), row())
-        update()
         assertEquals("nothing kept", emptyList<Any>(), c.db.newEpisodes().of(pid, 77))
     }
 

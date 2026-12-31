@@ -92,8 +92,10 @@ class NewEpisodesCheck(
         // (Deleted meanwhile: nothing of it is kept.)
         if (db.playlists().get(pid) == null) return@withTransaction false
         val now = clock()
+        // Neither what came before this version, nor what came before the user added the series (the owner, 2026-12-31).
+        val from = maxOf(since, series.followedAt)
         val known = series.known?.let { NewEpisodes.Known(it.added, EpisodePlace(it.season, it.number)) }
-        val look = NewEpisodes.look(episodes, known, TimeUnit.MILLISECONDS.toSeconds(since), TimeUnit.MILLISECONDS.toSeconds(now))
+        val look = NewEpisodes.look(episodes, known, TimeUnit.MILLISECONDS.toSeconds(from), TimeUnit.MILLISECONDS.toSeconds(now))
         // The ones found before: an episode uploaded again has another id, and one that is gone goes.
         val stored = dao.of(pid, series.seriesId)
         val before = stored.mapNotNull { row ->

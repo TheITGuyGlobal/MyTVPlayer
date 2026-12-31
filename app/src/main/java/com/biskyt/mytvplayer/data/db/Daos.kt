@@ -1474,8 +1474,16 @@ interface VodDao {
     suspend fun pruneTombstones(before: Long)
 }
 
-/** A series in the watch list that is to be looked at (see NewEpisodeDao.due): its [modified] time now, and what is known. */
-data class DueSeries(val seriesId: Long, val modified: Long, @Embedded(prefix = "k_") val known: FollowedSeriesEntity?)
+/**
+ * A series in the watch list that is to be looked at (see NewEpisodeDao.due): its [modified] time now, when the user added
+ * it to the watch list ([followedAt], in milliseconds), and what is known.
+ */
+data class DueSeries(
+    val seriesId: Long,
+    val modified: Long,
+    val followedAt: Long,
+    @Embedded(prefix = "k_") val known: FollowedSeriesEntity?
+)
 
 /** A series with a new episode, for its card: the most recent one that is not watched, and when it was added. */
 data class NewEpisodeCard(@Embedded val series: VodCard, val season: Int, val number: Int, val addedAt: Long)
@@ -1509,7 +1517,8 @@ interface NewEpisodeDao {
      * ever. An M3U playlist gives no times, but has its episodes here: one after the last known is a change.
      */
     @Query(
-        """SELECT s.seriesId, s.lastModified AS modified, k.playlistId AS k_playlistId, k.seriesId AS k_seriesId, k.seen AS k_seen,
+        """SELECT s.seriesId, s.lastModified AS modified, f.addedAt AS followedAt,
+                  k.playlistId AS k_playlistId, k.seriesId AS k_seriesId, k.seen AS k_seen,
                   k.added AS k_added, k.season AS k_season, k.number AS k_number
            FROM vod_favourite f CROSS JOIN series s ON s.playlistId = f.playlistId AND s.seriesId = f.itemId
            LEFT JOIN followed_series k ON k.playlistId = f.playlistId AND k.seriesId = f.itemId
@@ -1581,6 +1590,16 @@ interface NewEpisodeDao {
 
     @Query("DELETE FROM new_episode WHERE playlistId = :pid")
     suspend fun forgetEpisodes(pid: Long)
+
+    @Query("DELETE FROM followed_series WHERE playlistId = :pid AND seriesId = :seriesId")
+    suspend fun forgetSeries(pid: Long, seriesId: Long)
+
+    /** The series left the watch list: added again, it starts afresh. */
+    @Transaction
+    suspend fun unfollow(pid: Long, seriesId: Long) {
+        forgetSeries(pid, seriesId)
+        delete(pid, seriesId)
+    }
 
     /** Nothing is known of [pid]'s series any more: its ids can be other series'. */
     @Transaction
