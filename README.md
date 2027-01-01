@@ -15,18 +15,36 @@ MyTVPlayer is currently in closed testing on Google Play. You need to join the g
 
 # MyTVPlayer
 
-A fast, free and open-source IPTV player for Android TV and Fire TV (Android 7.1 and later, so Fire OS 6 too), that also works by touch
-on phones and tablets. It's built to feel quick on low-powered TV boxes and sticks, and to make it easy
-to find something to watch and press play.
+A light, easy to use, free and open-source TV player for Android TV and Fire TV (Android 7.1 and later, so Fire OS 6 too),
+phones and tablets. Use it with your own TV service provider: the app contains no content.
 
-- **Fast**, even on budget boxes, with channel lists of thousands.
-- **Excellent TV guide matching**, with simple manual overrides when you want them.
-- **Small**: an 8 MB download.
-- **No ads, no tracking, and no account needed.** Every feature is free.
-- **Your own provider**: add your IPTV provider's Xtream Codes login or M3U playlist.
-- **Movies, series and catch-up TV**, for providers that offer them.
-- **Optional sync between TVs**: carry on a film or an episode on another TV, through your own Google Drive. It is
-  off unless you turn it on. [How it works, and your privacy](#sync-between-tvs-optional).
+Every feature is free. There are no ads, no tracking and no accounts.
+
+**Main features**
+
+- **Lightweight**: a small download that stays fast on low-cost TV sticks, even with thousands of channels.
+- **Free**: every feature, with no ads, no tracking and no data collection.
+- **Easy to use**: made for the TV remote. Also has a touch interface for phones and tablets.
+- **Custom TV guide sources**: if your provider's guide is not complete, add more guide sources. MyTVPlayer matches them
+  to your channels automatically, and has manual overrides.
+- **Your own provider**: add your provider's Xtream Codes login or M3U playlist.
+- **Live TV, movies, series and catch-up TV** in one app.
+
+**Other features**
+
+- **Timeshift TV**: rewind live TV (requires your TV provider to support the catch-up feature).
+- **Continue watching**: pick up where you left off in episodes and movies, right from the home screen.
+- **Watchlist**: put films and series in your watch list, and see their new episodes on the Home screen when they air.
+- **Countries and languages**: choose the ones that you want, so that large playlists stay quick.
+- **Quick search**: one search for channels, TV programmes, movies and series.
+- **HDMI pass through audio**: hand off audio decoding to your soundbar or receiver to support advanced audio formats.
+- **Backup and sync**: back up your settings, and sync watch status, favourites and playlists between devices. The sync
+  uses your own Google Drive, and is off unless you turn it on. [How it works, and your privacy](#sync-between-tvs-optional).
+- **Launcher integration**: provides play next and channel rows to launchers that support this feature.
+- **Optional TMDB integration**: add your own TMDB API key to get enhanced metadata for shows and movies.
+
+MyTVPlayer is a player only. It does not provide any channels, movies or series. You need your own TV provider's login
+or playlist. Only use services that you have the right to watch.
 
 ![Home](store/screenshots/1-home.png)
 
