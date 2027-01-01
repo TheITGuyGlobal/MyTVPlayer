@@ -1,5 +1,5 @@
-Every feature free, with no ads, no tracking and no accounts
-Light and fast, even on low-cost TV sticks, and easy to use with the TV remote
-Full TV guide, with extra guide sources if your provider's guide is not complete
-Add your own provider's Xtream Codes login or M3U playlist
-Live TV, movies, series and catch-up TV in one app
+Lightweight: a small download that stays fast on low-cost TV sticks, even with thousands of channels.
+Free: every feature, with no ads, no tracking and no data collection.
+Custom TV guide sources: if your provider's guide is not complete, add more guide sources. MyTVPlayer matches them to your channels automatically, and has manual overrides.
+Your own provider: supports Xtream Codes login or M3U playlist. The app provides no content of its own.
+Live TV, movies, series and catch-up TV in one app.
