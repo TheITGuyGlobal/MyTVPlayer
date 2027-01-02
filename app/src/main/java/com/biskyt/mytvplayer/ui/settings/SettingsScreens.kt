@@ -364,6 +364,20 @@ fun PlaybackSettingsScreen() {
                 Toggle(s.zapWithUpDown)
             }
         }
+        item {
+            SettingRow(stringResource(R.string.settings_reverse_channels), stringResource(R.string.settings_reverse_channels_help), {
+                vm.update { it.copy(reverseChannels = !it.reverseChannels) }
+            }) {
+                Toggle(s.reverseChannels)
+            }
+        }
+        item {
+            SettingRow(stringResource(R.string.settings_external_player), stringResource(R.string.settings_external_player_help), {
+                vm.update { it.copy(externalPlayer = !it.externalPlayer) }
+            }) {
+                Toggle(s.externalPlayer)
+            }
+        }
     }
 }
 

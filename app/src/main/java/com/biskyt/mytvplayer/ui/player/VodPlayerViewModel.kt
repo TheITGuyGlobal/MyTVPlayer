@@ -1,6 +1,8 @@
 package com.biskyt.mytvplayer.ui.player
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -238,6 +240,8 @@ class VodPlayerViewModel(c: AppContainer, appContext: Context, private val scree
     }
 
     private suspend fun play(p: PlaylistEntity, playing: Playing, url: String, fromStart: Boolean) {
+        // (Not past a proxy: another app knows nothing of it.)
+        if (settings.externalPlayer && !c.playerProxies.uses(p.proxy) && !hidden && openExternal(url)) return stop()
         // Read before playback starts, so nothing waits between starting it and the controls coming up.
         val known = c.vod.progress(p.id, playing.kind, playing.itemId)
         current = playing
@@ -256,6 +260,15 @@ class VodPlayerViewModel(c: AppContainer, appContext: Context, private val scree
         }
         showControls()
         startTicking()
+    }
+
+    /** Plays [url] in another app, which the system asks for when there are several. False if none could: this player plays it. */
+    private fun openExternal(url: String): Boolean = try {
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(url), "video/*").putExtra("title", title)
+        c.appContext.startActivity(view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (@Suppress("TooGenericExceptionCaught") _: RuntimeException) {
+        false // none is installed, or the TV refuses in another way (see openLink)
     }
 
     /** Updates the time shown while the controls are up, and saves progress every so often while playing. */

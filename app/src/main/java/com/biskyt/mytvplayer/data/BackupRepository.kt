@@ -187,7 +187,7 @@ class BackupRepository(
         // This TV's parental controls PIN stays (backups have none), and with one set, the hide settings too. So does
         // whether this TV shows its cards on its home screen (a phone has none, and it is off unless turned on here),
         // this device's layout (a backup from a TV must not give a phone the TV's layout), whether it is full screen,
-        // where a phone's picture goes, the app that plays trailers here (another device has other apps), when
+        // where a phone's picture goes, the apps that play trailers and films here (another device has other apps), when
         // it uses proxies, and whether it writes debug logs.
         val restored = backup.settings.copy(
             activePlaylistId = active,
@@ -197,6 +197,7 @@ class BackupRepository(
             picturePlace = now.picturePlace,
             fullScreen = now.fullScreen,
             trailerApp = now.trailerApp,
+            externalPlayer = now.externalPlayer,
             proxyUse = now.proxyUse,
             homeNetwork = now.homeNetwork,
             debugLogs = now.debugLogs

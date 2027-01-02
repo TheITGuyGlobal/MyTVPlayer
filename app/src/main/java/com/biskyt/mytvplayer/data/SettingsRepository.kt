@@ -79,6 +79,10 @@ data class Settings(
     val startOnLastChannel: Boolean = false,
     /** Up and down on the remote change channel while watching (else only the channel buttons do). */
     val zapWithUpDown: Boolean = false,
+    /** While watching, channel up goes to the next channel in the list, not the one before it (issue 110). */
+    val reverseChannels: Boolean = false,
+    /** Films and episodes play in another app, unless a proxy is in use (issue 110; see VodPlayerViewModel). */
+    val externalPlayer: Boolean = false,
     val radio: RadioMode = RadioMode.INCLUDE,
     val layout: LayoutMode = LayoutMode.AUTO,
     val picturePlace: PicturePlace = PicturePlace.MIDDLE,
@@ -155,6 +159,8 @@ class SettingsRepository(private val context: Context) {
         val agent = stringPreferencesKey("stream_agent")
         val startLast = booleanPreferencesKey("start_last")
         val zapUpDown = booleanPreferencesKey("zap_up_down")
+        val reverseChannels = booleanPreferencesKey("reverse_channels")
+        val externalPlayer = booleanPreferencesKey("external_player")
         val lastChannel = longPreferencesKey("last_channel")
         val accent = intPreferencesKey("accent")
         val largeText = booleanPreferencesKey("large_text")
@@ -282,6 +288,8 @@ class SettingsRepository(private val context: Context) {
             streamAgent = enumOr(this[K.agent], d.streamAgent),
             startOnLastChannel = valueOr(K.startLast, d.startOnLastChannel),
             zapWithUpDown = valueOr(K.zapUpDown, d.zapWithUpDown),
+            reverseChannels = valueOr(K.reverseChannels, d.reverseChannels),
+            externalPlayer = valueOr(K.externalPlayer, d.externalPlayer),
             lastChannelId = valueOr(K.lastChannel, d.lastChannelId),
             accent = valueOr(K.accent, d.accent),
             largeText = valueOr(K.largeText, d.largeText),
@@ -333,6 +341,8 @@ class SettingsRepository(private val context: Context) {
             prefs[K.agent] = s.streamAgent.name
             prefs[K.startLast] = s.startOnLastChannel
             prefs[K.zapUpDown] = s.zapWithUpDown
+            prefs[K.reverseChannels] = s.reverseChannels
+            prefs[K.externalPlayer] = s.externalPlayer
             prefs[K.lastChannel] = s.lastChannelId
             prefs[K.accent] = s.accent
             prefs[K.largeText] = s.largeText

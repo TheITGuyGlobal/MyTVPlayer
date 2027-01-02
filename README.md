@@ -123,6 +123,7 @@ cropped ([credits, with each image's author and licence](app/src/test/resources/
 - Now and next, and the controls, on OK. The channel's guide opens in a side panel without stopping the picture.
 - Skip back and forward (10 s / 30 s by default), or hold ◀ ▶ to scrub along the play bar.
 - **Audio passthrough** of Dolby, DTS and Atmos to your soundbar or TV, with a software fallback.
+- **External player** (off by default): films and episodes play in another app, unless a proxy is in use.
 - **Subtitles**: forced subtitles in your TV's language by default, or always available, or off.
 - A provider channel that won't start in MPEG-TS is tried in HLS, or the other way round, and the format that works is
   remembered for that provider.

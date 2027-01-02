@@ -580,7 +580,8 @@ class RepositoriesTest {
 
         playlists.delete(id)
         settings.update {
-            Settings(layout = LayoutMode.TOUCH, trailerApp = TrailerApp.SMARTTUBE_BETA, proxyUse = ProxyUse.NEVER, debugLogs = true)
+            Settings(layout = LayoutMode.TOUCH, trailerApp = TrailerApp.SMARTTUBE_BETA, proxyUse = ProxyUse.NEVER)
+                .copy(debugLogs = true, externalPlayer = true)
         }
         assertTrue(import(file))
 
@@ -589,10 +590,9 @@ class RepositoriesTest {
         assertTrue(settings.current().largeText)
         // This device's layout stays: a backup made on a TV does not give a phone the TV's layout.
         assertEquals(LayoutMode.TOUCH, settings.current().layout)
-        // The app that plays trailers here stays too: another device has other apps. And so do its debug logs.
-        assertEquals(TrailerApp.SMARTTUBE_BETA to true, settings.current().run { trailerApp to debugLogs })
-        // And when it uses proxies: a phone may not reach the TV's.
-        assertEquals(ProxyUse.NEVER, settings.current().proxyUse)
+        // The apps that play trailers and films here stay too: another device has other apps. So do its debug logs, and
+        // when it uses proxies: a phone may not reach the TV's.
+        assertEquals("SMARTTUBE_BETA NEVER true true", settings.current().run { "$trailerApp $proxyUse $debugLogs $externalPlayer" })
         // And whether it is full screen (a phone's own choice).
         assertEquals(false to PicturePlace.MIDDLE, settings.current().run { fullScreen to picturePlace })
         assertEquals("secret", playlists.get(id)!!.password)
