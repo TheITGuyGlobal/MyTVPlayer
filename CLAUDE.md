@@ -416,6 +416,12 @@ These are built in already. Keep them when changing the areas they cover.
   (`canGoBelow`: each format says "at the bottom" in its own way). Subtitles that are pictures, or placed higher, stay in
   the picture. The text's size follows its area, so it can differ a little between the two kinds.
 - **Back stops playback.** There's no picture-in-picture.
+- **Channel buttons and the external player** (1.76.0, issue 110, the owner, 2027-01-02; both off by default):
+  - The channel buttons follow the list, not the numbers: channel up goes up the list. "Reverse the channel buttons"
+    (`reverseChannels`, in `KeyActionMapper`) swaps them while watching, and ▲ ▼ when those change channel. Not in lists (a page
+    up or down), nor a phone's buttons on the screen.
+  - "External player" is only for films and episodes, and basic on purpose (the owner: "keep it basic"): no resume and no watched
+    marks. `VodPlayerViewModel.play` opens it, except while the playlist's proxy is in use. With no such app, the app's own player plays.
 - **Skip forward in paused live TV** (1.54.0, the owner, 2026-12-04):
   - `PlaybackEngine.behindLiveMs` measures how far the picture is behind live. For HLS, it uses the live point. For
     MPEG-TS, it uses `LiveLag`: the time since the stream was first ready, less the video time played.

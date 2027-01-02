@@ -409,7 +409,8 @@ abstract class PlaybackViewModel(protected val c: AppContainer, private val appC
         refusalOver()
     }
 
-    private fun mapperFor(s: Settings) = KeyActionMapper(s.skipBackSec * 1_000L, s.skipForwardSec * 1_000L, s.zapWithUpDown)
+    private fun mapperFor(s: Settings) =
+        KeyActionMapper(s.skipBackSec * 1_000L, s.skipForwardSec * 1_000L, s.zapWithUpDown, s.reverseChannels)
 
     /** Forgets the previous stream's failures before playing another. */
     protected fun resetForNewStream() {
@@ -445,6 +446,12 @@ abstract class PlaybackViewModel(protected val c: AppContainer, private val appC
 
     // Live TV overrides these; on demand they do nothing.
     protected open fun zap(step: Int) = Unit
+
+    /** The phone's buttons on the screen, which name the way they go: the same with [Settings.reverseChannels] too. */
+    fun changeChannel(step: Int) {
+        showControls(keepOverlay = true)
+        zap(step)
+    }
 
     protected open fun typeDigit(digit: Int) = Unit
 
@@ -525,7 +532,8 @@ abstract class PlaybackViewModel(protected val c: AppContainer, private val appC
     }
 
     /** Whether the app is in the background, where nothing may stream. */
-    private var hidden = false
+    protected var hidden = false
+        private set
 
     /** Called when the app goes to the background / comes back: nothing is left streaming in the background. */
     open fun onAppHidden() {

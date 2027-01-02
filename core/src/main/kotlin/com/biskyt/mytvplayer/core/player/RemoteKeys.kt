@@ -66,8 +66,17 @@ enum class OverlayState { NONE, CONTROLS, GUIDE }
  * with [upDownZaps] it only shows them (there's no other easy way to); Back closes the topmost overlay or stops
  * playback; Menu brings up the controls on More (OK opens it), or closes the More menu when [menuOpen].
  * The media buttons (play/pause, rewind, fast forward, stop) work whatever is open.
+ * Channel up goes up the list, to the channel before this one; with [reverseChannels], to the one after it.
  */
-class KeyActionMapper(private val skipBackMs: Long, private val skipForwardMs: Long, private val upDownZaps: Boolean = false) {
+class KeyActionMapper(
+    private val skipBackMs: Long,
+    private val skipForwardMs: Long,
+    private val upDownZaps: Boolean = false,
+    reverseChannels: Boolean = false
+) {
+    /** What channel up does: the channel before this one in the list, or the one after it. */
+    private val channelUp = PlayerAction.Zap(if (reverseChannels) 1 else -1)
+    private val channelDown = PlayerAction.Zap(-channelUp.step)
 
     fun map(key: RemoteKey, overlay: OverlayState, isLive: Boolean, digit: Int = 0, menuOpen: Boolean = false): PlayerAction {
         if (overlay == OverlayState.GUIDE) {
@@ -84,12 +93,12 @@ class KeyActionMapper(private val skipBackMs: Long, private val skipForwardMs: L
             RemoteKey.RIGHT, RemoteKey.FAST_FORWARD -> PlayerAction.SeekBy(skipForwardMs)
             RemoteKey.UP, RemoteKey.DOWN -> when {
                 // Zapping with up/down works with the controls showing too.
-                isLive && upDownZaps -> PlayerAction.Zap(if (key == RemoteKey.UP) -1 else 1)
+                isLive && upDownZaps -> if (key == RemoteKey.UP) channelUp else channelDown
                 overlay != OverlayState.NONE -> PlayerAction.None
                 else -> PlayerAction.ToggleOverlay
             }
-            RemoteKey.CHANNEL_UP -> if (isLive) PlayerAction.Zap(-1) else PlayerAction.None
-            RemoteKey.CHANNEL_DOWN -> if (isLive) PlayerAction.Zap(1) else PlayerAction.None
+            RemoteKey.CHANNEL_UP -> if (isLive) channelUp else PlayerAction.None
+            RemoteKey.CHANNEL_DOWN -> if (isLive) channelDown else PlayerAction.None
             RemoteKey.OK -> when {
                 overlay != OverlayState.NONE || (isLive && upDownZaps) -> PlayerAction.ToggleOverlay
                 else -> PlayerAction.PauseAndShowControls

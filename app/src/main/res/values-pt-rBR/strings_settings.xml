@@ -61,6 +61,10 @@
     <string name="settings_start_last_help">Abre o app direto no último canal que você assistiu</string>
     <string name="settings_zap_up_down">Trocar de canal com cima e baixo</string>
     <string name="settings_zap_up_down_help">Senão, só os botões de canal trocam, e cima ou baixo mostra os controles</string>
+    <string name="settings_reverse_channels">Inverter os botões de canal</string>
+    <string name="settings_reverse_channels_help">Ao assistir, canal para cima vai para o próximo canal da lista</string>
+    <string name="settings_external_player">Player externo</string>
+    <string name="settings_external_player_help">Reproduz filmes e episódios em outro app, exceto quando um proxy está em uso</string>
     <string name="settings_radio">Estações de rádio</string>
     <string name="settings_radio_help">Onde ficam as estações que o seu provedor marca como rádio. Seção Rádio as mostra em uma seção própria, fora da TV ao vivo. Ocultas as deixa de fora.</string>
     <string name="settings_radio_include">Na TV ao vivo</string>

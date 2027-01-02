@@ -75,6 +75,10 @@
     <string name="settings_start_last_help">Open the app straight into the channel you watched last</string>
     <string name="settings_zap_up_down">Change channel with up and down</string>
     <string name="settings_zap_up_down_help">Otherwise only the channel buttons do, and up or down shows the controls</string>
+    <string name="settings_reverse_channels">Reverse the channel buttons</string>
+    <string name="settings_reverse_channels_help">While watching, channel up goes to the next channel in the list</string>
+    <string name="settings_external_player">External player</string>
+    <string name="settings_external_player_help">Plays films and episodes in another app, unless a proxy is in use</string>
     <string name="settings_radio">Radio stations</string>
     <string name="settings_radio_help">Where the stations your provider marks as radio go. Radio section shows them in a section of their own, out of Live TV. Hidden leaves them out.</string>
     <string name="settings_radio_include">In Live TV</string>

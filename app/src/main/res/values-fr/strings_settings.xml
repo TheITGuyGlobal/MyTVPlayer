@@ -61,6 +61,10 @@
     <string name="settings_start_last_help">Ouvrir l\'appli directement sur la dernière chaîne regardée</string>
     <string name="settings_zap_up_down">Changer de chaîne avec haut et bas</string>
     <string name="settings_zap_up_down_help">Sinon, seuls les boutons de chaîne le font, et haut ou bas affiche les commandes</string>
+    <string name="settings_reverse_channels">Inverser les boutons de chaîne</string>
+    <string name="settings_reverse_channels_help">Pendant le visionnage, chaîne haut passe à la chaîne suivante de la liste</string>
+    <string name="settings_external_player">Lecteur externe</string>
+    <string name="settings_external_player_help">Lit les films et les épisodes dans une autre appli, sauf si un proxy est utilisé</string>
     <string name="settings_radio">Stations de radio</string>
     <string name="settings_radio_help">Où vont les stations que votre fournisseur marque comme radio. Section Radio les montre dans une section à part, hors de TV en direct. Masquées les retire.</string>
     <string name="settings_radio_include">Dans TV en direct</string>

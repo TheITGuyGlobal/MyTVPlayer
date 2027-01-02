@@ -3,6 +3,12 @@
 Each version's section becomes its GitHub release notes, so it is written for the people using the app: plain
 English, one bullet of one sentence per change.
 
+## 1.76.0
+
+- A new setting, Reverse the channel buttons, makes channel up go to the next channel in the list.
+- A new setting, External player, plays films and episodes in another app.
+- Both settings are in Settings › Playback, and are off by default.
+
 ## 1.75.0
 
 - A new setting, Debug logs in Settings › Misc, saves freezes and errors to a file that you can send.

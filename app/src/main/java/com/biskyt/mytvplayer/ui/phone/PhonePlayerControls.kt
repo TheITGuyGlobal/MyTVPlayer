@@ -233,7 +233,7 @@ private fun MiddleButtons(vm: PlaybackViewModel, live: Boolean, modifier: Modifi
     val accent = LocalAccent.current.color
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(56.dp)) {
         if (live) {
-            SideButton(AppIcons.ChannelUp, stringResource(R.string.phone_player_previous_channel)) { vm.onKey(RemoteKey.CHANNEL_UP) }
+            SideButton(AppIcons.ChannelUp, stringResource(R.string.phone_player_previous_channel)) { vm.changeChannel(-1) }
         } else {
             SideButton(AppIcons.SkipBack, stringResource(R.string.common_skip_back), settings?.skipBackSec?.toString()) {
                 vm.onKey(RemoteKey.LEFT)
@@ -249,7 +249,7 @@ private fun MiddleButtons(vm: PlaybackViewModel, live: Boolean, modifier: Modifi
             iconSize = LARGE_ICON
         )
         if (live) {
-            SideButton(AppIcons.ChannelDown, stringResource(R.string.phone_player_next_channel)) { vm.onKey(RemoteKey.CHANNEL_DOWN) }
+            SideButton(AppIcons.ChannelDown, stringResource(R.string.phone_player_next_channel)) { vm.changeChannel(1) }
         } else {
             SideButton(AppIcons.SkipForward, stringResource(R.string.common_skip_forward), settings?.skipForwardSec?.toString()) {
                 vm.onKey(RemoteKey.RIGHT)

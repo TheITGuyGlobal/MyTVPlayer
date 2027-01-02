@@ -31,6 +31,15 @@ class PlayerLogicTest {
     }
 
     @Test
+    fun `reversed, channel up and up go to the next channel in the list, and down to the one before`() {
+        val reversed = KeyActionMapper(10_000, 30_000, upDownZaps = true, reverseChannels = true)
+        assertEquals(PlayerAction.Zap(1), reversed.map(RemoteKey.CHANNEL_UP, NONE, isLive = true))
+        assertEquals(PlayerAction.Zap(1), reversed.map(RemoteKey.UP, NONE, isLive = true))
+        assertEquals(PlayerAction.Zap(-1), reversed.map(RemoteKey.CHANNEL_DOWN, NONE, isLive = true))
+        assertEquals(PlayerAction.Zap(-1), reversed.map(RemoteKey.DOWN, NONE, isLive = true))
+    }
+
+    @Test
     fun `scrubbing steps, speeds up while held and stays within the programme`() {
         assertEquals(40_000L, scrubTarget(10_000, 30_000, repeat = 0, 0L..100_000))
         assertEquals(70_000L, scrubTarget(10_000, 30_000, repeat = 5, 0L..1_000_000)) // twice as fast
